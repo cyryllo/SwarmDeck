@@ -29,16 +29,18 @@ vt100 = "0.18"
 regex = "1"
 ignore = "0.4"
 trash = "5"
-
-[target.'cfg(target_os = "linux")'.dependencies]
-# powiadomienia z akcją „Pokaż” (klik = przejście do sesji) - ta sama biblioteka, której używa wtyczka powiadomień
-notify-rust = "4.19"
 ureq = { version = "3.6", features = ["json"] }
 swarmdeck-czat = { path = "czat" }
 tauri-plugin-dialog = "2"
 tauri-plugin-notification = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-single-instance = "2"
+
+# UWAGA: sekcja dla jednego systemu zawsze NA KOŃCU zależności - wszystko pod nią byłoby tylko dla Linuksa
+# (tak zepsuło się budowanie 0.4.0 na Windowsie: wtyczki zniknęły z budowania).
+[target.'cfg(target_os = "linux")'.dependencies]
+# powiadomienia z akcją „Pokaż” (klik = przejście do sesji) - ta sama biblioteka, której używa wtyczka powiadomień
+notify-rust = "4.19"
 
 [profile.release]
 codegen-units = 1
