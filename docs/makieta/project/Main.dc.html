@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>SwarmDeck - sesje w panelach</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#1b1e22}
+button{font-family:inherit}
+.term::-webkit-scrollbar{width:8px}.term::-webkit-scrollbar-thumb{background:#3a4048;border-radius:4px}
+</style>
+</helmet>
+<div style="width: 1600px; height: 900px; box-sizing: border-box; display: flex; flex-direction: column; background: #1b1e22; color: #e8eaed; font-family: Inter, system-ui, sans-serif; font-size: 13px; overflow: hidden">
+
+<header style="height: 48px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 14px; border-bottom: 1px solid #2c3138; background: #202429">
+<div style="display: flex; align-items: center; gap: 8px; width: 222px">
+<div style="width: 28px; height: 28px; border-radius: 7px; background: #1d3a4f; display: grid; place-items: center; color: #7cc8f0">
+<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" style="fill: none; stroke: currentColor; stroke-width: 2"><rect x="3" y="4" width="8" height="16" rx="1.5"/><rect x="13" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="13" width="8" height="7" rx="1.5"/></svg></div>
+<b style="font-size: 14px">SwarmDeck</b>
+</div>
+<a href="Pulpit.dc.html" style="display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 7px; border: 1px solid #3a4048; background: #2c3138; color: #e8eaed; font-size: 12.5px; text-decoration: none">
+<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" style="fill: none; stroke: currentColor; stroke-width: 2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Pulpit</a>
+<span style="color: #8a929c; font-size: 12px">Układ:</span>
+<div style="display: flex; gap: 4px; padding: 3px; border-radius: 8px; background: #15181b; border: 1px solid #2c3138">
+<sc-for list="{{uklady}}" as="u" hint-placeholder-count="6">
+<button type="button" onClick="{{u.wybierz}}" title="{{u.opis}}" style="{{u.styl}}">{{u.nazwa}}</button>
+</sc-for>
+</div>
+<div style="flex: 1"></div>
+<button type="button" onClick="{{przelaczPodglad}}" style="{{stylPodgladu}}">Podgląd</button>
+<button type="button" style="height: 32px; padding: 0 14px; border-radius: 7px; border: none; background: #3daee9; color: #0b1a24; font-weight: 700; font-size: 12.5px">+ Nowa sesja</button>
+</header>
+
+<nav aria-label="Zestawy" style="height: 38px; flex: none; display: flex; align-items: flex-end; gap: 2px; padding: 0 14px; background: #1b1e22; border-bottom: 1px solid #2c3138">
+<sc-for list="{{zestawy}}" as="z" hint-placeholder-count="3">
+<button type="button" onClick="{{z.wybierz}}" title="{{z.opis}}" style="{{z.styl}}"><span style="{{z.stylKoloru}}"></span>{{z.nazwa}}<span style="color: #8a929c; font-size: 11px">{{z.liczba}}</span><sc-if value="{{z.czeka}}" hint-placeholder-val="{{ false }}"><span title="Sesja w tym zestawie czeka" style="width: 7px; height: 7px; border-radius: 4px; background: #f0b453"></span></sc-if><span style="color: #6b737d; font-size: 10.5px">{{z.skrot}}</span></button>
+</sc-for>
+<button type="button" title="Nowy zestaw" style="height: 30px; width: 30px; margin-bottom: 0; border: none; background: transparent; color: #a3abb5; font-size: 16px">+</button>
+</nav>
+
+<div style="flex: 1; min-height: 0; display: flex; position: relative">
+
+<aside style="width: 250px; flex: none; display: flex; flex-direction: column; background: #202429; border-right: 1px solid #2c3138; padding: 10px; box-sizing: border-box; gap: 2px; overflow: hidden">
+<div style="color: #8a929c; font-size: 11px; font-weight: 600; letter-spacing: .04em; padding: 0 6px 4px">SESJE W ZESTAWIE</div>
+<sc-for list="{{sesjeZestawu}}" as="s" hint-placeholder-count="5">
+<button type="button" onClick="{{s.otworz}}" title="{{s.dymek}}" style="{{s.styl}}">
+<span style="{{s.stylKoloru}}"></span><span style="{{s.stylKropki}}"></span>
+<span style="flex: 1; min-width: 0; text-align: left"><span style="display: block; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{s.nazwa}}</span><span style="display: block; color: #8a929c; font-size: 11px">{{s.opis}}</span></span>
+</button>
+</sc-for>
+<div style="color: #6b737d; font-size: 11px; padding: 6px 6px 0; line-height: 1.45">Klik w sesję spoza paneli = wchodzi w panel używany najdawniej (nie przypięty).</div>
+<div style="height: 1px; background: #30363d; margin: 8px 4px"></div>
+<div style="display: flex; align-items: center; gap: 6px; padding: 0 6px 4px">
+<span style="color: #8a929c; font-size: 11px; font-weight: 600; letter-spacing: .04em">PLIKI</span>
+<span style="flex: 1; color: #a3abb5; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{katalogAktywnej}}</span>
+</div>
+<sc-for list="{{pliki}}" as="p" hint-placeholder-count="6">
+<button type="button" onClick="{{p.otworz}}" style="{{p.styl}}"><span style="color: #8a929c; width: 10px; font-size: 10px">{{p.strzalka}}</span><span style="flex: 1; text-align: left">{{p.nazwa}}</span><span style="{{p.stylZnaku}}"></span></button>
+</sc-for>
+</aside>
+
+<main style="flex: 1; min-width: 0; padding: 8px; box-sizing: border-box; display: grid; gap: 8px; {{siatka}}">
+<sc-for list="{{panele}}" as="s" hint-placeholder-count="4">
+<section aria-label="{{s.nazwa}}" style="{{s.stylPanelu}}">
+<div style="{{s.stylNaglowka}}">
+<span style="{{s.stylKropki}}"></span>
+<button type="button" onClick="{{s.aktywuj}}" title="Ustaw jako aktywną" style="border: none; background: none; padding: 0; color: #e8eaed; font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap">{{s.nazwa}}</button>
+<span style="color: #8a929c; font-family: 'JetBrains Mono', monospace; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0">{{s.galaz}}</span>
+<span style="flex: 1"></span>
+<span style="{{s.stylStanu}}">{{s.stan}}</span>
+<button type="button" onClick="{{s.przypnij}}" aria-label="Przypnij panel" title="{{s.opisPinezki}}" style="{{s.stylPinezki}}"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" style="fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3z"/><path d="M12 14v6"/></svg></button>
+<button type="button" onClick="{{s.maksymalizuj}}" aria-label="Na cały obszar" title="Na cały obszar / z powrotem" style="width: 24px; height: 24px; border: none; border-radius: 5px; background: transparent; color: #a3abb5; font-size: 14px; cursor: pointer">⤢</button>
+</div>
+<div class="term" style="flex: 1; min-height: 0; overflow: auto; padding: 8px 12px; background: #0f1114; font-family: 'JetBrains Mono', monospace; font-size: 11.5px; line-height: 1.55; white-space: pre-wrap">
+<sc-for list="{{s.linie}}" as="l" hint-placeholder-count="5"><div style="{{l.styl}}">{{l.t}}</div></sc-for>
+</div>
+</section>
+</sc-for>
+</main>
+
+<sc-if value="{{podglad}}" hint-placeholder-val="{{ false }}">
+<section aria-label="Podgląd pliku" style="{{stylPanelu}}">
+<div style="display: flex; align-items: center; gap: 6px; padding: 10px 12px">
+<b style="flex: 1; font-family: 'JetBrains Mono', monospace; font-size: 12px">src/koszyk.js</b>
+<span style="padding: 2px 9px; border-radius: 11px; border: 1px solid #3a4048; font-size: 11px">Kod</span>
+<span style="padding: 2px 9px; border-radius: 11px; background: #3daee9; color: #0b1a24; font-size: 11px">Zmiany</span>
+<button type="button" onClick="{{przypnijPodglad}}" aria-label="Przypnij jako kolumnę" title="{{opisPinezkiPodgladu}}" style="{{stylPinezkiPodgladu}}"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" style="fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3z"/><path d="M12 14v6"/></svg></button>
+<button type="button" onClick="{{przelaczPodglad}}" aria-label="Zamknij podgląd" style="border: none; background: none; color: #a3abb5; width: 24px; height: 24px; cursor: pointer">✕</button>
+</div>
+<div style="padding: 0 12px 8px; color: #8a929c; font-size: 11px">zmieniony przez sesję „sklep · backend” · {{trybPodgladu}}</div>
+<pre style="flex: 1; margin: 0 10px 10px; padding: 10px; border-radius: 8px; background: #15181b; font-family: 'JetBrains Mono', monospace; font-size: 11.5px; line-height: 1.6; color: #c9cfd6; overflow: auto">  export function suma(koszyk) {
+<span style="color: #f47c84">-   return koszyk.reduce((s, p) =&gt; s + p.cena, 0);</span>
+<span style="color: #5fd38d">+   const brutto = koszyk.reduce((s, p) =&gt; s + p.cena, 0);</span>
+<span style="color: #5fd38d">+   return zastosujRabat(brutto, koszyk.kod);</span>
+  }</pre>
+</section>
+</sc-if>
+</div>
+
+<footer style="height: 28px; flex: none; display: flex; align-items: center; gap: 14px; padding: 0 14px; border-top: 1px solid #2c3138; background: #202429; font-size: 11.5px; color: #a3abb5">
+<span>{{komunikat}}</span>
+<span style="flex: 1"></span>
+<span>Ctrl+1…9 - zestaw · Ctrl+Tab - następna czekająca · Ctrl+Shift+M - na cały obszar</span>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1600,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      zestaw: "sklep", aktywna: 1, pelny: null, podglad: false, przypiety: false, tik: 10, komunikat: "",
+      zestawy: {
+        sklep: { uklad: "2x2", panele: [0, 1, 5, 6], przypiete: [0], uzycie: { 0: 9, 1: 8, 5: 3, 6: 5, 8: 1 } },
+        lamadeck: { uklad: "2", panele: [2, 7], przypiete: [], uzycie: { 2: 2, 7: 4 } },
+        inne: { uklad: "2", panele: [4, 3], przypiete: [], uzycie: { 4: 2, 3: 1 } },
+      },
+    };
+  }
+  renderVals() {
+    const s = this.state;
+    const KOLORY = { pracuje: "#3daee9", czeka: "#f0b453", gotowe: "#5fd38d", bezczynna: "#6b737d" };
+    const L = (t, k) => ({ t: t, styl: "color: " + (k || "#c9cfd6") });
+    const SESJE = {
+      0: { nazwa: "sklep · backend", kolor: "#c792ea", katalog: "~/Projekty/sklep", galaz: "rabaty", stan: "pracuje", linie: [L("> Dodaj kody rabatowe i testy.", "#7cc8f0"), L(""), L("● Zmieniam src/koszyk.js (+9 -1)", "#a3abb5"), L("● npm test: 16/16", "#5fd38d"), L("● Dopisuję rabat kwotowy...", "#3daee9")] },
+      1: { nazwa: "sklep · frontend", kolor: "#4fd1c5", katalog: "~/Projekty/sklep", galaz: "ui-koszyk", stan: "czeka", linie: [L("> Pole na kod rabatowy w koszyku.", "#7cc8f0"), L(""), L("Chcę zmienić src/widok/Koszyk.html (+14 -2)", "#f0d29a"), L("  1. Tak   2. Tak, nie pytaj   3. Nie"), L("❯ wybierz 1-3", "#f0b453")] },
+      5: { nazwa: "sklep · testy e2e", kolor: "#fb7185", katalog: "~/Projekty/sklep", galaz: "e2e", stan: "gotowe", linie: [L("> Napisz testy e2e koszyka.", "#7cc8f0"), L(""), L("● 6 testów w tests/e2e/", "#a3abb5"), L("Gotowe - wszystkie przechodzą.", "#5fd38d")] },
+      6: { nazwa: "sklep · API docs", kolor: "#facc15", katalog: "~/Projekty/sklep", galaz: "docs", stan: "pracuje", linie: [L("> Opisz API koszyka w docs/api.md.", "#7cc8f0"), L(""), L("● Piszę docs/api.md...", "#3daee9")] },
+      8: { nazwa: "sklep · płatności", kolor: "#60a5fa", katalog: "~/Projekty/sklep", galaz: "platnosci", stan: "czeka", linie: [L("> Dodaj płatność BLIK (sandbox).", "#7cc8f0"), L(""), L("Chcę uruchomić: npm install blik-sdk", "#f0d29a"), L("❯ zezwolić? (t/n)", "#f0b453")] },
+      2: { nazwa: "LamaDeck · testy", kolor: "#f6a35b", katalog: "~/Projekty/Ollama-manager", galaz: "main", stan: "gotowe", linie: [L("> Uruchom wszystkie testy.", "#7cc8f0"), L(""), L("  A-M: 230/230 OK", "#5fd38d")] },
+      7: { nazwa: "LamaDeck · zrzuty", kolor: "#e879a8", katalog: "~/Projekty/Ollama-manager", galaz: "main", stan: "pracuje", linie: [L("> Odśwież zrzuty do instrukcji.", "#7cc8f0"), L(""), L("● python3 docs/zrzuty.py pl ...", "#3daee9")] },
+      4: { nazwa: "Kerfly · DXF", kolor: "#a3e635", katalog: "~/Projekty/Kerfly", galaz: "dxf", stan: "pracuje", linie: [L("> Eksport do DXF z warstwami.", "#7cc8f0"), L(""), L("● Piszę src/eksport/dxf.py...", "#3daee9")] },
+      3: { nazwa: "SwarmDeck · notatki", kolor: "#8fb8ff", katalog: "~/Projekty/SwarmDeck", galaz: "main", stan: "bezczynna", linie: [L("> _", "#7cc8f0")] },
+    };
+    const ZESTAWY = [
+      { k: "sklep", nazwa: "Sklep", kolor: "#c792ea", sesje: [0, 1, 5, 6, 8] },
+      { k: "lamadeck", nazwa: "LamaDeck", kolor: "#f6a35b", sesje: [2, 7] },
+      { k: "inne", nazwa: "Inne", kolor: "#8fb8ff", sesje: [4, 3] },
+    ];
+    const UKLADY = [
+      { k: "1", nazwa: "1", opis: "Jedna sesja", n: 1, css: "grid-template-columns: 1fr; grid-template-rows: 1fr;" },
+      { k: "2", nazwa: "2", opis: "Dwie kolumny", n: 2, css: "grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: 1fr;" },
+      { k: "3", nazwa: "3", opis: "Trzy kolumny", n: 3, css: "grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: 1fr;" },
+      { k: "4", nazwa: "4", opis: "Cztery kolumny - na szeroki ekran", n: 4, css: "grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: 1fr;" },
+      { k: "2x2", nazwa: "2×2", opis: "Siatka 2 na 2", n: 4, css: "grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr));" },
+      { k: "1+2", nazwa: "1+2", opis: "Duża po lewej, dwie po prawej", n: 3, css: "grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr));" },
+    ];
+    const zs = s.zestawy[s.zestaw];
+    const uklad = UKLADY.find((u) => u.k === zs.uklad);
+    const naPanelach = zs.panele.slice(0, uklad.n);
+    const widoczne = s.pelny !== null ? [s.pelny] : naPanelach;
+    const OPIS = { pracuje: "pracuje", czeka: "czeka", gotowe: "gotowe", bezczynna: "bezczynna" };
+    const kropka = (st) => "width: 8px; height: 8px; border-radius: 4px; flex: none; background: " + KOLORY[st] + (st === "pracuje" ? "; box-shadow: 0 0 0 3px rgba(61,174,233,.25)" : "");
+    const zmienZestaw = (zmiana) => Object.assign({}, s.zestawy, { [s.zestaw]: Object.assign({}, zs, zmiana) });
+    const uzyj = (id) => Object.assign({}, zs.uzycie, { [id]: s.tik + 1 });
+    // WHAT: sesja spoza paneli -> wchodzi w panel nie przypięty, używany najdawniej (nigdy sama, tylko na klik)
+    const otworz = (id) => {
+      if (naPanelach.includes(id)) {
+        this.setState({ aktywna: id, tik: s.tik + 1, pelny: null, zestawy: zmienZestaw({ uzycie: uzyj(id) }) });
+        return;
+      }
+      const wolne = naPanelach.filter((p) => !zs.przypiete.includes(p));
+      if (!wolne.length) { this.setState({ komunikat: "Wszystkie panele są przypięte - odepnij któryś albo wybierz układ z większą liczbą paneli." }); return; }
+      const stary = wolne.reduce((a, b) => ((zs.uzycie[a] || 0) <= (zs.uzycie[b] || 0) ? a : b));
+      const panele = zs.panele.slice();
+      panele[panele.indexOf(stary)] = id;
+      if (!panele.includes(stary)) panele.push(stary);
+      const reszta = zs.panele.filter((p) => !panele.includes(p));
+      this.setState({ aktywna: id, tik: s.tik + 1, pelny: null, zestawy: zmienZestaw({ panele: panele.concat(reszta).filter((v, i, a) => a.indexOf(v) === i), uzycie: uzyj(id) }),
+        komunikat: "„" + SESJE[id].nazwa + "” zastąpiła w panelu „" + SESJE[stary].nazwa + "” (używaną najdawniej) - ta dalej działa w tle." });
+    };
+    const panele = widoczne.map((i, poz) => {
+      const x = SESJE[i];
+      const przypieta = zs.przypiete.includes(i);
+      const rozpietosc = s.pelny === null && zs.uklad === "1+2" && poz === 0 ? "grid-row: span 2;" : "";
+      return {
+        nazwa: x.nazwa, galaz: x.galaz, linie: x.linie, stan: OPIS[x.stan], stylKropki: kropka(x.stan),
+        stylStanu: "font-size: 11px; padding: 1px 8px; border-radius: 9px; white-space: nowrap; color: " + KOLORY[x.stan] + "; border: 1px solid " + KOLORY[x.stan] + "55",
+        stylNaglowka: "height: 32px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 10px; border-bottom: 1px solid #2c3138; border-left: 4px solid " + x.kolor + "; background: linear-gradient(90deg, " + x.kolor + "26, #22262b 45%)",
+        stylPanelu: rozpietosc + "min-width: 0; min-height: 0; display: flex; flex-direction: column; border-radius: 8px; overflow: hidden; border: 1px solid " + (i === s.aktywna ? "#3daee9" : x.stan === "czeka" ? "#8a6a33" : "#2c3138"),
+        opisPinezki: przypieta ? "Przypięty - nigdy nie zostanie wymieniony. Klik odpina." : "Przypnij - panel nie będzie wymieniany na inne sesje",
+        stylPinezki: "width: 24px; height: 24px; border-radius: 5px; display: grid; place-items: center; cursor: pointer; " + (przypieta ? "border: 1px solid #3daee9; background: #1d3a4f; color: #7cc8f0" : "border: none; background: transparent; color: #6b737d"),
+        przypnij: () => this.setState({ zestawy: zmienZestaw({ przypiete: przypieta ? zs.przypiete.filter((p) => p !== i) : zs.przypiete.concat([i]) }) }),
+        aktywuj: () => otworz(i),
+        maksymalizuj: () => this.setState({ pelny: s.pelny === null ? i : null, aktywna: i }),
+      };
+    });
+    const zestaw = ZESTAWY.find((z) => z.k === s.zestaw);
+    const sesjeZestawu = zestaw.sesje.map((i) => {
+      const x = SESJE[i];
+      const naPanelu = naPanelach.includes(i);
+      return {
+        nazwa: x.nazwa, stylKropki: kropka(x.stan),
+        opis: OPIS[x.stan] + (zs.przypiete.includes(i) ? " · przypięta" : naPanelu ? " · na panelu" : " · w tle"),
+        dymek: naPanelu ? "Na panelu" : "Działa w tle - klik wstawi ją w panel używany najdawniej",
+        stylKoloru: "width: 4px; height: 26px; border-radius: 2px; flex: none; background: " + x.kolor,
+        styl: "display: flex; align-items: center; gap: 9px; width: 100%; padding: 5px 8px; border: none; border-radius: 6px; cursor: pointer; color: " + (naPanelu ? "#e8eaed" : "#a3abb5") + "; background: " + (i === s.aktywna ? "#1d3a4f" : "transparent"),
+        otworz: () => otworz(i),
+      };
+    });
+    const drzewo = [["src/", 0, "▾"], ["koszyk.js", 1, "", "#c792ea"], ["widok/", 1, "▸"], ["tests/", 0, "▸"], ["AGENTS.md", 0, "", "#c792ea"], ["package.json", 0, ""]];
+    return {
+      uklady: UKLADY.map((u) => ({ nazwa: u.nazwa, opis: u.opis,
+        styl: "height: 26px; padding: 0 9px; border: none; border-radius: 6px; cursor: pointer; font-size: 12px; " + (u.k === zs.uklad && s.pelny === null ? "background: #1d3a4f; color: #7cc8f0; font-weight: 600" : "background: transparent; color: #c9cfd6"),
+        wybierz: () => this.setState({ pelny: null, zestawy: zmienZestaw({ uklad: u.k }) }) })),
+      zestawy: ZESTAWY.map((z, n) => ({
+        nazwa: z.nazwa, liczba: z.sesje.length, skrot: "Ctrl+" + (n + 1), opis: "Zestaw „" + z.nazwa + "” - własny układ i sesje",
+        czeka: z.sesje.some((i) => SESJE[i].stan === "czeka"),
+        stylKoloru: "width: 8px; height: 8px; border-radius: 2px; background: " + z.kolor,
+        styl: "display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 14px; border-radius: 8px 8px 0 0; cursor: pointer; font-size: 12.5px; " + (z.k === s.zestaw ? "background: #262a30; color: #e8eaed; border: 1px solid #353b43; border-bottom-color: #262a30; font-weight: 600" : "background: transparent; color: #a3abb5; border: 1px solid transparent"),
+        wybierz: () => this.setState({ zestaw: z.k, pelny: null, komunikat: "", aktywna: s.zestawy[z.k].panele[0] }),
+      })),
+      siatka: s.pelny !== null ? "grid-template-columns: 1fr; grid-template-rows: 1fr;" : uklad.css,
+      panele: panele, sesjeZestawu: sesjeZestawu,
+      pliki: drzewo.map(([nazwa, poziom, strzalka, kto]) => ({ nazwa: nazwa, strzalka: strzalka,
+        stylZnaku: kto ? "width: 7px; height: 7px; border-radius: 4px; background: " + kto : "display: none",
+        styl: "display: flex; align-items: center; gap: 6px; width: 100%; height: 24px; border: none; border-radius: 5px; background: transparent; cursor: pointer; font-size: 12px; color: #c9cfd6; padding: 0 6px 0 " + (6 + poziom * 14) + "px",
+        otworz: () => this.setState({ podglad: true }) })),
+      katalogAktywnej: (SESJE[s.aktywna] || SESJE[0]).katalog,
+      komunikat: s.komunikat || "Kliknij „sklep · płatności” po lewej - wejdzie w panel używany najdawniej (przypięty „sklep · backend” zostaje).",
+      podglad: s.podglad,
+      przelaczPodglad: () => this.setState({ podglad: !s.podglad }),
+      stylPodgladu: "height: 32px; padding: 0 12px; border-radius: 7px; font-size: 12.5px; cursor: pointer; " + (s.podglad ? "border: 1px solid #3daee9; background: #1d3a4f; color: #7cc8f0" : "border: 1px solid #3a4048; background: #2c3138; color: #e8eaed"),
+      stylPanelu: s.przypiety
+        ? "width: 460px; flex: none; margin: 8px 8px 8px 0; border: 1px solid #353b43; border-radius: 10px; background: #262a30; display: flex; flex-direction: column; overflow: hidden"
+        : "position: absolute; top: 8px; right: 8px; bottom: 8px; width: 520px; z-index: 5; border: 1px solid #4a525c; border-radius: 10px; background: #262a30; display: flex; flex-direction: column; overflow: hidden; box-shadow: -18px 0 40px rgba(0,0,0,.5)",
+      przypnijPodglad: () => this.setState({ przypiety: !s.przypiety }),
+      opisPinezkiPodgladu: s.przypiety ? "Odepnij - podgląd znów pływa nad panelami" : "Przypnij jako kolumnę (terminale się zwężą)",
+      stylPinezkiPodgladu: "width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center; cursor: pointer; " + (s.przypiety ? "border: 1px solid #3daee9; background: #1d3a4f; color: #7cc8f0" : "border: none; background: transparent; color: #a3abb5"),
+      trybPodgladu: s.przypiety ? "przypięty jako kolumna" : "pływa nad panelami · Esc zamyka",
+    };
+  }
+}
+</script>
+</body>
+</html>

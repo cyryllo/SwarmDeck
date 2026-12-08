@@ -1,0 +1,10 @@
+node_modules
+/dist
+.env
+.env.*
+vite.config.ts.timestamp-*
+.DS_Store
+
+# prywatne notatki (dla asystenta AI i historia decyzji) - tylko lokalnie
+CLAUDE.md
+NOTATKI.md

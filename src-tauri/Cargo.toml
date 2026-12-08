@@ -1,0 +1,35 @@
+[package]
+name = "swarmdeck"
+version = "0.1.0"
+description = "SwarmDeck - wiele agentów AI w panelach"
+authors = ["Cyryl Sochacki"]
+license = "GPL-3.0-or-later"
+repository = "https://github.com/cyryllo/SwarmDeck"
+edition = "2024"
+
+[lib]
+# Przyrostek _lib: nazwa biblioteki musi różnić się od programu (problem cargo na Windowsie, rust-lang/cargo#8519).
+name = "swarmdeck_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2.13", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+portable-pty = "0.9"
+vt100 = "0.18"
+regex = "1"
+ureq = { version = "3.6", features = ["json"] }
+ctrlc = "3.5"
+tauri-plugin-dialog = "2"
+tauri-plugin-notification = "2"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true

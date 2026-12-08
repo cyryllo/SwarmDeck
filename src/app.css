@@ -1,0 +1,55 @@
+/* Wygląd jak LamaDeck i makieta (docs/makieta/project/Main.dc.html). */
+@font-face { font-family: "Inter"; src: url("/fonts/Inter-Regular.ttf"); font-weight: 400; }
+@font-face { font-family: "Inter"; src: url("/fonts/Inter-Medium.ttf"); font-weight: 500; }
+@font-face { font-family: "Inter"; src: url("/fonts/Inter-SemiBold.ttf"); font-weight: 600; }
+@font-face { font-family: "Inter"; src: url("/fonts/Inter-Bold.ttf"); font-weight: 700; }
+@font-face { font-family: "JetBrains Mono"; src: url("/fonts/JetBrainsMono-Regular.ttf"); font-weight: 400; }
+@font-face { font-family: "JetBrains Mono"; src: url("/fonts/JetBrainsMono-Medium.ttf"); font-weight: 500; }
+
+:root {
+  /* ciemne kontrolki formularzy (listy rozwijane, paski przewijania) także w WebKitGTK */
+  color-scheme: dark;
+  --tlo: #1b1e22;
+  --pasek: #202429;
+  --karta: #262a30;
+  --ramka: #2c3138;
+  --ramka-jasna: #3a4048;
+  --tekst: #e8eaed;
+  --tekst-2: #c9cfd6;
+  --szary: #8a929c;
+  --szary-2: #6b737d;
+  --akcent: #3daee9;
+  --akcent-tlo: #1d3a4f;
+  --akcent-jasny: #7cc8f0;
+  --bursztyn: #f0b453;
+  --zielony: #5fd38d;
+  --terminal: #0f1114;
+  --mono: "JetBrains Mono", monospace;
+}
+
+* { box-sizing: border-box; }
+html, body, #app { margin: 0; height: 100%; }
+body {
+  background: var(--tlo);
+  color: var(--tekst);
+  font-family: Inter, system-ui, sans-serif;
+  font-size: 13px;
+  overflow: hidden;
+  user-select: none;
+}
+button { font-family: inherit; color: inherit; }
+input, select { font-family: inherit; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: var(--ramka-jasna); border-radius: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* Lista rozwijana rysowana przez nas - systemowa w WebKitGTK bywa jasna z niewidocznym tekstem. */
+select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%238a929c'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  padding-right: 28px !important;
+}
+select option { background: #15181b; color: #e8eaed; }
+::placeholder { color: #6b737d; opacity: 1; }

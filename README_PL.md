@@ -1,0 +1,89 @@
+# SwarmDeck
+
+Praca z wieloma agentami AI naraz, bez mylenia okien. SwarmDeck to aplikacja na pulpit, która ustawia
+kilka sesji agentów obok siebie w panelach. Każdy panel to prawdziwy terminal z agentem: Claude Code,
+OpenAI Codex CLI, dowolne inne polecenie konsolowe albo czat z własnym modelem z
+[Ollamy](https://ollama.com) lub routera [LiteLLM](https://github.com/BerriAI/litellm). Każda sesja ma
+swój kolor i od razu widać jej stan: **pracuje**, **czeka**, **gotowe** albo **bezczynna**.
+Widzisz, który agent czeka na Twoją odpowiedź, i przechodzisz do niego jednym skrótem.
+
+> **Status: 0.1 - wczesna wersja.** Podstawa działa: panele z prawdziwymi terminalami, kolory sesji,
+> rozpoznawanie stanu, lokalne modele. Kolejne ekrany z projektu są w drodze (patrz [Plan](#plan)).
+> Najpierw Linux, później Windows. [Zgłoszenia błędów i uwagi](../../issues) są mile widziane.
+
+![SwarmDeck - panele](screenshots/swarmdeck-panele.png)
+
+## Co już działa
+
+- **Panele z prawdziwymi terminalami** - układy 1, 2, 3, 4 kolumny (na szeroki ekran), 2×2 i 1+2.
+  Sesja wyjęta z panelu działa dalej w tle.
+- **Kolor każdej sesji** - w nagłówku panelu, na liście sesji i wszędzie indziej, żeby zawsze było wiadomo,
+  które okno jest które.
+- **Rozpoznawanie stanu** - pracuje / czeka / gotowe / bezczynna, także dla sesji w tle.
+  `Ctrl+Tab` przechodzi do następnej czekającej sesji.
+- **Panele nigdy nie zmieniają się same.** Sesja z listy wchodzi w panel używany najdawniej i tylko po
+  kliknięciu. Przypięty panel nigdy nie jest wymieniany.
+- **Dowolny agent** - Claude Code, OpenAI Codex CLI, zwykła powłoka. Agenci, których nie ma w systemie,
+  są oznaczeni jako niezainstalowani.
+- **Lokalne modele** - wybierz agenta „Ollama” albo „LiteLLM”, podaj adres (IP:port) i dla LiteLLM
+  ewentualnie klucz, a potem model z listy. SwarmDeck ma wbudowany czat, więc nic nie trzeba instalować.
+  Jeśli masz [LamaDecka](https://github.com/cyryllo/LamaDeck), jego serwery Ollamy i router LiteLLM
+  podpowiadają się same.
+- **Nowa sesja** - wybierasz katalog projektu (systemowe okno wyboru folderu albo jeden z ostatnich),
+  agenta i kolor.
+
+## Plan
+
+Z zatwierdzonego projektu (mniej więcej w tej kolejności):
+
+- **Zestawy** - zakładki nad panelami (`Ctrl+1..9`), np. jeden na projekt, każdy z własnym układem i sesjami.
+- **Pulpit** - kafelki wszystkich sesji: liczniki, czekające na górze, ostatnie kroki, czas w obecnym stanie,
+  **Zezwól / Odrzuć** prosto z kafelka.
+- **Jedna sesja** - sesja na cały ekran, z paskiem pozostałych sesji.
+- **Powiadomienia na pulpicie**, gdy sesja zaczyna czekać albo kończy pracę.
+- **Drzewo plików i podgląd** - kod z numerami linii, zmiany (diff), Markdown, obrazy, strony;
+  kropki w kolorach sesji, które zmieniły plik.
+- **Ekran Agenci** - instalowanie, aktualizacja i usuwanie agentów konsolowych bez terminala; własne profile agentów.
+
+## Jak działa rozpoznawanie stanu
+
+SwarmDeck trzyma kopię ekranu każdej sesji (także w tle) i kilka razy na sekundę patrzy na jego dolne wiersze.
+Każdy profil agenta ma wzorce: na przykład pytanie o zgodę oznacza **czeka**, a „esc to interrupt” oznacza
+**pracuje**. Gdy agent nie ma wzorców, ruch na ekranie po naciśnięciu Enter oznacza **pracuje**, a cisza po
+pracy oznacza **gotowe**.
+
+## Budowanie ze źródeł
+
+Wymagania: [Rust](https://rustup.rs) (stable), Node.js 20+ i
+[wymagania Tauri](https://v2.tauri.app/start/prerequisites/). Na Debianie/Ubuntu:
+
+```bash
+sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev \
+  libayatana-appindicator3-dev librsvg2-dev
+```
+
+Potem:
+
+```bash
+npm install
+npx tauri dev                    # uruchomienie z podglądem zmian na żywo
+npx tauri build                  # wersja wydana i paczki
+cd src-tauri && cargo test       # testy (rozpoznawanie stanu, terminale, czat, listy modeli)
+```
+
+`SWARMDECK_DEMO=1` uruchamia pokaz z udawanymi agentami we wszystkich stanach (bez modelu AI).
+
+Zbudowane na [Tauri 2](https://tauri.app), [xterm.js](https://xtermjs.org),
+[portable-pty](https://crates.io/crates/portable-pty) i [Svelte 5](https://svelte.dev).
+
+## Wsparcie projektu
+
+Ten program jest darmowy i otwarty, i taki zostanie. Jeśli Ci się przydaje, możesz postawić mi kawę. Wpłaty pomagają opłacić serwery i domeny oraz kupić sprzęt do testów.
+
+[![Postaw mi kawę](https://img.shields.io/badge/Postaw_mi_kaw%C4%99-buycoffee.to-F2A33A?style=for-the-badge)](https://buycoffee.to/cyryllo)
+
+Link: https://buycoffee.to/cyryllo
+
+## Licencja
+
+[GPL-3.0](LICENSE). SwarmDeck to niezależny projekt, niezwiązany z Anthropic, OpenAI, Ollamą ani LiteLLM.
