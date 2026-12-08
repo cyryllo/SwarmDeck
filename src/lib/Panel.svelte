@@ -46,6 +46,22 @@
       <span class="kropka" class:pulsuje={s.stan === "pracuje"} style:background={KOLORY_STANU[s.stan]}></span>
       <span class="nazwa">{s.nazwa}</span>
       {#if s.model}<span class="model" title={t("Model")}>{s.model}</span>{/if}
+      {#if s.dostep}
+        <!-- przełączniki dostępu lokalnego modelu - zmiana działa od następnego kroku modelu -->
+        <span class="dostep">
+          {#each [["pliki", "Pliki", "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"], ["terminal", "Terminal", "M4 5h16v14H4zM8 10l3 2-3 2M13 15h3"], ["internet", "Internet", "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"]] as [k, nazwa, sciezka] (k)}
+            {@const wl = s.dostep[k as "pliki" | "terminal" | "internet"]}
+            <button
+              type="button"
+              class="dostep-przycisk"
+              class:wlaczony={wl}
+              aria-pressed={wl}
+              title={`${t(nazwa)}: ${wl ? t("włączony - klik wyłącza") : t("wyłączony - klik włącza")}`}
+              onclick={(e) => (e.stopPropagation(), deck.przelaczDostep(s.id, k as "pliki" | "terminal" | "internet"))}
+            ><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d={sciezka} /></svg></button>
+          {/each}
+        </span>
+      {/if}
       <!-- jak w makiecie: gałąź git; bez gita - katalog (pełna ścieżka w dymku) -->
       <span class="katalog" title={s.katalog}>{galaz ?? katalogKrotko(s.katalog)}</span>
       <span class="odstep"></span>
@@ -128,6 +144,10 @@
     background: #ffffff10;
     white-space: nowrap;
   }
+  .dostep { display: flex; gap: 2px; }
+  .dostep-przycisk { width: 22px; height: 20px; display: grid; place-items: center; border-radius: 5px; border: 1px solid transparent; background: transparent; color: var(--szary-2); cursor: pointer; padding: 0; }
+  .dostep-przycisk svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .dostep-przycisk.wlaczony { border-color: #3daee955; background: var(--akcent-tlo); color: var(--akcent-jasny); }
   .odstep { flex: 1; }
   .stan { font-size: 11px; padding: 1px 8px; border-radius: 9px; white-space: nowrap; border: 1px solid; }
   .ikona {

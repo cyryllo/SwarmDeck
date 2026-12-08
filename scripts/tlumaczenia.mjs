@@ -12,6 +12,10 @@ const DYNAMICZNE = [
   "Jedna sesja", "Dwie kolumny", "Trzy kolumny", "Cztery kolumny - na szeroki ekran", "Siatka 2 na 2", "Duża po lewej, dwie po prawej",
   // sekcje okna Ustawienia (SEKCJE w Ustawienia.svelte)
   "Ogólne", "O programie", "Wesprzyj",
+  // widoki podglądu (NAZWY i OPISY w Podglad.svelte)
+  "Kod", "Zmiany", "Strona", "Obraz", "Markdown",
+  "Kod z numerami linii - też edytor", "Co zmieniło się od ostatniego commita", "Strona jak w przeglądarce",
+  "Obraz zmniejszony do panelu", "Markdown sformatowany",
   // nazwy agentów z backendu (src-tauri/src/profil.rs)
   "Claude Code", "OpenAI Codex CLI", "Powłoka (terminal)", "Ollama (model lokalny)", "LiteLLM (router modeli)", "Udawany agent (test)",
 ];

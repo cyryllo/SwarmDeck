@@ -9,9 +9,12 @@
   import Pulpit from "./lib/Pulpit.svelte";
   import WidokSesji from "./lib/WidokSesji.svelte";
   import Zestawy from "./lib/Zestawy.svelte";
+  import DrzewoPlikow from "./lib/DrzewoPlikow.svelte";
+  import Podglad from "./lib/Podglad.svelte";
 
   let katalogDomowy = $state("");
   let oknoUstawien = $state(false);
+  let sekcjaUstawien = $state("ogolne");
   /** Zapisujemy stan dopiero po odtworzeniu poprzedniego (inaczej pusty start nadpisałby zapisane sesje). */
   let moznaZapisywac = $state(false);
 
@@ -39,12 +42,14 @@
     ];
     // Ostatnie linie ekranu, polecenie i gałąź git - dla Pulpitu, widoku sesji i nagłówków paneli.
     const odswiezanie = setInterval(() => deck.odswiezPodsumowania(), 1500);
+    // kto zmienił które pliki (kropki w drzewie) - rzadziej, bo to `git status` w każdym projekcie
+    const odswiezaniePlikow = setInterval(() => deck.odswiezZmienionePliki(), 3000);
     (async () => {
       zsynchronizujJezyk(); // backend dostaje język od razu (komunikaty, czat)
       const start = await api.start();
       katalogDomowy = start.katalog_domowy;
       deck.profile = await api.profile();
-      if (start.tryb_pokazowy) await pokaz(start.katalog_domowy);
+      if (start.tryb_pokazowy) await pokaz(start.katalog_pokazowy ?? start.katalog_domowy);
       else {
         const zapis = await api.wczytajStan().catch(() => null);
         if (zapis) {
@@ -57,7 +62,16 @@
         moznaZapisywac = true;
       }
       if (start.widok_pokazowy === "nowa") deck.oknoNowej = true;
-      if (start.widok_pokazowy === "ustawienia") oknoUstawien = true;
+      if (start.widok_pokazowy?.startsWith("ustawienia")) {
+        sekcjaUstawien = start.widok_pokazowy.split(":")[1] ?? "ogolne";
+        oknoUstawien = true;
+      }
+      if (start.widok_pokazowy === "lokalne") deck.wybierzZestaw(deck.zestawy[1].id);
+      // podgląd pliku z projektu pokazowego, np. SWARMDECK_DEMO_WIDOK=podglad:README.md
+      if (start.widok_pokazowy?.startsWith("podglad:") && start.katalog_pokazowy) {
+        const plik = `${start.katalog_pokazowy}/${start.widok_pokazowy.slice(8)}`;
+        setTimeout(() => deck.otworzPlik(plik), 3000);
+      }
       if (start.widok_pokazowy === "pulpit") setTimeout(() => deck.pokazPulpit(), 4000);
       if (start.widok_pokazowy === "sesja") setTimeout(() => deck.pokazSesje(deck.sesje[1].id), 4000);
       // test przycisku Zezwól: Pulpit, po chwili „klik” w Zezwól przy pierwszej czekającej
@@ -66,6 +80,7 @@
     })();
     return () => {
       clearInterval(odswiezanie);
+      clearInterval(odswiezaniePlikow);
       odpiecia.forEach((p) => p.then((f) => f()));
     };
   });
@@ -82,7 +97,7 @@
     await deck.nowa({ nazwa: "sklep · API docs", profil: "udawany", katalog: dom, kolor: k(3), argumenty: ["Opisz API koszyka.", "praca", "900"] });
     // czat z lokalną Ollamą w osobnym zestawie (sama sesja, bez pytania - model nic nie liczy)
     const modele = await api.modele("ollama", "localhost:11434", "").catch(() => [] as string[]);
-    await deck.nowa({ nazwa: "Ollama · czat", profil: "ollama", katalog: dom, kolor: k(5), zestaw: "+Lokalne", czat: { adres: "localhost:11434", klucz: "", model: modele[0] ?? "brak-modelu" } });
+    await deck.nowa({ nazwa: "Ollama · czat", profil: "ollama", katalog: dom, kolor: k(5), zestaw: "+Lokalne", czat: { adres: "localhost:11434", klucz: "", model: modele[0] ?? "brak-modelu" }, dostep: { pliki: true, terminal: false, internet: true } });
     // wróć do „Sklepu”: pierwsza sesja przypięta, piąta (API docs) wypchnęła najdawniej używaną w tło
     deck.otworz(deck.sesje[0].id);
     deck.przypnij(deck.sesje[0].id);
@@ -151,6 +166,14 @@
         </div>
       {/if}
       <div class="odstep"></div>
+      {#if deck.widok === "panele"}
+        <button
+          type="button"
+          class="przycisk"
+          class:wybrany={deck.podglad.otwarty}
+          title={t("Podgląd pliku - kliknij plik w drzewie po lewej")}
+          onclick={() => (deck.podglad.otwarty = !deck.podglad.otwarty)}>{t("Podgląd")}</button>
+      {/if}
     {/if}
     <button type="button" class="ustawienia" title={t("Ustawienia")} aria-label={t("Ustawienia")} onclick={() => (oknoUstawien = true)}>
       <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
@@ -182,6 +205,10 @@
         {:else}
           <div class="pusto">{t("Brak sesji w tym zestawie. Kliknij „+ Nowa sesja”.")}</div>
         {/each}
+        {#if deck.katalogDrzewa}
+          <div class="kreska"></div>
+          {#key deck.katalogDrzewa}<DrzewoPlikow katalog={deck.katalogDrzewa} />{/key}
+        {/if}
       </aside>
 
       <main style={deck.z.pelny ? "grid-template-columns: 1fr; grid-template-rows: 1fr;" : deck.ukladBiezacy.css}>
@@ -189,6 +216,7 @@
           <Panel {id} duzy={!deck.z.pelny && deck.z.uklad === "1+2" && i === 0} />
         {/each}
       </main>
+      {#if deck.podglad.otwarty}<Podglad />{/if}
     </div>
   {:else if deck.widok === "pulpit"}
     <Pulpit />
@@ -210,7 +238,7 @@
 </div>
 
 {#if oknoUstawien}
-  <Ustawienia zamknij={() => (oknoUstawien = false)} />
+  <Ustawienia zamknij={() => (oknoUstawien = false)} sekcjaStartowa={sekcjaUstawien} />
 {/if}
 
 {#if deck.oknoNowej && deck.profile.length}
@@ -274,7 +302,9 @@
   .ustawienia:hover { background: #ffffff10; color: var(--tekst); }
   .nowa { height: 32px; padding: 0 14px; border-radius: 7px; border: none; background: var(--akcent); color: #0b1a24; font-weight: 700; font-size: 12.5px; cursor: pointer; white-space: nowrap; flex: none; }
 
-  .srodek { flex: 1; min-height: 0; display: flex; }
+  .srodek { flex: 1; min-height: 0; display: flex; position: relative; }
+  .kreska { height: 1px; background: #30363d; margin: 8px 4px; flex: none; }
+  .przycisk.wybrany { border-color: var(--akcent); background: var(--akcent-tlo); color: var(--akcent-jasny); }
   aside {
     width: 250px;
     flex: none;
@@ -284,8 +314,9 @@
     padding: 10px;
     background: var(--pasek);
     border-right: 1px solid var(--ramka);
-    overflow: auto;
+    overflow: hidden;
   }
+  aside > .sesja, aside > .tytul { flex: none; }
   .tytul { color: var(--szary); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; padding: 0 6px 4px; }
   .sesja {
     display: flex;

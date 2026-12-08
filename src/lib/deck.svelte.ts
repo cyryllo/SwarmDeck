@@ -1,7 +1,7 @@
 // Stan programu: zestawy, sesje, układy paneli, pinezki, widoki. Zasada: panele NIGDY nie zmieniają się same -
 // tylko po kliknięciu użytkownika (inaczej znowu myliłby okna).
 import { isPermissionGranted, requestPermission, sendNotification } from "@tauri-apps/plugin-notification";
-import { api, type Podsumowanie, type ProfilAgenta, type StanSesji, type UstawieniaCzatu } from "./api";
+import { api, type Przelaczniki, type ZmienionyPlik, type Podsumowanie, type ProfilAgenta, type StanSesji, type UstawieniaCzatu } from "./api";
 import { t } from "./i18n.svelte";
 import { KOLUMNY_STARTOWE, WIERSZE_STARTOWE, terminal, usunTerminal, utworzTerminal } from "./terminale";
 
@@ -18,6 +18,8 @@ export interface Sesja {
   adresCzatu?: string;
   /** Identyfikator rozmowy agenta (UUID) - po ponownym uruchomieniu SwarmDecka sesja wraca do swojej rozmowy. */
   sesjaAgenta?: string;
+  /** Czat z lokalnym modelem: dostęp do plików / terminala / internetu (przełączniki w nagłówku panelu). */
+  dostep?: Przelaczniki;
   stan: StanSesji;
   /** Od kiedy sesja jest w obecnym stanie (ms) - „czeka 2 min” na Pulpicie. */
   odKiedy: number;
@@ -42,7 +44,7 @@ interface ZapisanyStan {
   wersja: 1;
   zestawId: string;
   zestawy: Zestaw[];
-  sesje: Pick<Sesja, "id" | "nazwa" | "kolor" | "profil" | "katalog" | "zestaw" | "model" | "adresCzatu" | "sesjaAgenta">[];
+  sesje: Pick<Sesja, "id" | "nazwa" | "kolor" | "profil" | "katalog" | "zestaw" | "model" | "adresCzatu" | "sesjaAgenta" | "dostep">[];
 }
 
 export const KOLORY_SESJI = ["#c792ea", "#4fd1c5", "#fb7185", "#facc15", "#60a5fa", "#f6a35b", "#e879a8", "#a3e635", "#8fb8ff"];
@@ -84,6 +86,7 @@ export interface NowaSesja {
   zestaw?: string;
   argumenty?: string[];
   czat?: UstawieniaCzatu;
+  dostep?: Przelaczniki;
 }
 
 let licznikId = 0;
@@ -123,6 +126,10 @@ class Deck {
   profile = $state<ProfilAgenta[]>([]);
   /** Z backendu co chwilę: ostatnie linie ekranu, ostatnie polecenie, gałąź git. */
   podsumowania = $state<Record<string, Podsumowanie>>({});
+  /** Zmienione pliki (ścieżka -> kto zmienił) - kropki w drzewie i ostrzeżenie w podglądzie. */
+  zmienionePliki = $state<Record<string, ZmienionyPlik>>({});
+  /** Podgląd pliku: domyślnie pływa nad panelami z prawej; przypięty = kolumna (terminale się zwężają). */
+  podglad = $state<{ otwarty: boolean; sciezka: string | null; przypiety: boolean }>({ otwarty: false, sciezka: null, przypiety: false });
   private uzycie: Record<string, number> = {};
   /** Sesje wznowione przy starcie: id -> chwila startu (wznowienie nieudane = szybki koniec procesu). */
   private wznowione = new Map<string, number>();
@@ -301,7 +308,7 @@ class Deck {
     const wznawia = this.profile.find((p) => p.id === d.profil)?.wznawia;
     this.sesje.push({
       id, nazwa: d.nazwa, kolor: d.kolor, profil: d.profil, katalog: d.katalog, zestaw, model: d.czat?.model,
-      adresCzatu: d.czat?.adres, sesjaAgenta: wznawia ? crypto.randomUUID() : undefined,
+      adresCzatu: d.czat?.adres, sesjaAgenta: wznawia ? crypto.randomUUID() : undefined, dostep: d.czat ? d.dostep : undefined,
       stan: "bezczynna", odKiedy: Date.now(), zakonczona: false,
     });
     this.terminalSesji(id);
@@ -322,7 +329,7 @@ class Deck {
         id, profil: s.profil, argumenty: o.argumenty ?? [], katalog: s.katalog,
         kolumny: w.term.cols || KOLUMNY_STARTOWE, wiersze: w.term.rows || WIERSZE_STARTOWE,
         czat: s.adresCzatu ? { adres: s.adresCzatu, klucz: o.klucz, model: s.model ?? "" } : undefined,
-        sesjaAgenta: s.sesjaAgenta, wznow: o.wznow,
+        sesjaAgenta: s.sesjaAgenta, wznow: o.wznow, dostep: s.dostep ? { ...s.dostep } : undefined,
         naWyjscie: (bajty) => w.term.write(bajty),
       });
       // Panel mógł zmienić rozmiar terminala, zanim proces wystartował.
@@ -349,8 +356,8 @@ class Deck {
       wersja: 1,
       zestawId: this.zestawId,
       zestawy: this.zestawy,
-      sesje: this.sesje.map(({ id, nazwa, kolor, profil, katalog, zestaw, model, adresCzatu, sesjaAgenta }) =>
-        ({ id, nazwa, kolor, profil, katalog, zestaw, model, adresCzatu, sesjaAgenta })),
+      sesje: this.sesje.map(({ id, nazwa, kolor, profil, katalog, zestaw, model, adresCzatu, sesjaAgenta, dostep }) =>
+        ({ id, nazwa, kolor, profil, katalog, zestaw, model, adresCzatu, sesjaAgenta, dostep })),
     };
     return JSON.stringify(stan);
   }
@@ -387,7 +394,10 @@ class Deck {
     const poprzedni = s.stan;
     s.stan = stan;
     s.odKiedy = Date.now();
-    if (stan === "czeka" || (stan === "gotowe" && poprzedni === "pracuje")) powiadom(s, this.podsumowania[id]?.linie, this.widoczna(id));
+    if (stan === "czeka" || (stan === "gotowe" && poprzedni === "pracuje")) {
+      const kontekst = { zestaw: this.zestaw(s.zestaw)?.nazwa ?? "", agent: s.model ?? t(this.profilSesji(id)?.nazwa ?? s.profil) };
+      powiadom(s, kontekst, this.widoczna(id));
+    }
   }
 
   zakonczona(id: string, kod: number | null) {
@@ -426,34 +436,73 @@ class Deck {
     }
   }
 
+  otworzPlik(sciezka: string) {
+    this.podglad.sciezka = sciezka;
+    this.podglad.otwarty = true;
+  }
+
+  /** Katalog projektu dla drzewa plików: aktywnej sesji, a gdy jej nie ma - pierwszej sesji zestawu. */
+  get katalogDrzewa(): string | null {
+    const a = this.sesja(this.aktywna);
+    if (a && a.zestaw === this.zestawId) return a.katalog;
+    return this.sesjeZestawu(this.zestawId)[0]?.katalog ?? null;
+  }
+
+  /** Przełącznik dostępu lokalnego modelu (działa od następnego kroku modelu). */
+  przelaczDostep(id: string, co: keyof Przelaczniki) {
+    const s = this.sesja(id);
+    if (!s?.dostep) return;
+    s.dostep[co] = !s.dostep[co];
+    api.ustawDostep(id, { ...s.dostep }).catch(() => {});
+  }
+
+  async odswiezZmienionePliki() {
+    const lista = await api.zmienionePliki().catch(() => [] as ZmienionyPlik[]);
+    this.zmienionePliki = Object.fromEntries(lista.map((p) => [p.sciezka, p]));
+  }
+
   async odswiezPodsumowania() {
     const lista = await api.podsumowanie().catch(() => [] as Podsumowanie[]);
     this.podsumowania = Object.fromEntries(lista.map((p) => [p.id, p]));
   }
 }
 
-/** Pytanie agenta z dolnych linii ekranu: ostatnia linia ze znakiem zapytania i linia nad nią
- *  (np. „Chcę uruchomić: npm test · Do you want to proceed?”). */
+/** Linia ekranu agenta bez ramek, kręciołków i znaczków interfejsu (╭─│ ⠋ ❯ ● ⏺ ✻...) - do czytania przez człowieka. */
+export function czyscLinie(l: string) {
+  return l
+    .replace(/[\u2500-\u259F\u2800-\u28FF\u25A0-\u25FF\u2700-\u27BF❯›»⏺⎿↳]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Pytanie agenta z dolnych linii ekranu: ostatnia linia ze znakiem zapytania i (jeśli jest) linia nad nią,
+ *  np. „Chcę uruchomić: npm test · Do you want to proceed?”. Bez pytajnika - pusto. */
 export function pytanieAgenta(linie: string[] | undefined) {
-  const l = (linie ?? []).map((x) => x.trim()).filter(Boolean);
+  const l = (linie ?? []).map(czyscLinie).filter((x) => x.length > 2);
   let i = l.length - 1;
   while (i >= 0 && !l[i].includes("?")) i--;
-  if (i < 0) return l.slice(-2).join(" · ");
-  return (i > 0 ? [l[i - 1], l[i]] : [l[i]]).join(" · ");
+  if (i < 0) return "";
+  return (i > 0 && !l[i - 1].includes("?") ? [l[i - 1], l[i]] : [l[i]]).join(" · ");
 }
 
 /** Powiadomienie na pulpicie systemu, gdy sesja zaczyna czekać albo kończy pracę - chyba że użytkownik
- *  właśnie na nią patrzy (okno aktywne i sesja na ekranie). */
-async function powiadom(s: Sesja, linie: string[] | undefined, widoczna: boolean) {
+ *  właśnie na nią patrzy (okno aktywne i sesja na ekranie). Tytuł mówi, co się stało; treść - pytanie
+ *  agenta albo ostatnie zadanie, a pod spodem zestaw i agent (żeby było wiadomo, skąd to). */
+async function powiadom(s: Sesja, kontekst: { zestaw: string; agent: string }, widoczna: boolean) {
   if (widoczna && document.hasFocus()) return;
   try {
     let zgoda = await isPermissionGranted();
     if (!zgoda) zgoda = (await requestPermission()) === "granted";
     if (!zgoda) return;
-    const ostatnia = s.stan === "czeka" ? pytanieAgenta(linie) : (linie ?? []).filter((l) => l.trim()).slice(-2).join(" · ");
+    // świeży obraz ekranu (podsumowania odświeżają się co 1,5 s - pytanie mogło jeszcze do nich nie trafić)
+    const p = (await api.podsumowanie().catch(() => [])).find((x) => x.id === s.id);
+    const czeka = s.stan === "czeka";
+    const glowna = czeka
+      ? pytanieAgenta(p?.linie) || t("Sesja czeka na Twoją odpowiedź.")
+      : p?.polecenie ? t("Zadanie: {zadanie}", { zadanie: p.polecenie }) : t("Sesja skończyła pracę.");
     sendNotification({
-      title: s.stan === "czeka" ? t("{nazwa} czeka", { nazwa: s.nazwa }) : t("{nazwa} - gotowe", { nazwa: s.nazwa }),
-      body: ostatnia || (s.stan === "czeka" ? t("Sesja czeka na Twoją odpowiedź.") : t("Sesja skończyła pracę.")),
+      title: czeka ? t("{nazwa} czeka na odpowiedź", { nazwa: s.nazwa }) : t("{nazwa} skończyła pracę", { nazwa: s.nazwa }),
+      body: `${glowna}\n${kontekst.zestaw} · ${kontekst.agent}`,
     });
   } catch {
     /* brak usługi powiadomień - trudno */

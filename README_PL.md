@@ -29,6 +29,15 @@ Widzisz, który agent czeka na Twoją odpowiedź, i przechodzisz do niego jednym
   ewentualnie klucz, a potem model z listy. SwarmDeck ma wbudowany czat, więc nic nie trzeba instalować.
   Jeśli masz [LamaDecka](https://github.com/cyryllo/LamaDeck), jego serwery Ollamy i router LiteLLM
   podpowiadają się same.
+- **Narzędzia dla lokalnych modeli, z przełącznikami** (jak w LamaDecku): **Pliki** (lista, odczyt, szukanie;
+  zapis tylko za Twoją zgodą), **Terminal** (każde polecenie za zgodą, w piaskownicy bubblewrap - zapis tylko
+  w katalogu projektu, katalog domowy ukryty, sieć tylko przy włączonym Internecie) i **Internet** (wyszukiwanie
+  przez Twój SearXNG albo konto Ollama - w Ustawieniach; SwarmDeck niczego nie instaluje).
+- **Drzewo plików i podgląd** - pliki projektu pod listą sesji, kropki w kolorach sesji, które zmieniły plik
+  (ostrzeżenie, gdy zmieniły go dwie); podgląd pływający nad panelami: edytor kodu, zmiany (git diff), Markdown
+  z klikalnymi polami wyboru, strona, obraz.
+
+  ![SwarmDeck - podgląd pliku](screenshots/swarmdeck-podglad.png)
 - **Nowa sesja** - wybierasz katalog projektu (systemowe okno wyboru folderu albo jeden z ostatnich),
   agenta, kolor i zestaw.
 - **Zestawy** - zakładki nad panelami (`Ctrl+1..9`), np. jeden na projekt, każdy z własnym układem, panelami
@@ -49,8 +58,6 @@ Widzisz, który agent czeka na Twoją odpowiedź, i przechodzisz do niego jednym
 
 Z zatwierdzonego projektu (mniej więcej w tej kolejności):
 
-- **Drzewo plików i podgląd** - kod z numerami linii, zmiany (diff), Markdown, obrazy, strony;
-  kropki w kolorach sesji, które zmieniły plik.
 - **Ekran Agenci** - instalowanie, aktualizacja i usuwanie agentów konsolowych bez terminala; własne profile agentów.
 
 ## Pobieranie

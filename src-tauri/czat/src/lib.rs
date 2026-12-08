@@ -1,12 +1,17 @@
-//! Wbudowany czat z modelem z Ollamy albo LiteLLM - „agent” Ollama / LiteLLM w panelu.
+//! Czat z modelem z Ollamy albo LiteLLM - „agent” Ollama / LiteLLM w panelu SwarmDecka.
 //! Osobny mały program `swarmdeck-czat` (konsolowy), uruchamiany w terminalu panelu jak każdy inny agent,
-//! więc działa z nim
-//! wszystko inne: kolor sesji, stan pracuje / gotowe, panele, tło. Obie usługi mają API zgodne z OpenAI
-//! (/v1/chat/completions), więc jeden klient wystarcza. Nic nie trzeba instalować - tylko adres.
+//! więc działa z nim wszystko inne: kolor sesji, stan pracuje / czeka / gotowe, panele, tło. Obie usługi mają
+//! API zgodne z OpenAI (/v1/chat/completions), więc jeden klient wystarcza. Nic nie trzeba instalować - tylko adres.
+//! Model może dostać narzędzia (pliki, polecenia w piaskownicy, internet) - przełączniki w SwarmDecku, jak w LamaDecku.
 //! Ustawienia przez zmienne środowiskowe (klucz nie trafia do listy procesów, jak przy argumentach).
 //! Osobny program, a nie tryb głównego: na Windowsie program okienkowy (bez konsoli) nie dostałby
 //! wejścia/wyjścia w terminalu panelu (ConPTY).
 
+pub mod narzedzia;
+pub mod piaskownica;
+pub mod www;
+
+use narzedzia::{Dostep, Kontekst};
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Write};
 use std::sync::Arc;
@@ -19,6 +24,17 @@ pub const ZM_KLUCZ: &str = "SWARMDECK_CZAT_KLUCZ";
 pub const ZM_MODEL: &str = "SWARMDECK_CZAT_MODEL";
 /// Język komunikatów czatu: „pl” albo „en” (ustawiany przez SwarmDeck wg języka interfejsu).
 pub const ZM_JEZYK: &str = "SWARMDECK_JEZYK";
+/// Plik JSON z przełącznikami dostępu modelu (pliki / terminal / internet) - SwarmDeck go zmienia w trakcie.
+pub const ZM_DOSTEP: &str = "SWARMDECK_CZAT_DOSTEP";
+
+/// Zabezpieczenie przed modelem, który kręci się w kółko z narzędziami.
+const MAKS_KROKOW: usize = 25;
+
+pub(crate) const SZARY: &str = "\x1b[90m";
+pub(crate) const ZOLTY: &str = "\x1b[33m";
+const NIEBIESKI: &str = "\x1b[94m";
+const CZERWONY: &str = "\x1b[31m";
+pub(crate) const ZWYKLY: &str = "\x1b[0m";
 
 /// Adres bazowy bez końcowego „/” i „/v1”, zawsze z http(s)://. Przyjmuje „192.168.1.5:11434” itp.
 pub fn adres_bazowy(adres: &str) -> String {
@@ -33,15 +49,39 @@ pub fn adres_bazowy(adres: &str) -> String {
 }
 
 /// Tekst w języku z ZM_JEZYK (domyślnie polski).
-fn tr(pl: &'static str, en: &'static str) -> &'static str {
+pub(crate) fn tr(pl: &'static str, en: &'static str) -> &'static str {
     static EN: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     if *EN.get_or_init(|| std::env::var(ZM_JEZYK).is_ok_and(|j| j == "en")) { en } else { pl }
 }
 
-const SZARY: &str = "\x1b[90m";
-const NIEBIESKI: &str = "\x1b[94m";
-const CZERWONY: &str = "\x1b[31m";
-const ZWYKLY: &str = "\x1b[0m";
+/// Dzisiejsza data RRRR-MM-DD (model nie zna daty, a bez niej uważa swoją wiedzę za aktualną).
+pub(crate) fn dzisiaj() -> String {
+    let dni = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() / 86400) as i64;
+    // algorytm „civil from days” (H. Hinnant)
+    let z = dni + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let r = yoe + era * 400 + i64::from(m <= 2);
+    format!("{r:04}-{m:02}-{d:02}")
+}
+
+fn wczytaj_dostep() -> Dostep {
+    std::env::var_os(ZM_DOSTEP)
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default()
+}
+
+fn opis_dostepu(d: &Dostep, terminal_dziala: bool) -> String {
+    let wl = |b: bool| if b { "✔" } else { "✗" };
+    let terminal = if d.terminal && !terminal_dziala { "!" } else { wl(d.terminal) };
+    format!("{} {} · {} {} · {} {}", tr("pliki", "files"), wl(d.pliki), tr("terminal", "terminal"), terminal, tr("internet", "internet"), wl(d.internet))
+}
 
 pub fn uruchom() -> i32 {
     let zm = |k: &str| std::env::var(k).unwrap_or_default();
@@ -53,15 +93,20 @@ pub fn uruchom() -> i32 {
     let url = format!("{}/v1/chat/completions", adres_bazowy(&adres));
     let przerwij = Arc::new(AtomicBool::new(false));
     {
-        // Ctrl+C przerywa odpowiedź modelu, a nie zamyka sesji.
+        // Ctrl+C przerywa odpowiedź modelu (albo polecenie), a nie zamyka sesji.
         let p = przerwij.clone();
         let _ = ctrlc::set_handler(move || p.store(true, Ordering::SeqCst));
     }
+    let katalog = std::env::current_dir().and_then(|k| k.canonicalize()).unwrap_or_default();
+    let mut ctx = Kontekst { katalog, zapis_bez_pytania: false };
+    let terminal_dziala = piaskownica::niedostepna().is_none();
     let nazwa = if rodzaj == "litellm" { "LiteLLM" } else { "Ollama" };
     println!("{nazwa} · \x1b[1m{model}{ZWYKLY} {SZARY}({}){ZWYKLY}", adres_bazowy(&adres));
-    println!("{SZARY}{}{ZWYKLY}", tr("/nowa - nowa rozmowa · Ctrl+C - przerwij odpowiedź · Ctrl+D - koniec", "/new - new conversation · Ctrl+C - stop the answer · Ctrl+D - quit"));
+    println!("{SZARY}{} · {}{ZWYKLY}", opis_dostepu(&wczytaj_dostep(), terminal_dziala), ctx.katalog.display());
+    println!("{SZARY}{}{ZWYKLY}", tr("/nowa - nowa rozmowa · Ctrl+C - przerwij · Ctrl+D - koniec", "/new - new conversation · Ctrl+C - stop · Ctrl+D - quit"));
 
     let mut historia: Vec<Value> = vec![];
+    let mut bez_narzedzi = false; // model nie obsługuje narzędzi - nie próbujemy ich więcej
     let wejscie = std::io::stdin();
     loop {
         print!("\n{NIEBIESKI}>{ZWYKLY} ");
@@ -77,6 +122,7 @@ pub fn uruchom() -> i32 {
             "" => continue,
             "/nowa" | "/new" => {
                 historia.clear();
+                ctx.zapis_bez_pytania = false;
                 println!("{SZARY}{}{ZWYKLY}", tr("(nowa rozmowa)", "(new conversation)"));
                 continue;
             }
@@ -86,39 +132,180 @@ pub fn uruchom() -> i32 {
         historia.push(json!({"role": "user", "content": tekst}));
         przerwij.store(false, Ordering::SeqCst);
         println!();
-        let mut wyjscie = std::io::stdout();
-        match wyslij(&url, &klucz, &model, &historia, &przerwij, &mut wyjscie) {
-            Ok(odp) => historia.push(json!({"role": "assistant", "content": odp})),
-            Err(e) => {
-                println!("{CZERWONY}{e}{ZWYKLY}");
-                historia.pop();
-            }
+        let poczatek = historia.len();
+        if let Err(e) = rozmowa(&url, &klucz, &model, &mut historia, &mut ctx, &mut bez_narzedzi, terminal_dziala, &przerwij) {
+            println!("{CZERWONY}{e}{ZWYKLY}");
+            historia.truncate(poczatek - 1); // nieudane pytanie nie zostaje w rozmowie
         }
     }
 }
 
-/// Wysyła rozmowę i wypisuje odpowiedź na bieżąco (strumień SSE). Zwraca pełny tekst odpowiedzi.
-pub fn wyslij(url: &str, klucz: &str, model: &str, historia: &[Value], przerwij: &AtomicBool, wyjscie: &mut impl Write) -> Result<String, String> {
-    let agent: ureq::Agent = ureq::Agent::config_builder().timeout_connect(Some(Duration::from_secs(5))).build().into();
+/// Jedno pytanie użytkownika: model odpowiada, a gdy wywołuje narzędzia - wykonujemy je i pytamy dalej.
+#[allow(clippy::too_many_arguments)]
+fn rozmowa(
+    url: &str,
+    klucz: &str,
+    model: &str,
+    historia: &mut Vec<Value>,
+    ctx: &mut Kontekst,
+    bez_narzedzi: &mut bool,
+    terminal_dziala: bool,
+    przerwij: &AtomicBool,
+) -> Result<(), String> {
+    for _ in 0..MAKS_KROKOW {
+        let dostep = wczytaj_dostep(); // przełączniki mogły się zmienić w trakcie
+        let narzedzia = if *bez_narzedzi { vec![] } else { narzedzia::definicje(&dostep, terminal_dziala) };
+        let mut wiadomosci = vec![json!({"role": "system", "content": narzedzia::polecenie_systemowe(&dostep, ctx, terminal_dziala && !*bez_narzedzi)})];
+        wiadomosci.extend(historia.iter().cloned());
+        let mut out = std::io::stdout();
+        let odp = match wyslij(url, klucz, model, &wiadomosci, &narzedzia, przerwij, &mut out, true) {
+            Err(Blad::BezNarzedzi) => {
+                *bez_narzedzi = true;
+                println!("{SZARY}{}{ZWYKLY}", tr("(ten model nie obsługuje narzędzi - odpowiada bez plików, terminala i internetu)", "(this model doesn't support tools - it answers without files, terminal and internet)"));
+                continue;
+            }
+            Err(Blad::Inny(e)) => return Err(e),
+            Ok(o) => o,
+        };
+        let mut wiadomosc = json!({"role": "assistant", "content": odp.tekst});
+        if !odp.wywolania.is_empty() {
+            wiadomosc["tool_calls"] = Value::Array(odp.wywolania.iter().map(|w| json!({"id": w.id, "type": "function", "function": {"name": w.nazwa, "arguments": w.argumenty}})).collect());
+        }
+        historia.push(wiadomosc);
+        if odp.wywolania.is_empty() || przerwij.load(Ordering::SeqCst) {
+            return Ok(());
+        }
+        for w in odp.wywolania {
+            let argumenty: Value = serde_json::from_str(&w.argumenty).unwrap_or(json!({}));
+            let wynik = narzedzia::wykonaj(&w.nazwa, &argumenty, &dostep, ctx, przerwij);
+            historia.push(json!({"role": "tool", "tool_call_id": w.id, "content": wynik}));
+        }
+        if przerwij.load(Ordering::SeqCst) {
+            println!("{SZARY}{}{ZWYKLY}", tr("[przerwano]", "[stopped]"));
+            return Ok(());
+        }
+    }
+    println!("{SZARY}{}{ZWYKLY}", tr("[za dużo kroków z narzędziami - przerwane]", "[too many tool steps - stopped]"));
+    Ok(())
+}
+
+#[derive(Debug, Default)]
+pub struct Wywolanie {
+    pub id: String,
+    pub nazwa: String,
+    pub argumenty: String,
+}
+
+#[derive(Debug, Default)]
+pub struct Odpowiedz {
+    pub tekst: String,
+    pub wywolania: Vec<Wywolanie>,
+}
+
+#[derive(Debug)]
+pub enum Blad {
+    /// Model nie obsługuje narzędzi (Ollama: „does not support tools”) - spróbuj bez nich.
+    BezNarzedzi,
+    Inny(String),
+}
+
+impl From<String> for Blad {
+    fn from(e: String) -> Self {
+        Blad::Inny(e)
+    }
+}
+
+/// Kręcioł „model myśli…” na dole ekranu, dopóki nie przyjdzie pierwszy tekst - SwarmDeck widzi pracę,
+/// a nie ciszę (duży model potrafi myśleć kilkanaście sekund).
+struct Krecioł {
+    stop: Arc<AtomicBool>,
+    watek: Option<std::thread::JoinHandle<()>>,
+}
+
+impl Krecioł {
+    fn start() -> Self {
+        let stop = Arc::new(AtomicBool::new(false));
+        let s = stop.clone();
+        let watek = std::thread::spawn(move || {
+            let znaki = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
+            let mut i = 0;
+            while !s.load(Ordering::SeqCst) {
+                print!("\r{SZARY}{} {}{ZWYKLY}", znaki[i % znaki.len()], tr("model myśli… (Ctrl+C przerywa)", "model is thinking… (Ctrl+C stops)"));
+                let _ = std::io::stdout().flush();
+                i += 1;
+                std::thread::sleep(Duration::from_millis(120));
+            }
+            print!("\r\x1b[K");
+            let _ = std::io::stdout().flush();
+        });
+        Krecioł { stop, watek: Some(watek) }
+    }
+
+    fn zatrzymaj(&mut self) {
+        self.stop.store(true, Ordering::SeqCst);
+        if let Some(w) = self.watek.take() {
+            let _ = w.join();
+        }
+    }
+}
+
+impl Drop for Krecioł {
+    fn drop(&mut self) {
+        self.zatrzymaj();
+    }
+}
+
+/// Wysyła rozmowę i wypisuje odpowiedź na bieżąco (strumień SSE). Zwraca tekst i wywołania narzędzi.
+#[allow(clippy::too_many_arguments)]
+pub fn wyslij(
+    url: &str,
+    klucz: &str,
+    model: &str,
+    historia: &[Value],
+    narzedzia: &[Value],
+    przerwij: &AtomicBool,
+    wyjscie: &mut impl Write,
+    krecioł: bool,
+) -> Result<Odpowiedz, Blad> {
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_connect(Some(Duration::from_secs(5)))
+        .http_status_as_error(false) // treść błędu (np. „does not support tools”) jest potrzebna
+        .build()
+        .into();
     let mut zapytanie = agent.post(url);
     if !klucz.is_empty() {
         zapytanie = zapytanie.header("Authorization", &format!("Bearer {klucz}"));
     }
+    let mut cialo = json!({"model": model, "messages": historia, "stream": true});
+    if !narzedzia.is_empty() {
+        cialo["tools"] = Value::Array(narzedzia.to_vec());
+    }
     // Zwarty JSON (send_json w ureq formatuje z wcięciami - przy długiej rozmowie to sporo zbędnych bajtów).
-    let cialo = serde_json::to_vec(&json!({"model": model, "messages": historia, "stream": true})).map_err(|e| e.to_string())?;
-    let odp = match zapytanie.header("Content-Type", "application/json").send(&cialo[..]) {
-        Ok(o) => o,
-        Err(ureq::Error::StatusCode(401 | 403)) => return Err(tr("Odmowa dostępu - zły albo brak klucza.", "Access denied - wrong or missing key.").into()),
-        Err(ureq::Error::StatusCode(404)) => {
-            return Err(format!("{} „{model}” ({url}).", tr("Nie ma takiego modelu albo zły adres:", "No such model or wrong address:")));
+    let cialo = serde_json::to_vec(&cialo).map_err(|e| e.to_string())?;
+    let mut kreci = krecioł.then(Krecioł::start);
+    let mut odp = zapytanie
+        .header("Content-Type", "application/json")
+        .send(&cialo[..])
+        .map_err(|e| Blad::Inny(format!("{}: {e}", tr("Brak połączenia", "No connection"))))?;
+    let status = odp.status().as_u16();
+    if status >= 400 {
+        drop(kreci.take());
+        let tresc = odp.body_mut().read_to_string().unwrap_or_default();
+        if !narzedzia.is_empty() && tresc.to_lowercase().contains("support") && tresc.to_lowercase().contains("tool") {
+            return Err(Blad::BezNarzedzi);
         }
-        Err(ureq::Error::StatusCode(k)) => return Err(format!("{} {k}.", tr("Serwer odpowiedział kodem", "The server answered with code"))),
-        Err(e) => return Err(format!("{}: {e}", tr("Brak połączenia", "No connection"))),
-    };
-    let mut tekst = String::new();
+        return Err(Blad::Inny(match status {
+            401 | 403 => tr("Odmowa dostępu - zły albo brak klucza.", "Access denied - wrong or missing key.").into(),
+            404 => format!("{} „{model}” ({url}).", tr("Nie ma takiego modelu albo zły adres:", "No such model or wrong address:")),
+            k => format!("{} {k}: {}", tr("Serwer odpowiedział kodem", "The server answered with code"), tresc.chars().take(300).collect::<String>()),
+        }));
+    }
+    let mut wynik = Odpowiedz::default();
     let mut mysli = false; // modele „myślące” wysyłają rozumowanie osobno - pokazujemy je na szaro
+    let mut wywolania: Vec<Wywolanie> = vec![];
     for linia in BufReader::new(odp.into_body().into_reader()).lines() {
         if przerwij.load(Ordering::SeqCst) {
+            drop(kreci.take());
             let _ = write!(wyjscie, "{ZWYKLY}\n{SZARY}{}{ZWYKLY}", tr("[przerwano]", "[stopped]"));
             break;
         }
@@ -129,7 +316,30 @@ pub fn wyslij(url: &str, klucz: &str, model: &str, historia: &[Value], przerwij:
         }
         let Ok(v) = serde_json::from_str::<Value>(dane) else { continue };
         let d = &v["choices"][0]["delta"];
+        // narzędzia przychodzą kawałkami (indeks + kolejne części argumentów)
+        if let Some(lista) = d["tool_calls"].as_array() {
+            for t in lista {
+                let i = t["index"].as_u64().unwrap_or(wywolania.len() as u64) as usize;
+                while wywolania.len() <= i {
+                    wywolania.push(Wywolanie::default());
+                }
+                let w = &mut wywolania[i];
+                if let Some(id) = t["id"].as_str() {
+                    w.id = id.to_string();
+                }
+                if let Some(n) = t["function"]["name"].as_str() {
+                    w.nazwa += n;
+                }
+                if let Some(a) = t["function"]["arguments"].as_str() {
+                    w.argumenty += a;
+                }
+            }
+        }
         let rozumowanie = d["reasoning"].as_str().or(d["reasoning_content"].as_str()).unwrap_or("");
+        let tresc = d["content"].as_str().unwrap_or("");
+        if !rozumowanie.is_empty() || !tresc.is_empty() {
+            drop(kreci.take());
+        }
         if !rozumowanie.is_empty() {
             if !mysli {
                 let _ = write!(wyjscie, "{SZARY}");
@@ -137,19 +347,27 @@ pub fn wyslij(url: &str, klucz: &str, model: &str, historia: &[Value], przerwij:
             }
             let _ = write!(wyjscie, "{rozumowanie}");
         }
-        let tresc = d["content"].as_str().unwrap_or("");
         if !tresc.is_empty() {
             if mysli {
                 let _ = write!(wyjscie, "{ZWYKLY}\n\n");
                 mysli = false;
             }
             let _ = write!(wyjscie, "{tresc}");
-            tekst.push_str(tresc);
+            wynik.tekst.push_str(tresc);
         }
         let _ = wyjscie.flush();
     }
-    let _ = writeln!(wyjscie, "{ZWYKLY}");
-    Ok(tekst)
+    drop(kreci.take());
+    if !wynik.tekst.is_empty() || mysli {
+        let _ = writeln!(wyjscie, "{ZWYKLY}");
+    }
+    for (i, w) in wywolania.iter_mut().enumerate() {
+        if w.id.is_empty() {
+            w.id = format!("call_{i}");
+        }
+    }
+    wynik.wywolania = wywolania.into_iter().filter(|w| !w.nazwa.is_empty()).collect();
+    Ok(wynik)
 }
 
 #[cfg(test)]
@@ -158,14 +376,14 @@ mod testy {
     use std::io::Read;
     use std::net::TcpListener;
 
-    /// Udawany serwer zgodny z OpenAI: odsyła strumień SSE, zwraca otrzymane zapytanie.
-    fn serwer(sse: &'static str) -> (String, std::thread::JoinHandle<String>) {
+    /// Udawany serwer zgodny z OpenAI: odsyła `odpowiedz` (status + treść), zwraca otrzymane zapytanie.
+    fn serwer(status: &'static str, typ: &'static str, tresc: &'static str) -> (String, std::thread::JoinHandle<String>) {
         let s = TcpListener::bind("127.0.0.1:0").unwrap();
         let adres = s.local_addr().unwrap().to_string();
         let w = std::thread::spawn(move || {
             let (mut pol, _) = s.accept().unwrap();
             pol.set_read_timeout(Some(Duration::from_millis(300))).unwrap();
-            let mut zap = vec![0u8; 16384];
+            let mut zap = vec![0u8; 65536];
             let mut n = 0;
             while let Ok(k) = pol.read(&mut zap[n..]) {
                 if k == 0 {
@@ -173,15 +391,19 @@ mod testy {
                 }
                 n += k;
             }
-            write!(pol, "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n{sse}").unwrap();
+            write!(pol, "HTTP/1.1 {status}\r\nContent-Type: {typ}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{tresc}", tresc.len()).unwrap();
             String::from_utf8_lossy(&zap[..n]).into_owned()
         });
         (adres, w)
     }
 
+    fn url(adres: &str) -> String {
+        format!("{}/v1/chat/completions", adres_bazowy(adres))
+    }
+
     #[test]
     fn strumien_z_rozumowaniem_i_trescia() {
-        let (adres, w) = serwer(concat!(
+        let (adres, w) = serwer("200 OK", "text/event-stream", concat!(
             "data: {\"choices\":[{\"delta\":{\"reasoning\":\"hmm\"}}]}\n\n",
             "data: {\"choices\":[{\"delta\":{\"content\":\"Cześć\"}}]}\n\n",
             ": komentarz SSE\n\n",
@@ -190,20 +412,45 @@ mod testy {
         ));
         let mut ekran = Vec::new();
         let hist = vec![json!({"role": "user", "content": "hej"})];
-        let url = format!("{}/v1/chat/completions", adres_bazowy(&adres));
-        let odp = wyslij(&url, "sk-x", "qwen4", &hist, &AtomicBool::new(false), &mut ekran).unwrap();
-        assert_eq!(odp, "Cześć, świecie!");
+        let odp = wyslij(&url(&adres), "sk-x", "qwen4", &hist, &[], &AtomicBool::new(false), &mut ekran, false).unwrap();
+        assert_eq!(odp.tekst, "Cześć, świecie!");
+        assert!(odp.wywolania.is_empty());
         let ekran = String::from_utf8(ekran).unwrap();
         assert!(ekran.contains("hmm") && ekran.contains("Cześć, świecie!"));
         let zap = w.join().unwrap();
         assert!(zap.starts_with("POST /v1/chat/completions"));
         assert!(zap.to_lowercase().contains("authorization: bearer sk-x"));
-        assert!(zap.contains("\"model\":\"qwen4\"") && zap.contains("\"stream\":true"), "zapytanie: {zap}");
+        assert!(zap.contains("\"model\":\"qwen4\"") && zap.contains("\"stream\":true") && !zap.contains("\"tools\""), "zapytanie: {zap}");
     }
 
     #[test]
-    fn brak_serwera_to_czytelny_blad() {
-        let e = wyslij("http://127.0.0.1:1/v1/chat/completions", "", "m", &[], &AtomicBool::new(false), &mut Vec::new()).unwrap_err();
-        assert!(e.starts_with("Brak połączenia"), "{e}");
+    fn wywolanie_narzedzia_skladane_z_kawalkow() {
+        let (adres, w) = serwer("200 OK", "text/event-stream", concat!(
+            "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"c1\",\"function\":{\"name\":\"read_file\",\"arguments\":\"{\\\"path\\\":\"}}]}}]}\n\n",
+            "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"\\\"a.rs\\\"}\"}}]}}]}\n\n",
+            "data: [DONE]\n\n"
+        ));
+        let narzedzia = narzedzia::definicje(&Dostep { pliki: true, ..Default::default() }, false);
+        let odp = wyslij(&url(&adres), "", "m", &[], &narzedzia, &AtomicBool::new(false), &mut Vec::new(), false).unwrap();
+        assert_eq!(odp.wywolania.len(), 1);
+        assert_eq!((odp.wywolania[0].id.as_str(), odp.wywolania[0].nazwa.as_str()), ("c1", "read_file"));
+        assert_eq!(odp.wywolania[0].argumenty, "{\"path\":\"a.rs\"}");
+        assert!(w.join().unwrap().contains("\"tools\":["));
+    }
+
+    #[test]
+    fn model_bez_narzedzi_i_brak_serwera() {
+        let (adres, _w) = serwer("400 Bad Request", "application/json", "{\"error\":{\"message\":\"registry.ollama.ai/library/gemma:2b does not support tools\"}}");
+        let n = narzedzia::definicje(&Dostep { pliki: true, ..Default::default() }, false);
+        assert!(matches!(wyslij(&url(&adres), "", "m", &[], &n, &AtomicBool::new(false), &mut Vec::new(), false), Err(Blad::BezNarzedzi)));
+        let e = wyslij("http://127.0.0.1:1/v1/chat/completions", "", "m", &[], &[], &AtomicBool::new(false), &mut Vec::new(), false).unwrap_err();
+        assert!(matches!(e, Blad::Inny(ref t) if t.starts_with("Brak połączenia")), "{e:?}");
+    }
+
+    #[test]
+    fn data_dzisiejsza_ma_format() {
+        let d = dzisiaj();
+        assert_eq!(d.len(), 10);
+        assert!(d.starts_with("20"));
     }
 }

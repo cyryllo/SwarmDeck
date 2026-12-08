@@ -109,7 +109,7 @@ pub fn wbudowane() -> Vec<Profil> {
         },
     ];
     // Ollama i LiteLLM: czat SwarmDecka (program `swarmdeck-czat` obok głównego), nic nie trzeba instalować.
-    // Bez wzorców - pisze = pracuje, cisza = gotowe.
+    // Pytanie o zgodę (zapis pliku, polecenie) = czeka; „model myśli…” / „polecenie działa…” = pracuje.
     let czat = std::env::current_exe()
         .map(|p| p.with_file_name(if cfg!(windows) { "swarmdeck-czat.exe" } else { "swarmdeck-czat" }))
         .map(|p| p.to_string_lossy().into_owned())
@@ -121,12 +121,12 @@ pub fn wbudowane() -> Vec<Profil> {
             polecenie: czat.clone(),
             argumenty: vec![],
             czat: Some(rodzaj),
-            zgoda: None,
-            odmowa: None,
+            zgoda: Some("1\r".into()),
+            odmowa: Some("2\r".into()),
             nowa_sesja: vec![],
             wznowienie: vec![],
-            wzorce_czeka: vec![],
-            wzorce_pracuje: vec![],
+            wzorce_czeka: s(&[r"Zezwolić\? 1 = tak", r"Allow\? 1 = yes"]),
+            wzorce_pracuje: s(&[r"model myśli…|model is thinking…|polecenie działa…|command running…"]),
             cisza_ms: 1500,
             dolne_wiersze: 10,
         });
@@ -169,4 +169,24 @@ fn argumenty_nowej_sesji_i_wznowienia() {
     assert!(claude.argumenty_startu(None, true).is_empty());
     let powloka = p.iter().find(|x| x.id == "powloka").unwrap();
     assert!(!powloka.wznawia() && powloka.argumenty_startu(Some("abc"), true).is_empty());
+}
+
+#[cfg(test)]
+#[test]
+fn czat_pytanie_o_zgode_to_czeka_a_myslenie_to_praca() {
+    use crate::stan::{Rozpoznawanie, Stan};
+    use std::time::Instant;
+    let ollama = wbudowane().into_iter().find(|p| p.id == "ollama").unwrap();
+    // teksty dokładnie takie, jakie wypisuje swarmdeck-czat (czat/src/narzedzia.rs, lib.rs)
+    for (ekran, stan) in [
+        ("Model chce uruchomić polecenie (w piaskownicy):\n  $ npm test\nZezwolić? 1 = tak, 2 = nie", Stan::Czeka),
+        ("The model wants to create the file a.txt\nAllow? 1 = yes, 2 = no, 3 = yes, until the session ends", Stan::Czeka),
+        ("⠋ model myśli… (Ctrl+C przerywa)", Stan::Pracuje),
+        ("⠙ model is thinking… (Ctrl+C stops)", Stan::Pracuje),
+        ("⏳ polecenie działa… (Ctrl+C przerywa)", Stan::Pracuje),
+        ("⏳ command running… (Ctrl+C stops it)", Stan::Pracuje),
+    ] {
+        let mut r = Rozpoznawanie::nowe(ollama.reguly().unwrap());
+        assert_eq!(r.ocen(ekran, Instant::now()), Some(stan), "{ekran}");
+    }
 }

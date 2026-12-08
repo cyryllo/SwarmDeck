@@ -31,6 +31,15 @@ You can see which agent is waiting for your answer and jump straight to it.
   an optional key, then choose a model from the list. SwarmDeck has a built-in chat, so nothing has to
   be installed. If [LamaDeck](https://github.com/cyryllo/LamaDeck) is installed, its Ollama hosts and
   LiteLLM router are picked up automatically.
+- **Tools for local models, with switches** (like in LamaDeck): **Files** (list, read, search; writing only with
+  your approval), **Terminal** (every command needs your approval and runs in a bubblewrap sandbox - only the
+  project folder is writable, the home folder is hidden, network only with Internet on) and **Internet** (web
+  search through your SearXNG or an Ollama account - set in Settings; SwarmDeck installs nothing).
+- **File tree and preview** - the project's files under the session list, dots in the colors of the sessions
+  that changed a file (a warning when two sessions changed it); a preview floating over the panels: code
+  editor, changes (git diff), Markdown with clickable checkboxes, web page, image.
+
+  ![SwarmDeck - file preview](screenshots/swarmdeck-podglad.png)
 - **New session** - pick the project folder (system folder dialog or one of the recent folders),
   the agent, a color and a set.
 - **Sets** - tabs above the panels (`Ctrl+1..9`), e.g. one per project, each with its own layout, panels
@@ -52,8 +61,6 @@ You can see which agent is waiting for your answer and jump straight to it.
 
 From the approved design (in this order, roughly):
 
-- **File tree and preview** - code with line numbers, changes (diff), Markdown, images, web pages;
-  dots in the colors of the sessions that changed a file.
 - **Agents screen** - install, update and remove console agents without a terminal; your own agent profiles.
 
 ## Download

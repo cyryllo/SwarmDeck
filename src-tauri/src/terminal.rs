@@ -10,7 +10,7 @@ use std::io::{Read, Write};
 use std::num::NonZeroU16;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
-use std::time::Instant;
+use std::time::{Instant, SystemTime};
 
 fn nz(v: u16) -> NonZeroU16 {
     NonZeroU16::new(v).unwrap_or(NonZeroU16::MIN)
@@ -24,6 +24,8 @@ pub struct Terminal {
     rozp: Mutex<Rozpoznawanie>,
     pub katalog: PathBuf,
     wpisywane: Mutex<Wpisywane>,
+    /// Okresy stanu „pracuje” (czas zegarowy - porównywany z czasem modyfikacji plików).
+    okresy_pracy: Mutex<Vec<crate::pliki::Okres>>,
 }
 
 /// Co użytkownik wpisuje - żeby Pulpit pokazał ostatnie zadanie sesji („Dodaj kody rabatowe...”).
@@ -107,6 +109,7 @@ impl Terminal {
             rozp: Mutex::new(Rozpoznawanie::nowe(reguly)),
             katalog: u.katalog.to_path_buf(),
             wpisywane: Mutex::new(Wpisywane::default()),
+            okresy_pracy: Mutex::new(vec![]),
         });
 
         let tt = t.clone();
@@ -172,7 +175,21 @@ impl Terminal {
     pub fn ocen(&self, teraz: Instant) -> Option<Stan> {
         let n = self.rozp.lock().unwrap().dolne_wiersze();
         let dol = dolne(&self.tekst_ekranu(), n);
-        self.rozp.lock().unwrap().ocen(&dol, teraz)
+        let zmiana = self.rozp.lock().unwrap().ocen(&dol, teraz);
+        if let Some(stan) = zmiana {
+            let mut okresy = self.okresy_pracy.lock().unwrap();
+            let trwa = okresy.last().is_some_and(|(_, koniec)| koniec.is_none());
+            if stan == Stan::Pracuje && !trwa {
+                okresy.push((SystemTime::now(), None));
+            } else if stan != Stan::Pracuje && trwa {
+                okresy.last_mut().unwrap().1 = Some(SystemTime::now());
+            }
+        }
+        zmiana
+    }
+
+    pub fn okresy_pracy(&self) -> Vec<crate::pliki::Okres> {
+        self.okresy_pracy.lock().unwrap().clone()
     }
 
     #[allow(dead_code)] // używane w testach

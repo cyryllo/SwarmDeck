@@ -25,6 +25,9 @@
   let modele = $state<string[]>([]);
   let laduje = $state(false);
   let bladModeli = $state("");
+  // dostęp lokalnego modelu - jak w LamaDecku; terminal tylko z piaskownicą (bwrap)
+  let dostep = $state({ pliki: true, terminal: false, internet: false });
+  let bezPiaskownicy = $state<string | null>(null);
 
   const wybrany = $derived(profile.find((p) => p.id === profil));
   const rodzaj = $derived(wybrany?.czat ?? null);
@@ -36,11 +39,13 @@
         ? `${katalog.replace(/[\\/]+$/, "").split(/[\\/]/).pop()} · ${t(wybrany?.nazwa ?? "").split(" ")[0]}`
         : t(wybrany?.nazwa ?? ""),
   );
-  // Czat z modelem nie potrzebuje projektu - bez wybranego katalogu startuje w katalogu domowym.
-  const mozna = $derived(!!wybrany?.dostepny && (!!katalog.trim() || !!rodzaj) && (!rodzaj || (!!adres.trim() && !!model)));
+  // Czat bez plików i terminala nie potrzebuje projektu - bez wybranego katalogu startuje w katalogu domowym.
+  const katalogPotrzebny = $derived(!rodzaj || dostep.pliki || dostep.terminal);
+  const mozna = $derived(!!wybrany?.dostepny && (!!katalog.trim() || !katalogPotrzebny) && (!rodzaj || (!!adres.trim() && !!model)));
 
   onMount(async () => {
     api.ostatnieKatalogi().then((k) => (ostatnie = k)).catch(() => {});
+    api.piaskownica().then((p) => (bezPiaskownicy = p)).catch(() => {});
     zrodla = await api.zrodla().catch(() => []);
     if (rodzaj) wypelnijZeZrodla();
   });
@@ -106,6 +111,7 @@
       kolor,
       zestaw: zestaw === "+" ? `+${nazwaKatalogu || t("Nowy zestaw")}` : zestaw,
       czat: rodzaj ? { adres: adres.trim(), klucz: rodzaj === "litellm" ? klucz.trim() : "", model } : undefined,
+      dostep: rodzaj ? { ...dostep, terminal: dostep.terminal && !bezPiaskownicy } : undefined,
     });
   }
 </script>
@@ -150,12 +156,30 @@
         </select>
         {#if bladModeli}<span class="blad">{bladModeli}</span>{/if}
       </label>
+      <div class="pole">
+        <span>{t("Dostęp modelu (można zmienić w nagłówku panelu)")}</span>
+        <div class="przelaczniki">
+          <label class="przelacznik" title={t("Lista, odczyt i szukanie w plikach katalogu; zapis i zmiany za Twoją zgodą")}>
+            <input type="checkbox" bind:checked={dostep.pliki} /> {t("Pliki")}
+          </label>
+          <label
+            class="przelacznik"
+            class:wylaczony={!!bezPiaskownicy}
+            title={bezPiaskownicy ? t("Niedostępny: {powod}", { powod: bezPiaskownicy }) : t("Polecenia w piaskownicy (zapis tylko w katalogu projektu), każde za Twoją zgodą")}
+          >
+            <input type="checkbox" bind:checked={dostep.terminal} disabled={!!bezPiaskownicy} /> {t("Terminal")}
+          </label>
+          <label class="przelacznik" title={t("Wyszukiwanie i czytanie stron - wyszukiwarka w Ustawieniach (SearXNG albo konto Ollama)")}>
+            <input type="checkbox" bind:checked={dostep.internet} /> {t("Internet")}
+          </label>
+        </div>
+      </div>
     {/if}
 
     <div class="pole">
-      <span>{t("Katalog projektu")}{rodzaj ? t(" (niekonieczny dla czatu)") : ""}</span>
+      <span>{t("Katalog projektu")}{katalogPotrzebny ? "" : t(" (niekonieczny dla czatu)")}</span>
       <div class="rzad">
-        <input class="rosnie" bind:value={katalog} spellcheck="false" placeholder={rodzaj ? krotko(katalogDomowy) : t("wybierz katalog projektu")} />
+        <input class="rosnie" bind:value={katalog} spellcheck="false" placeholder={katalogPotrzebny ? t("wybierz katalog projektu") : krotko(katalogDomowy)} />
         <button type="button" class="drugi wybierz" onclick={wybierzKatalog}>{t("Wybierz…")}</button>
       </div>
       {#if ostatnie.length}
@@ -225,6 +249,11 @@
   input { font-family: var(--mono); }
   input:focus, select:focus { border-color: var(--akcent); }
   select:disabled { opacity: 0.6; }
+  .przelaczniki { display: flex; gap: 8px; }
+  .przelacznik { flex-direction: row; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--ramka-jasna); background: #15181b; font-size: 12.5px; color: var(--tekst-2); cursor: pointer; }
+  .przelacznik:has(input:checked) { border-color: var(--akcent); background: var(--akcent-tlo); color: var(--akcent-jasny); }
+  .przelacznik.wylaczony { opacity: 0.45; cursor: default; }
+  .przelacznik input { height: auto; accent-color: var(--akcent); margin: 0; }
   .wybierz { height: 32px; padding: 0 12px; border-radius: 7px; font-size: 12.5px; cursor: pointer; flex: none; }
   .ostatnie { display: flex; flex-wrap: wrap; gap: 5px; }
   .ostatnie button {

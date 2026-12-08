@@ -39,16 +39,50 @@ export interface Zrodlo {
   model: string;
 }
 
+/** Przełączniki dostępu lokalnego modelu (jak w LamaDecku). */
+export interface Przelaczniki {
+  pliki: boolean;
+  terminal: boolean;
+  internet: boolean;
+}
+
+export interface UstawieniaInternetu {
+  wyszukiwarka: "searxng" | "ollama";
+  searxng: string;
+  ollama_klucz: string;
+}
+
 export interface UstawieniaCzatu {
   adres: string;
   klucz: string;
   model: string;
 }
 
+export interface WpisPliku {
+  nazwa: string;
+  sciezka: string;
+  katalog: boolean;
+}
+
+export interface Plik {
+  tekst: string | null;
+  rozmiar: number;
+  binarny: boolean;
+  zmieniony: number;
+}
+
+/** Zmieniony plik i sesje, które go zmieniły (pewne: pracowała sama; niepewne: kilka pracowało naraz). */
+export interface ZmienionyPlik {
+  sciezka: string;
+  pewne: string[];
+  niepewne: string[];
+}
+
 export interface Start {
   katalog_domowy: string;
   tryb_pokazowy: boolean;
   widok_pokazowy: string | null;
+  katalog_pokazowy: string | null;
 }
 
 export const api = {
@@ -58,6 +92,17 @@ export const api = {
   ostatnieKatalogi: () => invoke<string[]>("ostatnie_katalogi"),
   wczytajStan: () => invoke<string | null>("wczytaj_stan"),
   zapiszStan: (stan: string) => invoke<void>("zapisz_stan", { stan }),
+  ustawDostep: (id: string, dostep: Przelaczniki) => invoke<void>("ustaw_dostep", { id, dostep }),
+  piaskownica: () => invoke<string | null>("piaskownica"),
+  ustawieniaInternetu: () => invoke<UstawieniaInternetu>("ustawienia_internetu"),
+  zapiszUstawieniaInternetu: (ustawienia: UstawieniaInternetu) => invoke<void>("zapisz_ustawienia_internetu", { ustawienia }),
+  sprawdzWyszukiwarke: (ustawienia: UstawieniaInternetu) => invoke<string>("sprawdz_wyszukiwarke", { ustawienia }),
+  listaPlikow: (katalog: string) => invoke<WpisPliku[]>("lista_plikow", { katalog }),
+  czytajPlik: (sciezka: string) => invoke<Plik>("czytaj_plik", { sciezka }),
+  zapiszPlik: (sciezka: string, tekst: string) => invoke<number>("zapisz_plik", { sciezka, tekst }),
+  czasPliku: (sciezka: string) => invoke<number>("czas_pliku", { sciezka }),
+  zmianyPliku: (sciezka: string) => invoke<string>("zmiany_pliku", { sciezka }),
+  zmienionePliki: () => invoke<ZmienionyPlik[]>("zmienione_pliki"),
   podsumowanie: () => invoke<Podsumowanie[]>("podsumowanie"),
   modele: (rodzaj: RodzajCzatu, adres: string, klucz: string) => invoke<string[]>("modele", { rodzaj, adres, klucz }),
   uruchom: (a: {
@@ -71,6 +116,7 @@ export const api = {
     /** Identyfikator rozmowy agenta (UUID) i czy ją wznowić (po ponownym uruchomieniu programu). */
     sesjaAgenta?: string;
     wznow?: boolean;
+    dostep?: Przelaczniki;
     naWyjscie: (dane: Uint8Array) => void;
   }) => {
     const wyjscie = new Channel<ArrayBuffer | Uint8Array | number[]>();
@@ -78,7 +124,7 @@ export const api = {
     return invoke<void>("uruchom_sesje", {
       id: a.id, profil: a.profil, argumenty: a.argumenty, katalog: a.katalog,
       kolumny: a.kolumny, wiersze: a.wiersze, czat: a.czat ?? null,
-      sesjaAgenta: a.sesjaAgenta ?? null, wznow: !!a.wznow, wyjscie,
+      sesjaAgenta: a.sesjaAgenta ?? null, wznow: !!a.wznow, dostep: a.dostep ?? null, wyjscie,
     });
   },
   pisz: (id: string, dane: string) => invoke<void>("pisz", { id, dane }),

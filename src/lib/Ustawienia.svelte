@@ -2,24 +2,48 @@
   // Okno ustawień (zębatka w nagłówku): Ogólne (język, później inne ustawienia programu), O programie, Wesprzyj.
   import { getVersion } from "@tauri-apps/api/app";
   import { openUrl } from "@tauri-apps/plugin-opener";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { i18n, JEZYKI, t, ustawJezyk, type Jezyk } from "./i18n.svelte";
+  import { api, type UstawieniaInternetu } from "./api";
 
-  let { zamknij }: { zamknij: () => void } = $props();
+  let { zamknij, sekcjaStartowa = "ogolne" }: { zamknij: () => void; sekcjaStartowa?: string } = $props();
 
-  type Sekcja = "ogolne" | "o-programie" | "wesprzyj";
-  let sekcja = $state<Sekcja>("ogolne");
+  type Sekcja = "ogolne" | "internet" | "o-programie" | "wesprzyj";
+  let sekcja = $state<Sekcja>(untrack(() => sekcjaStartowa as Sekcja));
   let wersja = $state("");
 
   const SEKCJE: { k: Sekcja; nazwa: string }[] = [
     { k: "ogolne", nazwa: "Ogólne" },
+    { k: "internet", nazwa: "Internet" },
     { k: "o-programie", nazwa: "O programie" },
     { k: "wesprzyj", nazwa: "Wesprzyj" },
   ];
 
+  // Internet dla lokalnych modeli: wyszukiwarka, z którą SwarmDeck się łączy (niczego nie instaluje).
+  let internet = $state<UstawieniaInternetu>({ wyszukiwarka: "searxng", searxng: "http://127.0.0.1:8888", ollama_klucz: "" });
+  let wynikSprawdzenia = $state("");
+  let sprawdzam = $state(false);
+
   onMount(() => {
     getVersion().then((v) => (wersja = v)).catch(() => {});
+    api.ustawieniaInternetu().then((u) => (internet = u)).catch(() => {});
   });
+
+  function zapiszInternet() {
+    wynikSprawdzenia = "";
+    api.zapiszUstawieniaInternetu({ ...internet }).catch(() => {});
+  }
+
+  async function sprawdz() {
+    sprawdzam = true;
+    try {
+      wynikSprawdzenia = "✔ " + t("działa: {wynik}", { wynik: await api.sprawdzWyszukiwarke({ ...internet }) });
+    } catch (e) {
+      wynikSprawdzenia = "✗ " + String(e);
+    } finally {
+      sprawdzam = false;
+    }
+  }
 
   function otworz(url: string) {
     openUrl(url).catch(() => {});
@@ -47,6 +71,31 @@
           </select>
           <small>{t("Nowe sesje czatu z modelem też mówią w tym języku.")}</small>
         </label>
+      {:else if sekcja === "internet"}
+        <h3>{t("Internet dla lokalnych modeli")}</h3>
+        <p class="szary">{t("Czym szuka model z Ollamy / LiteLLM, gdy ma włączony „Internet”. SwarmDeck niczego nie instaluje - łączy się z wyszukiwarką, którą już masz.")}</p>
+        <div class="wybor">
+          <label class="opcja"><input type="radio" bind:group={internet.wyszukiwarka} value="searxng" onchange={zapiszInternet} /> SearXNG</label>
+          <label class="opcja"><input type="radio" bind:group={internet.wyszukiwarka} value="ollama" onchange={zapiszInternet} /> {t("Konto Ollama (wyszukiwanie w sieci)")}</label>
+        </div>
+        {#if internet.wyszukiwarka === "searxng"}
+          <label>
+            <span>{t("Adres SearXNG")}</span>
+            <input class="pole" bind:value={internet.searxng} spellcheck="false" placeholder="http://127.0.0.1:8888" onchange={zapiszInternet} />
+            <small>{t("Np. SearXNG z LamaDecka (domyślnie http://127.0.0.1:8888). Musi mieć włączony format JSON.")}</small>
+          </label>
+        {:else}
+          <label>
+            <span>{t("Klucz API Ollama")}</span>
+            <input class="pole" type="password" bind:value={internet.ollama_klucz} spellcheck="false" placeholder="..." onchange={zapiszInternet} />
+            <small>{t("Klucz z darmowego konta na ollama.com (Ustawienia → Keys).")}
+              <button type="button" class="link" onclick={() => otworz("https://ollama.com/settings/keys")}>ollama.com/settings/keys</button></small>
+          </label>
+        {/if}
+        <div class="linki">
+          <button type="button" class="drugi" disabled={sprawdzam} onclick={sprawdz}>{sprawdzam ? t("Sprawdzam…") : t("Sprawdź")}</button>
+          {#if wynikSprawdzenia}<span class="wynik" class:blad={wynikSprawdzenia.startsWith("✗")}>{wynikSprawdzenia}</span>{/if}
+        </div>
       {:else if sekcja === "o-programie"}
         <h3>SwarmDeck {wersja}</h3>
         <p>{t("Praca z wieloma agentami AI naraz, bez mylenia okien: każda sesja ma swój kolor i widać, która pracuje, która czeka, a która skończyła.")}</p>
@@ -103,7 +152,16 @@
     outline: none;
   }
   select:focus { border-color: var(--akcent); }
-  .linki { display: flex; gap: 8px; }
+  .linki { display: flex; gap: 8px; align-items: center; }
+  .wybor { display: flex; flex-direction: column; gap: 6px; }
+  .opcja { flex-direction: row; align-items: center; gap: 8px; max-width: none; color: var(--tekst-2); font-size: 12.5px; cursor: pointer; }
+  .opcja input { accent-color: var(--akcent); margin: 0; }
+  .pole { height: 32px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--ramka-jasna); background-color: #15181b; color: var(--tekst); font-family: var(--mono); font-size: 12px; outline: none; }
+  .pole:focus { border-color: var(--akcent); }
+  label:has(.pole) { max-width: 360px; }
+  .link { border: none; background: none; padding: 0; color: var(--akcent-jasny); cursor: pointer; font-size: 11px; text-decoration: underline; }
+  .wynik { font-size: 12px; color: var(--zielony); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wynik.blad { color: #f47c84; }
   .drugi { height: 30px; padding: 0 12px; border-radius: 7px; border: 1px solid var(--ramka-jasna); background: #2c3138; font-size: 12.5px; cursor: pointer; }
   .kawa { align-self: flex-start; height: 34px; padding: 0 16px; border: none; border-radius: 8px; background: #f2a33a; color: #241a08; font-weight: 700; font-size: 13px; cursor: pointer; }
 </style>
