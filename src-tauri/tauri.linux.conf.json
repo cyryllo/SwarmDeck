@@ -1,0 +1,19 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "swarmdeck",
+  "bundle": {
+    "linux": {
+      "deb": {
+        "section": "devel",
+        "priority": "optional",
+        "depends": ["libc6 (>= 2.35)"],
+        "desktopTemplate": "../packaging/swarmdeck.desktop",
+        "files": {
+          "/usr/share/doc/swarmdeck/copyright": "../LICENSE",
+          "/usr/share/icons/hicolor/256x256/apps/swarmdeck.png": "icons/128x128@2x.png",
+          "/usr/share/icons/hicolor/scalable/apps/swarmdeck.svg": "../packaging/ikona.svg"
+        }
+      }
+    }
+  }
+}

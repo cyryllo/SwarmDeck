@@ -1,6 +1,7 @@
 <script lang="ts">
   import { deck, KOLORY_STANU } from "./deck.svelte";
   import { wepnij } from "./terminale";
+  import { t } from "./i18n.svelte";
 
   let { id, duzy = false }: { id: string | null; duzy?: boolean } = $props();
 
@@ -44,40 +45,40 @@
     <div class="naglowek" style:--kolor={s.kolor} onclick={() => deck.aktywuj(s.id)}>
       <span class="kropka" class:pulsuje={s.stan === "pracuje"} style:background={KOLORY_STANU[s.stan]}></span>
       <span class="nazwa">{s.nazwa}</span>
-      {#if s.model}<span class="model" title="Model">{s.model}</span>{/if}
+      {#if s.model}<span class="model" title={t("Model")}>{s.model}</span>{/if}
       <!-- jak w makiecie: gałąź git; bez gita - katalog (pełna ścieżka w dymku) -->
       <span class="katalog" title={s.katalog}>{galaz ?? katalogKrotko(s.katalog)}</span>
       <span class="odstep"></span>
       <span class="stan" style:color={KOLORY_STANU[s.stan]} style:border-color={KOLORY_STANU[s.stan] + "55"}>
-        {s.zakonczona ? "zakończona" : s.stan}
+        {t(s.zakonczona ? "zakończona" : s.stan)}
       </span>
       <button
         type="button"
         class="ikona"
         class:wlaczona={przypieta}
-        aria-label="Przypnij panel"
-        title={przypieta ? "Przypięty - nigdy nie zostanie wymieniony. Klik odpina." : "Przypnij - panel nie będzie wymieniany na inne sesje"}
+        aria-label={t("Przypnij panel")}
+        title={przypieta ? t("Przypięty - nigdy nie zostanie wymieniony. Klik odpina.") : t("Przypnij - panel nie będzie wymieniany na inne sesje")}
         onclick={() => deck.przypnij(s.id)}
       >
         <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3z" /><path d="M12 14v6" /></svg>
       </button>
-      <button type="button" class="ikona" aria-label="Na cały obszar" title="Na cały obszar / z powrotem (Ctrl+Shift+M)" onclick={() => deck.maksymalizuj(s.id)}>⤢</button>
+      <button type="button" class="ikona" aria-label={t("Na cały obszar")} title={t("Na cały obszar / z powrotem (Ctrl+Shift+M)")} onclick={() => deck.maksymalizuj(s.id)}>⤢</button>
       <button
         type="button"
         class="ikona"
         class:uwaga={potwierdz}
-        aria-label="Zakończ sesję"
-        title={s.zakonczona ? "Usuń sesję" : potwierdz ? "Kliknij jeszcze raz, żeby zakończyć proces agenta" : "Zakończ sesję"}
+        aria-label={t("Zakończ sesję")}
+        title={s.zakonczona ? t("Usuń sesję") : potwierdz ? t("Kliknij jeszcze raz, żeby zakończyć proces agenta") : t("Zakończ sesję")}
         onclick={zamknij}
-      >{potwierdz ? "Zakończyć?" : "✕"}</button>
+      >{potwierdz ? t("Zakończyć?") : "✕"}</button>
     </div>
     <div class="terminal" bind:this={kontener}></div>
   </section>
 {:else}
   <section class="panel pusty" style:grid-row={duzy ? "span 2" : null}>
-    <button type="button" class="dodaj" onclick={() => (deck.oknoNowej = true)}>+ Nowa sesja</button>
+    <button type="button" class="dodaj" onclick={() => (deck.oknoNowej = true)}>{t("+ Nowa sesja")}</button>
     {#if deck.sesjeZestawu(deck.zestawId).some((x) => !deck.naPanelu(x.id))}
-      <span class="podpowiedz">albo kliknij sesję z listy po lewej</span>
+      <span class="podpowiedz">{t("albo kliknij sesję z listy po lewej")}</span>
     {/if}
   </section>
 {/if}

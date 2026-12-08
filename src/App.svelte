@@ -2,6 +2,8 @@
   import { onMount } from "svelte";
   import { api } from "./lib/api";
   import { deck, KOLORY_STANU, UKLADY, czySkrotProgramu } from "./lib/deck.svelte";
+  import { t, zsynchronizujJezyk } from "./lib/i18n.svelte";
+  import Ustawienia from "./lib/Ustawienia.svelte";
   import NowaSesja from "./lib/NowaSesja.svelte";
   import Panel from "./lib/Panel.svelte";
   import Pulpit from "./lib/Pulpit.svelte";
@@ -9,6 +11,23 @@
   import Zestawy from "./lib/Zestawy.svelte";
 
   let katalogDomowy = $state("");
+  let oknoUstawien = $state(false);
+  /** Zapisujemy stan dopiero po odtworzeniu poprzedniego (inaczej pusty start nadpisałby zapisane sesje). */
+  let moznaZapisywac = $state(false);
+
+  // Zestawy i sesje zapisywane po każdej zmianie (z opóźnieniem) - po ponownym uruchomieniu wracają.
+  $effect(() => {
+    const json = deck.doZapisu();
+    if (!moznaZapisywac) return;
+    const czasomierz = setTimeout(() => api.zapiszStan(json).catch(() => {}), 800);
+    return () => clearTimeout(czasomierz);
+  });
+
+  /** Adres bez „/”, „/v1” i z http:// - jak w backendzie (zrodla::adres_bazowy). */
+  const bazowy = (a: string) => {
+    const b = a.trim().replace(/\/+$/, "").replace(/\/v1$/, "");
+    return /^https?:\/\//.test(b) ? b : `http://${b}`;
+  };
 
   const czekajace = $derived(deck.czekajace);
   const sesjeZestawu = $derived(deck.sesjeZestawu(deck.zestawId));
@@ -21,11 +40,24 @@
     // Ostatnie linie ekranu, polecenie i gałąź git - dla Pulpitu, widoku sesji i nagłówków paneli.
     const odswiezanie = setInterval(() => deck.odswiezPodsumowania(), 1500);
     (async () => {
+      zsynchronizujJezyk(); // backend dostaje język od razu (komunikaty, czat)
       const start = await api.start();
       katalogDomowy = start.katalog_domowy;
       deck.profile = await api.profile();
       if (start.tryb_pokazowy) await pokaz(start.katalog_domowy);
+      else {
+        const zapis = await api.wczytajStan().catch(() => null);
+        if (zapis) {
+          // klucze LiteLLM nie leżą w pliku sesji - bierzemy je z zapamiętanych źródeł
+          const klucze = Object.fromEntries((await api.zrodla().catch(() => [])).map((z) => [bazowy(z.adres), z.klucz]));
+          const kluczePoAdresach: Record<string, string> = {};
+          for (const s of JSON.parse(zapis)?.sesje ?? []) if (s.adresCzatu) kluczePoAdresach[s.adresCzatu] = klucze[bazowy(s.adresCzatu)] ?? "";
+          await deck.przywroc(zapis, kluczePoAdresach);
+        }
+        moznaZapisywac = true;
+      }
       if (start.widok_pokazowy === "nowa") deck.oknoNowej = true;
+      if (start.widok_pokazowy === "ustawienia") oknoUstawien = true;
       if (start.widok_pokazowy === "pulpit") setTimeout(() => deck.pokazPulpit(), 4000);
       if (start.widok_pokazowy === "sesja") setTimeout(() => deck.pokazSesje(deck.sesje[1].id), 4000);
       // test przycisku Zezwól: Pulpit, po chwili „klik” w Zezwól przy pierwszej czekającej
@@ -72,8 +104,8 @@
 
   function opisSesji(id: string, stan: string) {
     const z = deck.zestaw(deck.sesja(id)?.zestaw ?? "");
-    if (z?.przypiete.includes(id) && deck.naPanelu(id)) return `${stan} · przypięta`;
-    return `${stan} · ${deck.naPanelu(id) ? "na panelu" : "w tle"}`;
+    if (z?.przypiete.includes(id) && deck.naPanelu(id)) return `${t(stan)} · ${t("przypięta")}`;
+    return `${t(stan)} · ${deck.naPanelu(id) ? t("na panelu") : t("w tle")}`;
   }
 </script>
 
@@ -89,63 +121,66 @@
     </div>
 
     {#if deck.widok === "sesja"}
-      <button type="button" class="przycisk" onclick={() => deck.pokazPulpit()}>← Pulpit</button>
-      <span class="etykieta">Inne sesje:</span>
+      <button type="button" class="przycisk" onclick={() => deck.pokazPulpit()}>← {t("Pulpit")}</button>
+      <span class="etykieta">{t("Inne sesje:")}</span>
       <div class="inne">
         {#each deck.sesje.filter((s) => s.id !== deck.sesjaWidoku) as s (s.id)}
-          <button type="button" class="inna" title={s.stan} onclick={() => deck.pokazSesje(s.id)}>
+          <button type="button" class="inna" title={t(s.stan)} onclick={() => deck.pokazSesje(s.id)}>
             <span class="pasek-koloru" style:background={s.kolor}></span>
             <span class="kropka" style:background={KOLORY_STANU[s.stan]}></span>
             {s.nazwa}
           </button>
         {/each}
       </div>
-      <button type="button" class="przycisk" title="Wróć do układu z podziałem na panele" onclick={() => deck.sesjaWidoku && deck.otworz(deck.sesjaWidoku)}>Pokaż w panelach</button>
+      <button type="button" class="przycisk" title={t("Wróć do układu z podziałem na panele")} onclick={() => deck.sesjaWidoku && deck.otworz(deck.sesjaWidoku)}>{t("Pokaż w panelach")}</button>
     {:else}
       <div class="widoki">
-        <button type="button" class:wybrany={deck.widok === "pulpit"} title="Wszystkie sesje naraz (Ctrl+Shift+D)" onclick={() => deck.pokazPulpit()}>
+        <button type="button" class:wybrany={deck.widok === "pulpit"} title={t("Wszystkie sesje naraz (Ctrl+Shift+D)")} onclick={() => deck.pokazPulpit()}>
           <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg>
-          Pulpit
+          {t("Pulpit")}
           {#if czekajace.length}<span class="licznik-czeka">{czekajace.length}</span>{/if}
         </button>
-        <button type="button" class:wybrany={deck.widok === "panele"} title="Sesje w panelach (Ctrl+Shift+D)" onclick={() => (deck.widok = "panele")}>Panele</button>
+        <button type="button" class:wybrany={deck.widok === "panele"} title={t("Sesje w panelach (Ctrl+Shift+D)")} onclick={() => (deck.widok = "panele")}>{t("Panele")}</button>
       </div>
       {#if deck.widok === "panele"}
-        <span class="etykieta">Układ:</span>
+        <span class="etykieta">{t("Układ:")}</span>
         <div class="uklady">
           {#each UKLADY as u (u.k)}
-            <button type="button" title={u.opis} class:wybrany={u.k === deck.z.uklad && !deck.z.pelny} onclick={() => deck.wybierzUklad(u.k)}>{u.nazwa}</button>
+            <button type="button" title={t(u.opis)} class:wybrany={u.k === deck.z.uklad && !deck.z.pelny} onclick={() => deck.wybierzUklad(u.k)}>{u.nazwa}</button>
           {/each}
         </div>
       {/if}
       <div class="odstep"></div>
     {/if}
-    <button type="button" class="nowa" title="Nowa sesja (Ctrl+Shift+N)" onclick={() => (deck.oknoNowej = true)}>+ Nowa sesja</button>
+    <button type="button" class="ustawienia" title={t("Ustawienia")} aria-label={t("Ustawienia")} onclick={() => (oknoUstawien = true)}>
+      <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
+    </button>
+    <button type="button" class="nowa" title={t("Nowa sesja (Ctrl+Shift+N)")} onclick={() => (deck.oknoNowej = true)}>{t("+ Nowa sesja")}</button>
   </header>
 
   {#if deck.widok === "panele"}
     <Zestawy />
     <div class="srodek">
       <aside>
-        <div class="tytul">SESJE W ZESTAWIE</div>
+        <div class="tytul">{t("SESJE W ZESTAWIE")}</div>
         {#each sesjeZestawu as s (s.id)}
           <button
             type="button"
             class="sesja"
             class:aktywna={deck.aktywna === s.id}
             class:w-tle={!deck.naPanelu(s.id)}
-            title={deck.naPanelu(s.id) ? "Na panelu" : "Działa w tle - klik wstawi ją w panel używany najdawniej"}
+            title={deck.naPanelu(s.id) ? t("Na panelu") : t("Działa w tle - klik wstawi ją w panel używany najdawniej")}
             onclick={() => deck.otworz(s.id)}
           >
             <span class="pasek" style:background={s.kolor}></span>
             <span class="kropka" style:background={KOLORY_STANU[s.stan]}></span>
             <span class="opis">
               <span class="nazwa">{s.nazwa}</span>
-              <span class="pod">{s.zakonczona ? "zakończona" : opisSesji(s.id, s.stan)}</span>
+              <span class="pod">{s.zakonczona ? t("zakończona") : opisSesji(s.id, s.stan)}</span>
             </span>
           </button>
         {:else}
-          <div class="pusto">Brak sesji w tym zestawie. Kliknij „+ Nowa sesja”.</div>
+          <div class="pusto">{t("Brak sesji w tym zestawie. Kliknij „+ Nowa sesja”.")}</div>
         {/each}
       </aside>
 
@@ -165,14 +200,18 @@
     {#if deck.komunikat && deck.widok === "panele"}
       <span>{deck.komunikat}</span>
     {:else if czekajace.length}
-      <span class="czeka">Czeka: {czekajace.map((s) => s.nazwa).join(", ")}</span>
+      <span class="czeka">{t("Czeka:")} {czekajace.map((s) => s.nazwa).join(", ")}</span>
     {:else}
-      <span>Żadna sesja nie czeka.</span>
+      <span>{t("Żadna sesja nie czeka.")}</span>
     {/if}
     <span class="odstep"></span>
-    <span>Ctrl+Tab - następna czekająca · Ctrl+1…9 - zestaw · Ctrl+Shift+D - Pulpit · Ctrl+Shift+M - na cały obszar · Ctrl+Shift+N - nowa sesja</span>
+    <span>{t("Ctrl+Tab - następna czekająca · Ctrl+1…9 - zestaw · Ctrl+Shift+D - Pulpit · Ctrl+Shift+M - na cały obszar · Ctrl+Shift+N - nowa sesja")}</span>
   </footer>
 </div>
+
+{#if oknoUstawien}
+  <Ustawienia zamknij={() => (oknoUstawien = false)} />
+{/if}
 
 {#if deck.oknoNowej && deck.profile.length}
   <NowaSesja profile={deck.profile} {katalogDomowy} />
@@ -231,6 +270,8 @@
   }
   .pasek-koloru { width: 3px; height: 16px; border-radius: 2px; }
   .odstep { flex: 1; }
+  .ustawienia { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border: none; border-radius: 7px; background: transparent; color: var(--szary); cursor: pointer; }
+  .ustawienia:hover { background: #ffffff10; color: var(--tekst); }
   .nowa { height: 32px; padding: 0 14px; border-radius: 7px; border: none; background: var(--akcent); color: #0b1a24; font-weight: 700; font-size: 12.5px; cursor: pointer; white-space: nowrap; flex: none; }
 
   .srodek { flex: 1; min-height: 0; display: flex; }

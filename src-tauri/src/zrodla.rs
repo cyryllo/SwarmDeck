@@ -2,6 +2,7 @@
 //! (adres IP:port, dla LiteLLM opcjonalny klucz). Lista zapisana w ustawieniach programu; przy pierwszym
 //! uruchomieniu odczytana z LamaDecka, jeśli jest zainstalowany.
 
+use crate::jezyk::tr;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::time::Duration;
@@ -27,17 +28,7 @@ pub struct Zrodlo {
     pub model: String,
 }
 
-/// Adres bazowy bez końcowego „/” i „/v1”, zawsze z http(s)://.
-pub fn adres_bazowy(adres: &str) -> String {
-    let mut a = adres.trim().trim_end_matches('/').to_string();
-    if let Some(bez) = a.strip_suffix("/v1") {
-        a = bez.to_string();
-    }
-    if !a.starts_with("http://") && !a.starts_with("https://") {
-        a = format!("http://{a}");
-    }
-    a
-}
+pub use swarmdeck_czat::adres_bazowy;
 
 pub fn lista_modeli(z: &Zrodlo) -> Result<Vec<String>, String> {
     let baza = adres_bazowy(&z.adres);
@@ -51,10 +42,10 @@ pub fn lista_modeli(z: &Zrodlo) -> Result<Vec<String>, String> {
         zapytanie = zapytanie.header("Authorization", &format!("Bearer {}", z.klucz));
     }
     let json: serde_json::Value = match zapytanie.call() {
-        Ok(mut odp) => odp.body_mut().read_json().map_err(|e| format!("dziwna odpowiedź z {url}: {e}"))?,
-        Err(ureq::Error::StatusCode(401 | 403)) => return Err("odmowa dostępu - zły albo brak klucza".into()),
-        Err(ureq::Error::StatusCode(k)) => return Err(format!("{url} odpowiada kodem {k}")),
-        Err(e) => return Err(format!("brak połączenia z {baza}: {e}")),
+        Ok(mut odp) => odp.body_mut().read_json().map_err(|e| format!("{} {url}: {e}", tr("dziwna odpowiedź z", "unexpected answer from")))?,
+        Err(ureq::Error::StatusCode(401 | 403)) => return Err(tr("odmowa dostępu - zły albo brak klucza", "access denied - wrong or missing key").into()),
+        Err(ureq::Error::StatusCode(k)) => return Err(format!("{url}: {} {k}", tr("odpowiada kodem", "answers with code"))),
+        Err(e) => return Err(format!("{} {baza}: {e}", tr("brak połączenia z", "no connection to"))),
     };
     let (tablica, pole) = match z.rodzaj {
         Rodzaj::Ollama => ("models", "name"),
@@ -62,7 +53,7 @@ pub fn lista_modeli(z: &Zrodlo) -> Result<Vec<String>, String> {
     };
     let mut modele: Vec<String> = json[tablica]
         .as_array()
-        .ok_or_else(|| format!("{url}: brak listy modeli w odpowiedzi"))?
+        .ok_or_else(|| format!("{url}: {}", tr("brak listy modeli w odpowiedzi", "no model list in the answer")))?
         .iter()
         .filter_map(|m| m[pole].as_str().map(str::to_string))
         // modele do wektorów (embed) nie nadają się dla agenta

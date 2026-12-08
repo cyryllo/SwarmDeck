@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- SwarmDeck: trzy panele (jak w logo w nagłówku), każdy z paskiem w kolorze sesji i kropką stanu -->
+  <rect x="32" y="32" width="960" height="960" rx="210" fill="#1b1e22"/>
+  <rect x="32" y="32" width="960" height="960" rx="210" fill="none" stroke="#353b43" stroke-width="12"/>
+  <rect x="150" y="190" width="330" height="644" rx="46" fill="#262a30"/>
+  <rect x="150" y="190" width="46" height="644" rx="23" fill="#c792ea"/>
+  <rect x="544" y="190" width="330" height="290" rx="46" fill="#262a30"/>
+  <rect x="544" y="190" width="46" height="290" rx="23" fill="#4fd1c5"/>
+  <rect x="544" y="544" width="330" height="290" rx="46" fill="#262a30"/>
+  <rect x="544" y="544" width="46" height="290" rx="23" fill="#f0b453"/>
+  <circle cx="420" cy="250" r="26" fill="#3daee9"/>
+  <circle cx="814" cy="250" r="26" fill="#5fd38d"/>
+  <circle cx="814" cy="604" r="26" fill="#f0b453"/>
+  <rect x="236" y="300" width="190" height="26" rx="13" fill="#3a4048"/>
+  <rect x="236" y="356" width="140" height="26" rx="13" fill="#3a4048"/>
+  <rect x="236" y="412" width="170" height="26" rx="13" fill="#3a4048"/>
+  <rect x="630" y="300" width="150" height="26" rx="13" fill="#3a4048"/>
+  <rect x="630" y="654" width="170" height="26" rx="13" fill="#3a4048"/>
+</svg>

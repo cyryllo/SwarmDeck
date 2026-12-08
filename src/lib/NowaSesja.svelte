@@ -3,6 +3,7 @@
   import { open } from "@tauri-apps/plugin-dialog";
   import { api, type ProfilAgenta, type Zrodlo } from "./api";
   import { deck, KOLORY_SESJI } from "./deck.svelte";
+  import { t } from "./i18n.svelte";
 
   let { profile, katalogDomowy }: { profile: ProfilAgenta[]; katalogDomowy: string } = $props();
 
@@ -30,10 +31,10 @@
   const znaneAdresy = $derived(zrodla.filter((z) => z.rodzaj === rodzaj));
   const domyslnaNazwa = $derived(
     rodzaj
-      ? `${model || "model"} · ${rodzaj === "litellm" ? "LiteLLM" : "Ollama"}`
+      ? `${model || t("model")} · ${rodzaj === "litellm" ? "LiteLLM" : "Ollama"}`
       : katalog.trim()
-        ? `${katalog.replace(/[\\/]+$/, "").split(/[\\/]/).pop()} · ${wybrany?.nazwa.split(" ")[0] ?? ""}`
-        : (wybrany?.nazwa ?? ""),
+        ? `${katalog.replace(/[\\/]+$/, "").split(/[\\/]/).pop()} · ${t(wybrany?.nazwa ?? "").split(" ")[0]}`
+        : t(wybrany?.nazwa ?? ""),
   );
   // Czat z modelem nie potrzebuje projektu - bez wybranego katalogu startuje w katalogu domowym.
   const mozna = $derived(!!wybrany?.dostepny && (!!katalog.trim() || !!rodzaj) && (!rodzaj || (!!adres.trim() && !!model)));
@@ -73,7 +74,7 @@
       modele = await api.modele(r, a, k);
       const zapamietany = znaneAdresy.find((z) => z.adres === a)?.model;
       if (!modele.includes(model)) model = zapamietany && modele.includes(zapamietany) ? zapamietany : (modele[0] ?? "");
-      if (!modele.length) bladModeli = "Źródło nie ma żadnych modeli.";
+      if (!modele.length) bladModeli = t("Źródło nie ma żadnych modeli.");
     } catch (e) {
       modele = [];
       model = "";
@@ -84,7 +85,7 @@
   }
 
   async function wybierzKatalog() {
-    const k = await open({ directory: true, title: "Katalog projektu", defaultPath: katalog.trim() || ostatnie[0] || katalogDomowy });
+    const k = await open({ directory: true, title: t("Katalog projektu"), defaultPath: katalog.trim() || ostatnie[0] || katalogDomowy });
     if (typeof k === "string") katalog = k;
   }
 
@@ -103,7 +104,7 @@
       profil,
       katalog: katalog.trim() || katalogDomowy,
       kolor,
-      zestaw: zestaw === "+" ? `+${nazwaKatalogu || "Nowy zestaw"}` : zestaw,
+      zestaw: zestaw === "+" ? `+${nazwaKatalogu || t("Nowy zestaw")}` : zestaw,
       czat: rodzaj ? { adres: adres.trim(), klucz: rodzaj === "litellm" ? klucz.trim() : "", model } : undefined,
     });
   }
@@ -116,12 +117,12 @@
   onkeydown={(e) => e.key === "Escape" && (deck.oknoNowej = false)}
 >
   <form class="okno" onsubmit={uruchom}>
-    <h2>Nowa sesja</h2>
+    <h2>{t("Nowa sesja")}</h2>
     <label>
-      <span>Agent</span>
+      <span>{t("Agent")}</span>
       <select bind:value={profil} onchange={() => rodzaj && wypelnijZeZrodla()}>
         {#each profile as p (p.id)}
-          <option value={p.id} disabled={!p.dostepny}>{p.nazwa}{p.dostepny ? "" : " - nie zainstalowany"}</option>
+          <option value={p.id} disabled={!p.dostepny}>{t(p.nazwa)}{p.dostepny ? "" : t(" - nie zainstalowany")}</option>
         {/each}
       </select>
     </label>
@@ -129,7 +130,7 @@
     {#if rodzaj}
       <div class="rzad">
         <label class="rosnie">
-          <span>Adres {rodzaj === "litellm" ? "routera LiteLLM" : "Ollamy"} (IP:port)</span>
+          <span>{rodzaj === "litellm" ? t("Adres routera LiteLLM (IP:port)") : t("Adres Ollamy (IP:port)")}</span>
           <input bind:value={adres} list="znane-adresy" spellcheck="false" onchange={poZmianieAdresu} />
           <datalist id="znane-adresy">
             {#each znaneAdresy as z (z.id)}<option value={z.adres}>{z.nazwa}</option>{/each}
@@ -137,13 +138,13 @@
         </label>
         {#if rodzaj === "litellm"}
           <label class="klucz">
-            <span>Klucz (jeśli wymaga)</span>
+            <span>{t("Klucz (jeśli wymaga)")}</span>
             <input bind:value={klucz} type="password" spellcheck="false" placeholder="sk-..." />
           </label>
         {/if}
       </div>
       <label>
-        <span>Model {laduje ? "· wczytuję..." : modele.length ? `· ${modele.length}` : ""}</span>
+        <span>{t("Model")} {laduje ? t("· wczytuję...") : modele.length ? `· ${modele.length}` : ""}</span>
         <select bind:value={model} disabled={!modele.length}>
           {#each modele as m (m)}<option value={m}>{m}</option>{/each}
         </select>
@@ -152,10 +153,10 @@
     {/if}
 
     <div class="pole">
-      <span>Katalog projektu{rodzaj ? " (niekonieczny dla czatu)" : ""}</span>
+      <span>{t("Katalog projektu")}{rodzaj ? t(" (niekonieczny dla czatu)") : ""}</span>
       <div class="rzad">
-        <input class="rosnie" bind:value={katalog} spellcheck="false" placeholder={rodzaj ? krotko(katalogDomowy) : "wybierz katalog projektu"} />
-        <button type="button" class="drugi wybierz" onclick={wybierzKatalog}>Wybierz…</button>
+        <input class="rosnie" bind:value={katalog} spellcheck="false" placeholder={rodzaj ? krotko(katalogDomowy) : t("wybierz katalog projektu")} />
+        <button type="button" class="drugi wybierz" onclick={wybierzKatalog}>{t("Wybierz…")}</button>
       </div>
       {#if ostatnie.length}
         <div class="ostatnie">
@@ -166,27 +167,27 @@
       {/if}
     </div>
     <label>
-      <span>Nazwa</span>
+      <span>{t("Nazwa")}</span>
       <input bind:value={nazwa} placeholder={domyslnaNazwa} spellcheck="false" />
     </label>
     <label>
-      <span>Zestaw (karta nad panelami)</span>
+      <span>{t("Zestaw (karta nad panelami)")}</span>
       <select bind:value={zestaw}>
         {#each deck.zestawy as z (z.id)}<option value={z.id}>{z.nazwa}</option>{/each}
-        <option value="+">+ Nowy zestaw{nazwaKatalogu ? ` „${nazwaKatalogu}”` : ""}</option>
+        <option value="+">{t("+ Nowy zestaw")}{nazwaKatalogu ? ` „${nazwaKatalogu}”` : ""}</option>
       </select>
     </label>
     <div class="pole">
-      <span>Kolor</span>
+      <span>{t("Kolor")}</span>
       <div class="kolory">
         {#each KOLORY_SESJI as k (k)}
-          <button type="button" class="kolor" class:wybrany={k === kolor} style:background={k} aria-label="Kolor {k}" onclick={() => (kolor = k)}></button>
+          <button type="button" class="kolor" class:wybrany={k === kolor} style:background={k} aria-label="{t("Kolor")} {k}" onclick={() => (kolor = k)}></button>
         {/each}
       </div>
     </div>
     <div class="przyciski">
-      <button type="button" class="drugi" onclick={() => (deck.oknoNowej = false)}>Anuluj</button>
-      <button type="submit" class="glowny" disabled={!mozna}>Uruchom</button>
+      <button type="button" class="drugi" onclick={() => (deck.oknoNowej = false)}>{t("Anuluj")}</button>
+      <button type="submit" class="glowny" disabled={!mozna}>{t("Uruchom")}</button>
     </div>
   </form>
 </div>

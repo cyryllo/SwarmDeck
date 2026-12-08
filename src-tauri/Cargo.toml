@@ -1,11 +1,16 @@
 [package]
 name = "swarmdeck"
-version = "0.1.1"
+version = "0.1.2"
 description = "SwarmDeck - wiele agentów AI w panelach"
-authors = ["Cyryl Sochacki"]
+authors = ["Cyryl Sochacki <cyrylsochacki@gmail.com>"]
+homepage = "https://github.com/cyryllo/SwarmDeck"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/cyryllo/SwarmDeck"
 edition = "2024"
+
+[workspace]
+# czat z modelami to osobny program (patrz czat/src/lib.rs - dlaczego)
+members = ["czat"]
 
 [lib]
 # Przyrostek _lib: nazwa biblioteki musi różnić się od programu (problem cargo na Windowsie, rust-lang/cargo#8519).
@@ -23,9 +28,10 @@ portable-pty = "0.9"
 vt100 = "0.18"
 regex = "1"
 ureq = { version = "3.6", features = ["json"] }
-ctrlc = "3.5"
+swarmdeck-czat = { path = "czat" }
 tauri-plugin-dialog = "2"
 tauri-plugin-notification = "2"
+tauri-plugin-opener = "2"
 
 [profile.release]
 codegen-units = 1

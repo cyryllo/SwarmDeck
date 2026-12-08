@@ -2,6 +2,7 @@
   // Pulpit: kafelki WSZYSTKICH sesji (ze wszystkich zestawów) - najpierw czekające.
   import type { StanSesji } from "./api";
   import { deck, KOLEJNOSC_STANOW, KOLORY_STANU, opisCzasu } from "./deck.svelte";
+  import { t } from "./i18n.svelte";
 
   let filtr = $state<StanSesji | null>(null);
   let teraz = $state(Date.now());
@@ -25,14 +26,14 @@
 <main>
   <div class="gora">
     <div class="tytul">
-      <h1>Pulpit</h1>
-      <p>Wszystkie sesje naraz - najpierw czekające.</p>
+      <h1>{t("Pulpit")}</h1>
+      <p>{t("Wszystkie sesje naraz - najpierw czekające.")}</p>
     </div>
     {#each KOLEJNOSC_STANOW as st (st)}
-      <button type="button" class="licznik" class:wybrany={filtr === st} title="Pokaż tylko: {st}" onclick={() => (filtr = filtr === st ? null : st)}>
+      <button type="button" class="licznik" class:wybrany={filtr === st} title={t("Pokaż tylko: {stan}", { stan: t(st) })} onclick={() => (filtr = filtr === st ? null : st)}>
         <span class="kropka" style:background={KOLORY_STANU[st]}></span>
         <b>{deck.sesje.filter((s) => s.stan === st).length}</b>
-        <span>{st}</span>
+        <span>{t(st)}</span>
       </button>
     {/each}
   </div>
@@ -48,29 +49,29 @@
           <div class="naglowek">
             <span class="kropka" class:pulsuje={s.stan === "pracuje"} style:background={KOLORY_STANU[s.stan]}></span>
             <b class="nazwa">{s.nazwa}</b>
-            <span class="stan" style:color={KOLORY_STANU[s.stan]} style:border-color={KOLORY_STANU[s.stan] + "55"}>{s.zakonczona ? "zakończona" : s.stan}</span>
+            <span class="stan" style:color={KOLORY_STANU[s.stan]} style:border-color={KOLORY_STANU[s.stan] + "55"}>{t(s.zakonczona ? "zakończona" : s.stan)}</span>
           </div>
           <div class="meta">
-            {krotko(s.katalog)}{p?.galaz ? ` · ${p.galaz}` : ""} · {s.model ?? profil?.nazwa ?? s.profil} · {opisCzasu(s, teraz)}
+            {krotko(s.katalog)}{p?.galaz ? ` · ${p.galaz}` : ""} · {s.model ?? t(profil?.nazwa ?? s.profil)} · {opisCzasu(s, teraz)}
           </div>
-          <div class="zadanie">{p?.polecenie || "(brak zadania)"}</div>
+          <div class="zadanie">{p?.polecenie || t("(brak zadania)")}</div>
           <!-- Ostatnie wiersze ekranu: kroki agenta albo (gdy czeka) jego pytanie. -->
           <div class="ekran" class:pytanie={czeka}>
             {#each p?.linie ?? [] as l, i (i)}<div>{l}</div>{/each}
           </div>
           <div class="przyciski">
             {#if czeka && profil?.zgoda}
-              <button type="button" class="zezwol" onclick={() => deck.odpowiedz(s.id, true)}>Zezwól</button>
-              <button type="button" class="odrzuc" onclick={() => deck.odpowiedz(s.id, false)}>Odrzuć</button>
+              <button type="button" class="zezwol" onclick={() => deck.odpowiedz(s.id, true)}>{t("Zezwól")}</button>
+              <button type="button" class="odrzuc" onclick={() => deck.odpowiedz(s.id, false)}>{t("Odrzuć")}</button>
             {/if}
             <span class="odstep"></span>
-            <button type="button" class="drugi" title="Pokaż w zestawie „{deck.zestaw(s.zestaw)?.nazwa}”" onclick={() => deck.otworz(s.id)}>W panelach</button>
-            <button type="button" class="drugi" title="Otwiera tę sesję w jednym oknie, bez podziału" onclick={() => deck.pokazSesje(s.id)}>Przejdź do sesji</button>
+            <button type="button" class="drugi" title={t("Pokaż w zestawie „{nazwa}”", { nazwa: deck.zestaw(s.zestaw)?.nazwa ?? "" })} onclick={() => deck.otworz(s.id)}>{t("W panelach")}</button>
+            <button type="button" class="drugi" title={t("Otwiera tę sesję w jednym oknie, bez podziału")} onclick={() => deck.pokazSesje(s.id)}>{t("Przejdź do sesji")}</button>
           </div>
         </div>
       </article>
     {:else}
-      <div class="pusto">{filtr ? `Żadna sesja nie jest w stanie „${filtr}”.` : "Brak sesji. Kliknij „+ Nowa sesja”."}</div>
+      <div class="pusto">{filtr ? t("Żadna sesja nie jest w stanie „{stan}”.", { stan: t(filtr) }) : t("Brak sesji. Kliknij „+ Nowa sesja”.")}</div>
     {/each}
   </div>
 </main>

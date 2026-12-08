@@ -43,6 +43,10 @@ You can see which agent is waiting for your answer and jump straight to it.
 - **Single session view** - one session on the whole screen, with a bar of the other sessions and
   Allow / Deny when it is waiting.
 - **Desktop notifications** when a session starts waiting or finishes (unless you are looking at it).
+- **Sessions come back after a restart** - sets, layouts and sessions are remembered. Claude Code sessions
+  resume their own conversation (each session gets its own conversation id).
+- **Polish and English** - follows the system language; you can change it in Settings (the gear icon),
+  where you also find "About" and "Support".
 
 ## Roadmap
 
@@ -51,6 +55,12 @@ From the approved design (in this order, roughly):
 - **File tree and preview** - code with line numbers, changes (diff), Markdown, images, web pages;
   dots in the colors of the sessions that changed a file.
 - **Agents screen** - install, update and remove console agents without a terminal; your own agent profiles.
+
+## Download
+
+Packages are on the [Releases](../../releases) page: a `.deb` for Debian 12, Ubuntu 22.04 and newer, and an
+installer for Windows (`.exe`, not tested much yet). Ollama and LiteLLM are not bundled - SwarmDeck connects
+to them if you have them.
 
 ## How state detection works
 
@@ -77,6 +87,9 @@ npx tauri dev                    # run with live reload
 npx tauri build                  # release build and packages
 cd src-tauri && cargo test       # tests (state detection, terminals, chat, model lists)
 ```
+
+Translations: `src/lib/jezyki/en.json` (the Polish text is the key); `npm run tlumaczenia` checks that
+every text has a translation.
 
 `SWARMDECK_DEMO=1` starts a demo with fake agents in every state (no AI model needed).
 

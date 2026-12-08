@@ -40,6 +40,10 @@ Widzisz, który agent czeka na Twoją odpowiedź, i przechodzisz do niego jednym
   ![SwarmDeck - Pulpit](screenshots/swarmdeck-pulpit.png)
 - **Jedna sesja** - sesja na cały ekran, z paskiem pozostałych sesji i Zezwól / Odrzuć, gdy czeka.
 - **Powiadomienia na pulpicie**, gdy sesja zaczyna czekać albo kończy pracę (chyba że właśnie na nią patrzysz).
+- **Sesje wracają po ponownym uruchomieniu** - zestawy, układy i sesje są zapamiętywane. Sesje Claude Code
+  wznawiają swoją rozmowę (każda sesja ma własny identyfikator rozmowy).
+- **Polski i angielski** - według języka systemu; zmiana w Ustawieniach (ikona zębatki), tam też
+  „O programie” i „Wesprzyj”.
 
 ## Plan
 
@@ -48,6 +52,12 @@ Z zatwierdzonego projektu (mniej więcej w tej kolejności):
 - **Drzewo plików i podgląd** - kod z numerami linii, zmiany (diff), Markdown, obrazy, strony;
   kropki w kolorach sesji, które zmieniły plik.
 - **Ekran Agenci** - instalowanie, aktualizacja i usuwanie agentów konsolowych bez terminala; własne profile agentów.
+
+## Pobieranie
+
+Paczki są na stronie [Wydania](../../releases): `.deb` dla Debiana 12, Ubuntu 22.04 i nowszych oraz instalator
+dla Windowsa (`.exe`, jeszcze mało sprawdzony). Ollamy i LiteLLM nie ma w paczce - SwarmDeck łączy się z nimi,
+jeśli je masz.
 
 ## Jak działa rozpoznawanie stanu
 
@@ -74,6 +84,9 @@ npx tauri dev                    # uruchomienie z podglądem zmian na żywo
 npx tauri build                  # wersja wydana i paczki
 cd src-tauri && cargo test       # testy (rozpoznawanie stanu, terminale, czat, listy modeli)
 ```
+
+Tłumaczenia: `src/lib/jezyki/en.json` (kluczem jest tekst polski); `npm run tlumaczenia` sprawdza, czy każdy
+tekst ma tłumaczenie.
 
 `SWARMDECK_DEMO=1` uruchamia pokaz z udawanymi agentami we wszystkich stanach (bez modelu AI).
 

@@ -1,12 +1,12 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "SwarmDeck",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "identifier": "pl.cyryllo.swarmdeck",
   "build": {
-    "beforeDevCommand": "npm run dev",
+    "beforeDevCommand": "node scripts/czat-sidecar.mjs && npm run dev",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "npm run build",
+    "beforeBuildCommand": "node scripts/czat-sidecar.mjs --release && npm run build",
     "frontendDist": "../dist"
   },
   "app": {
@@ -26,13 +26,38 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": [
+      "deb",
+      "nsis"
+    ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
+      "icons/icon.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "externalBin": [
+      "binaries/swarmdeck-czat"
+    ],
+    "category": "DeveloperTool",
+    "publisher": "Cyryl Sochacki",
+    "homepage": "https://github.com/cyryllo/SwarmDeck",
+    "license": "GPL-3.0-or-later",
+    "licenseFile": "../LICENSE",
+    "copyright": "© 2026 Cyryl Sochacki",
+    "shortDescription": "Work with many AI coding agents at once, in panels",
+    "longDescription": "Desktop app that puts several AI agent sessions side by side in panels: Claude Code, OpenAI Codex CLI, any console command, or a chat with your own model from Ollama or a LiteLLM router. Every session has its own color and a clear state (working, waiting, done, idle), a dashboard shows all sessions at once, and you can answer an agent waiting for permission straight from it.",
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": [
+          "English",
+          "Polish"
+        ],
+        "displayLanguageSelector": false
+      }
+    }
   }
 }

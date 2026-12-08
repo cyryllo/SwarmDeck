@@ -2,6 +2,7 @@
 //! (do rozpoznawania stanu - działa też dla sesji w tle, których nie ma na żadnym panelu) i rozpoznawanie stanu.
 //! Bez zależności od Tauri, żeby dało się to testować samo.
 
+use crate::jezyk::tr;
 use crate::profil::Profil;
 use crate::stan::{Rozpoznawanie, Stan, dolne};
 use portable_pty::{Child, CommandBuilder, MasterPty, PtySize, native_pty_system};
@@ -78,7 +79,7 @@ impl Terminal {
     ) -> Result<Arc<Terminal>, String> {
         let reguly = u.profil.reguly()?;
         let rozmiar = PtySize { rows: u.wiersze.max(2), cols: u.kolumny.max(10), pixel_width: 0, pixel_height: 0 };
-        let para = native_pty_system().openpty(rozmiar).map_err(|e| format!("nie da się otworzyć terminala: {e}"))?;
+        let para = native_pty_system().openpty(rozmiar).map_err(|e| format!("{}: {e}", tr("nie da się otworzyć terminala", "cannot open a terminal")))?;
 
         let mut cmd = CommandBuilder::new(&u.profil.polecenie);
         cmd.args(&u.profil.argumenty);
@@ -92,7 +93,7 @@ impl Terminal {
         let proces = para
             .slave
             .spawn_command(cmd)
-            .map_err(|e| format!("nie da się uruchomić „{}”: {e}", u.profil.polecenie))?;
+            .map_err(|e| format!("{} „{}”: {e}", tr("nie da się uruchomić", "cannot start"), u.profil.polecenie))?;
         // Bez zamknięcia drugiej strony PTY czytanie nie dostałoby końca pliku po wyjściu procesu.
         drop(para.slave);
 

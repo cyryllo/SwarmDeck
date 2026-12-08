@@ -1,6 +1,7 @@
 <script lang="ts">
   // Karty zestawów nad panelami (Ctrl+1..9). Podwójny klik = zmiana nazwy; × na pustym zestawie = usuń.
   import { deck } from "./deck.svelte";
+  import { t } from "./i18n.svelte";
 
   let edytowany = $state<string | null>(null);
   let nowaNazwa = $state("");
@@ -21,7 +22,7 @@
   }
 </script>
 
-<nav aria-label="Zestawy">
+<nav aria-label={t("Zestawy")}>
   {#each deck.zestawy as z, i (z.id)}
     <div class="karta" class:wybrana={z.id === deck.zestawId}>
       {#if edytowany === z.id}
@@ -39,23 +40,23 @@
         <button
           type="button"
           class="wybierz"
-          title="Zestaw „{z.nazwa}” - własny układ i sesje. Podwójny klik zmienia nazwę."
+          title={t("Zestaw „{nazwa}” - własny układ i sesje. Podwójny klik zmienia nazwę.", { nazwa: z.nazwa })}
           onclick={() => deck.wybierzZestaw(z.id)}
           ondblclick={() => edytuj(z.id, z.nazwa)}
         >
           <span class="kolor" style:background={z.kolor}></span>
           {z.nazwa}
           <span class="liczba">{deck.sesjeZestawu(z.id).length}</span>
-          {#if deck.czyZestawCzeka(z.id)}<span class="czeka" title="Sesja w tym zestawie czeka"></span>{/if}
+          {#if deck.czyZestawCzeka(z.id)}<span class="czeka" title={t("Sesja w tym zestawie czeka")}></span>{/if}
           {#if i < 9}<span class="skrot">Ctrl+{i + 1}</span>{/if}
         </button>
         {#if !deck.sesjeZestawu(z.id).length && deck.zestawy.length > 1}
-          <button type="button" class="usun" title="Usuń pusty zestaw" aria-label="Usuń zestaw" onclick={() => deck.usunZestaw(z.id)}>✕</button>
+          <button type="button" class="usun" title={t("Usuń pusty zestaw")} aria-label={t("Usuń zestaw")} onclick={() => deck.usunZestaw(z.id)}>✕</button>
         {/if}
       {/if}
     </div>
   {/each}
-  <button type="button" class="dodaj" title="Nowy zestaw" aria-label="Nowy zestaw" onclick={() => deck.dodajZestaw()}>+</button>
+  <button type="button" class="dodaj" title={t("Nowy zestaw")} aria-label={t("Nowy zestaw")} onclick={() => deck.dodajZestaw()}>+</button>
 </nav>
 
 <style>

@@ -1,16 +1,12 @@
 //! SwarmDeck - backend: sesje (terminale z agentami), rozpoznawanie stanu, polecenia dla interfejsu.
 
-mod czat;
 mod git;
+mod jezyk;
 mod profil;
 mod stan;
 mod terminal;
 mod zrodla;
 
-/// Tryb `swarmdeck --czat` (patrz main.rs).
-pub fn czat_main() -> i32 {
-    czat::main()
-}
 
 use profil::Profil;
 use serde::Serialize;
@@ -21,6 +17,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Emitter, Manager, State};
+use jezyk::tr;
 use terminal::{Terminal, Uruchomienie};
 use zrodla::{Rodzaj, Zrodlo};
 
@@ -29,7 +26,7 @@ struct Sesje(Mutex<HashMap<String, Arc<Terminal>>>);
 
 impl Sesje {
     fn wez(&self, id: &str) -> Result<Arc<Terminal>, String> {
-        self.0.lock().unwrap().get(id).cloned().ok_or_else(|| format!("nie ma sesji {id}"))
+        self.0.lock().unwrap().get(id).cloned().ok_or_else(|| format!("{} {id}", tr("nie ma sesji", "no session")))
     }
 }
 
@@ -51,6 +48,8 @@ struct ProfilInfo {
     profil: Profil,
     /// Czy polecenie agenta jest zainstalowane (jest w PATH).
     dostepny: bool,
+    /// Czy agent umie wznowić swoją rozmowę po ponownym uruchomieniu SwarmDecka.
+    wznawia: bool,
 }
 
 /// PATH z powłoki logowania. Program uruchomiony z menu KDE nie zawsze ma np. ~/.local/bin w PATH,
@@ -89,11 +88,16 @@ fn tryb_pokazowy() -> bool {
 }
 
 #[tauri::command]
+fn ustaw_jezyk(jezyk: String) {
+    jezyk::ustaw(&jezyk);
+}
+
+#[tauri::command]
 fn profile() -> Vec<ProfilInfo> {
     profil::wbudowane()
         .into_iter()
         .filter(|p| p.id != "udawany" || tryb_pokazowy() || cfg!(debug_assertions))
-        .map(|p| ProfilInfo { dostepny: znajdz_polecenie(&p.polecenie).is_some(), profil: p })
+        .map(|p| ProfilInfo { dostepny: znajdz_polecenie(&p.polecenie).is_some(), wznawia: p.wznawia(), profil: p })
         .collect()
 }
 
@@ -189,12 +193,14 @@ fn uruchom_sesje(
     kolumny: u16,
     wiersze: u16,
     czat: Option<UstawieniaCzatu>,
+    sesja_agenta: Option<String>,
+    wznow: bool,
     wyjscie: Channel<InvokeResponseBody>,
 ) -> Result<(), String> {
-    let p = profil::wbudowane().into_iter().find(|x| x.id == profil).ok_or_else(|| format!("nieznany agent: {profil}"))?;
+    let p = profil::wbudowane().into_iter().find(|x| x.id == profil).ok_or_else(|| format!("{}: {profil}", tr("nieznany agent", "unknown agent")))?;
     let katalog = PathBuf::from(&katalog);
     if !katalog.is_dir() {
-        return Err(format!("nie ma katalogu: {}", katalog.display()));
+        return Err(format!("{}: {}", tr("nie ma katalogu", "no such folder"), katalog.display()));
     }
     let mut zmienne = vec![("PATH".to_string(), sciezka().to_string()), ("SWARMDECK_SESJA".to_string(), id.clone())];
     // Tryb pokazowy nie zaśmieca ostatnio używanych katalogów i modeli użytkownika.
@@ -203,21 +209,27 @@ fn uruchom_sesje(
         zapamietaj_katalog(&app, &katalog.to_string_lossy());
     }
     if let Some(rodzaj) = p.czat {
-        let c = czat.ok_or("dla tego agenta trzeba podać adres i model")?;
+        let c = czat.ok_or(tr("dla tego agenta trzeba podać adres i model", "this agent needs an address and a model"))?;
         if c.model.is_empty() {
-            return Err("nie wybrano modelu".into());
+            return Err(tr("nie wybrano modelu", "no model chosen").into());
         }
         let nazwa_rodzaju = if rodzaj == Rodzaj::Litellm { "litellm" } else { "ollama" };
+        use swarmdeck_czat as czat;
         zmienne.push((czat::ZM_RODZAJ.into(), nazwa_rodzaju.into()));
         zmienne.push((czat::ZM_ADRES.into(), c.adres.clone()));
         zmienne.push((czat::ZM_KLUCZ.into(), c.klucz.clone()));
         zmienne.push((czat::ZM_MODEL.into(), c.model.clone()));
+        zmienne.push((czat::ZM_JEZYK.into(), if jezyk::angielski() { "en" } else { "pl" }.into()));
         if let Some(plik) = plik_zrodel(&app).filter(|_| zapamietuj) {
             let mut lista = wczytaj_zrodla(&app);
             zrodla::zapamietaj(&mut lista, rodzaj, &c.adres, &c.klucz, &c.model);
             let _ = zrodla::zapisz(&plik, &lista);
         }
     }
+    // np. Claude Code: --session-id <uuid> przy nowej sesji, --resume <uuid> po ponownym uruchomieniu SwarmDecka
+    let mut argumenty_wszystkie = p.argumenty_startu(sesja_agenta.as_deref(), wznow);
+    argumenty_wszystkie.extend(argumenty);
+    let argumenty = argumenty_wszystkie;
     let (app2, id2) = (app.clone(), id.clone());
     let t = Terminal::uruchom(
         Uruchomienie { profil: &p, dodatkowe_argumenty: &argumenty, katalog: &katalog, kolumny, wiersze, zmienne: &zmienne },
@@ -278,6 +290,34 @@ fn podsumowanie(sesje: State<Sesje>) -> Vec<Podsumowanie> {
         .collect()
 }
 
+fn plik_stanu(app: &AppHandle) -> Option<PathBuf> {
+    app.path().app_config_dir().ok().map(|k| k.join("sesje.json"))
+}
+
+/// Zestawy i sesje z poprzedniego uruchomienia (JSON zapisany przez interfejs) - do odtworzenia po starcie.
+#[tauri::command]
+fn wczytaj_stan(app: AppHandle) -> Option<String> {
+    if tryb_pokazowy() {
+        return None;
+    }
+    std::fs::read_to_string(plik_stanu(&app)?).ok()
+}
+
+#[tauri::command]
+fn zapisz_stan(app: AppHandle, stan: String) -> Result<(), String> {
+    if tryb_pokazowy() {
+        return Ok(()); // pokaz nie nadpisuje prawdziwych sesji użytkownika
+    }
+    let plik = plik_stanu(&app).ok_or("brak katalogu ustawień")?;
+    if let Some(k) = plik.parent() {
+        std::fs::create_dir_all(k).map_err(|e| e.to_string())?;
+    }
+    // zapis przez plik tymczasowy - przerwany zapis nie zostawi uszkodzonego pliku
+    let tymczasowy = plik.with_extension("json.tmp");
+    std::fs::write(&tymczasowy, stan).map_err(|e| e.to_string())?;
+    std::fs::rename(&tymczasowy, &plik).map_err(|e| e.to_string())
+}
+
 /// Co 200 ms ocenia stan wszystkich sesji (także tych w tle) i wysyła zmiany do interfejsu.
 fn obserwuj_stany(app: AppHandle) {
     std::thread::spawn(move || {
@@ -300,13 +340,14 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_opener::init())
         .manage(Sesje::default())
         .setup(|app| {
             let _ = sciezka(); // policz PATH od razu, nie przy pierwszej sesji
             obserwuj_stany(app.handle().clone());
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![profile, start, zrodla, modele, ostatnie_katalogi, podsumowanie, uruchom_sesje, pisz, zmien_rozmiar, zamknij_sesje, oznacz_widziana])
+        .invoke_handler(tauri::generate_handler![ustaw_jezyk, wczytaj_stan, zapisz_stan, profile, start, zrodla, modele, ostatnie_katalogi, podsumowanie, uruchom_sesje, pisz, zmien_rozmiar, zamknij_sesje, oznacz_widziana])
         .on_window_event(|okno, zdarzenie| {
             // Zamknięcie okna kończy procesy agentów (później: pytanie, gdy coś pracuje).
             if let tauri::WindowEvent::Destroyed = zdarzenie {

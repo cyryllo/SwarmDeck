@@ -17,6 +17,8 @@ export interface ProfilAgenta {
   zgoda: string | null;
   odmowa: string | null;
   dostepny: boolean;
+  /** Agent umie wznowić swoją rozmowę po ponownym uruchomieniu SwarmDecka. */
+  wznawia: boolean;
 }
 
 /** Krótki obraz sesji dla Pulpitu: ostatnie wiersze ekranu, ostatnie polecenie, gałąź git. */
@@ -54,6 +56,8 @@ export const api = {
   profile: () => invoke<ProfilAgenta[]>("profile"),
   zrodla: () => invoke<Zrodlo[]>("zrodla"),
   ostatnieKatalogi: () => invoke<string[]>("ostatnie_katalogi"),
+  wczytajStan: () => invoke<string | null>("wczytaj_stan"),
+  zapiszStan: (stan: string) => invoke<void>("zapisz_stan", { stan }),
   podsumowanie: () => invoke<Podsumowanie[]>("podsumowanie"),
   modele: (rodzaj: RodzajCzatu, adres: string, klucz: string) => invoke<string[]>("modele", { rodzaj, adres, klucz }),
   uruchom: (a: {
@@ -64,13 +68,17 @@ export const api = {
     kolumny: number;
     wiersze: number;
     czat?: UstawieniaCzatu;
+    /** Identyfikator rozmowy agenta (UUID) i czy ją wznowić (po ponownym uruchomieniu programu). */
+    sesjaAgenta?: string;
+    wznow?: boolean;
     naWyjscie: (dane: Uint8Array) => void;
   }) => {
     const wyjscie = new Channel<ArrayBuffer | Uint8Array | number[]>();
     wyjscie.onmessage = (d) => a.naWyjscie(d instanceof Uint8Array ? d : new Uint8Array(d as ArrayBuffer));
     return invoke<void>("uruchom_sesje", {
       id: a.id, profil: a.profil, argumenty: a.argumenty, katalog: a.katalog,
-      kolumny: a.kolumny, wiersze: a.wiersze, czat: a.czat ?? null, wyjscie,
+      kolumny: a.kolumny, wiersze: a.wiersze, czat: a.czat ?? null,
+      sesjaAgenta: a.sesjaAgenta ?? null, wznow: !!a.wznow, wyjscie,
     });
   },
   pisz: (id: string, dane: string) => invoke<void>("pisz", { id, dane }),

@@ -2,6 +2,7 @@
   // Jedna sesja na cały ekran, bez podziału (przejście z Pulpitu). Pasek z innymi sesjami jest w nagłówku okna.
   import { deck, KOLORY_STANU, pytanieAgenta } from "./deck.svelte";
   import { wepnij } from "./terminale";
+  import { t } from "./i18n.svelte";
 
   const s = $derived(deck.sesja(deck.sesjaWidoku));
   const p = $derived(s ? deck.podsumowania[s.id] : undefined);
@@ -22,17 +23,17 @@
     <div class="naglowek" style:--kolor={s.kolor}>
       <span class="kropka" class:pulsuje={s.stan === "pracuje"} style:background={KOLORY_STANU[s.stan]}></span>
       <b>{s.nazwa}</b>
-      <span class="meta">{krotko(s.katalog)}{p?.galaz ? ` · ${p.galaz}` : ""} · {s.model ?? profil?.nazwa ?? s.profil}</span>
+      <span class="meta">{krotko(s.katalog)}{p?.galaz ? ` · ${p.galaz}` : ""} · {s.model ?? t(profil?.nazwa ?? s.profil)}</span>
       <span class="odstep"></span>
-      <span class="stan" style:color={KOLORY_STANU[s.stan]} style:border-color={KOLORY_STANU[s.stan] + "55"}>{s.zakonczona ? "zakończona" : s.stan}</span>
+      <span class="stan" style:color={KOLORY_STANU[s.stan]} style:border-color={KOLORY_STANU[s.stan] + "55"}>{t(s.zakonczona ? "zakończona" : s.stan)}</span>
     </div>
     <div class="terminal" bind:this={kontener}></div>
     {#if s.stan === "czeka"}
       <div class="pytanie">
-        <span>Sesja czeka{p?.linie.length ? `: ${pytanieAgenta(p.linie)}` : "."} Odpowiedz w terminalu albo tutaj.</span>
+        <span>{p?.linie.length ? t("Sesja czeka: {pytanie}", { pytanie: pytanieAgenta(p.linie) }) : t("Sesja czeka.")} {t("Odpowiedz w terminalu albo tutaj.")}</span>
         {#if profil?.zgoda}
-          <button type="button" class="zezwol" onclick={() => deck.odpowiedz(s.id, true)}>Zezwól</button>
-          <button type="button" class="odrzuc" onclick={() => deck.odpowiedz(s.id, false)}>Odrzuć</button>
+          <button type="button" class="zezwol" onclick={() => deck.odpowiedz(s.id, true)}>{t("Zezwól")}</button>
+          <button type="button" class="odrzuc" onclick={() => deck.odpowiedz(s.id, false)}>{t("Odrzuć")}</button>
         {/if}
       </div>
     {/if}

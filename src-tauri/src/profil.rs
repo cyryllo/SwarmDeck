@@ -16,6 +16,12 @@ pub struct Profil {
     /// Co wysłać do terminala, gdy użytkownik kliknie „Zezwól” / „Odrzuć” (Pulpit, widok sesji).
     pub zgoda: Option<String>,
     pub odmowa: Option<String>,
+    /// Argumenty nowej sesji i wznowienia po ponownym uruchomieniu SwarmDecka; `{sesja}` = identyfikator
+    /// rozmowy nadany przez SwarmDeck (UUID). Puste = agent startuje zawsze od nowa.
+    #[serde(skip)]
+    pub nowa_sesja: Vec<String>,
+    #[serde(skip)]
+    pub wznowienie: Vec<String>,
     #[serde(skip)]
     pub wzorce_czeka: Vec<String>,
     #[serde(skip)]
@@ -27,6 +33,17 @@ pub struct Profil {
 }
 
 impl Profil {
+    /// Argumenty startu sesji: nowa rozmowa albo wznowienie rozmowy `sesja` (jeśli agent to umie).
+    pub fn argumenty_startu(&self, sesja: Option<&str>, wznow: bool) -> Vec<String> {
+        let Some(sesja) = sesja else { return vec![] };
+        let wzor = if wznow { &self.wznowienie } else { &self.nowa_sesja };
+        wzor.iter().map(|a| a.replace("{sesja}", sesja)).collect()
+    }
+
+    pub fn wznawia(&self) -> bool {
+        !self.wznowienie.is_empty()
+    }
+
     pub fn reguly(&self) -> Result<Reguly, String> {
         Reguly::z_wzorcow(&self.wzorce_czeka, &self.wzorce_pracuje, self.cisza_ms, self.dolne_wiersze)
     }
@@ -52,6 +69,9 @@ pub fn wbudowane() -> Vec<Profil> {
             // okno zgody Claude Code: cyfra wybiera opcję, Esc = nie
             zgoda: Some("1".into()),
             odmowa: Some("\x1b".into()),
+            // własny identyfikator rozmowy - po ponownym uruchomieniu każda sesja wraca do SWOJEJ rozmowy
+            nowa_sesja: s(&["--session-id", "{sesja}"]),
+            wznowienie: s(&["--resume", "{sesja}"]),
             wzorce_czeka: s(&[r"(?i)do you want to (proceed|make this edit|create|allow|run|delete)", r"❯\s*1\.\s*Yes"]),
             wzorce_pracuje: s(&[r"(?i)esc to interrupt"]),
             cisza_ms: 1500,
@@ -65,6 +85,8 @@ pub fn wbudowane() -> Vec<Profil> {
             czat: None,
             zgoda: Some("y".into()),
             odmowa: Some("\x1b".into()),
+            nowa_sesja: vec![],
+            wznowienie: vec![],
             wzorce_czeka: s(&[r"(?i)would you like to (run|make|apply)", r"(?i)allow command\?", r"(?i)yes, proceed"]),
             wzorce_pracuje: s(&[r"(?i)esc to interrupt"]),
             cisza_ms: 1500,
@@ -78,24 +100,31 @@ pub fn wbudowane() -> Vec<Profil> {
             czat: None,
             zgoda: None,
             odmowa: None,
+            nowa_sesja: vec![],
+            wznowienie: vec![],
             wzorce_czeka: vec![],
             wzorce_pracuje: vec![],
             cisza_ms: 1200,
             dolne_wiersze: 10,
         },
     ];
-    // Ollama i LiteLLM: wbudowany czat SwarmDecka (`swarmdeck --czat`), nic nie trzeba instalować.
+    // Ollama i LiteLLM: czat SwarmDecka (program `swarmdeck-czat` obok głównego), nic nie trzeba instalować.
     // Bez wzorców - pisze = pracuje, cisza = gotowe.
-    let ten_program = std::env::current_exe().map(|p| p.to_string_lossy().into_owned()).unwrap_or_else(|_| "swarmdeck".into());
+    let czat = std::env::current_exe()
+        .map(|p| p.with_file_name(if cfg!(windows) { "swarmdeck-czat.exe" } else { "swarmdeck-czat" }))
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_else(|_| "swarmdeck-czat".into());
     for (id, nazwa, rodzaj) in [("ollama", "Ollama (model lokalny)", Rodzaj::Ollama), ("litellm", "LiteLLM (router modeli)", Rodzaj::Litellm)] {
         lista.push(Profil {
             id: id.into(),
             nazwa: nazwa.into(),
-            polecenie: ten_program.clone(),
-            argumenty: s(&["--czat"]),
+            polecenie: czat.clone(),
+            argumenty: vec![],
             czat: Some(rodzaj),
             zgoda: None,
             odmowa: None,
+            nowa_sesja: vec![],
+            wznowienie: vec![],
             wzorce_czeka: vec![],
             wzorce_pracuje: vec![],
             cisza_ms: 1500,
@@ -111,6 +140,8 @@ pub fn wbudowane() -> Vec<Profil> {
             czat: None,
             zgoda: Some("1\r".into()),
             odmowa: Some("2\r".into()),
+            nowa_sesja: vec![],
+            wznowienie: vec![],
             wzorce_czeka: s(&[r"(?i)do you want to proceed"]),
             wzorce_pracuje: s(&[r"(?i)esc to interrupt"]),
             cisza_ms: 1200,
@@ -126,4 +157,16 @@ pub fn domyslna_powloka() -> String {
     } else {
         std::env::var("SHELL").unwrap_or_else(|_| "bash".into())
     }
+}
+
+#[cfg(test)]
+#[test]
+fn argumenty_nowej_sesji_i_wznowienia() {
+    let p = wbudowane();
+    let claude = p.iter().find(|x| x.id == "claude").unwrap();
+    assert_eq!(claude.argumenty_startu(Some("abc"), false), ["--session-id", "abc"]);
+    assert_eq!(claude.argumenty_startu(Some("abc"), true), ["--resume", "abc"]);
+    assert!(claude.argumenty_startu(None, true).is_empty());
+    let powloka = p.iter().find(|x| x.id == "powloka").unwrap();
+    assert!(!powloka.wznawia() && powloka.argumenty_startu(Some("abc"), true).is_empty());
 }

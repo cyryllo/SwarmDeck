@@ -2,6 +2,7 @@
 // tylko po kliknięciu użytkownika (inaczej znowu myliłby okna).
 import { isPermissionGranted, requestPermission, sendNotification } from "@tauri-apps/plugin-notification";
 import { api, type Podsumowanie, type ProfilAgenta, type StanSesji, type UstawieniaCzatu } from "./api";
+import { t } from "./i18n.svelte";
 import { KOLUMNY_STARTOWE, WIERSZE_STARTOWE, terminal, usunTerminal, utworzTerminal } from "./terminale";
 
 export interface Sesja {
@@ -13,6 +14,10 @@ export interface Sesja {
   zestaw: string;
   /** Model czatu (Ollama / LiteLLM) - widać go w nagłówku panelu. */
   model?: string;
+  /** Adres czatu (Ollama / LiteLLM) - do ponownego startu; klucz NIE jest tu trzymany (jest w źródłach). */
+  adresCzatu?: string;
+  /** Identyfikator rozmowy agenta (UUID) - po ponownym uruchomieniu SwarmDecka sesja wraca do swojej rozmowy. */
+  sesjaAgenta?: string;
   stan: StanSesji;
   /** Od kiedy sesja jest w obecnym stanie (ms) - „czeka 2 min” na Pulpicie. */
   odKiedy: number;
@@ -31,6 +36,14 @@ export interface Zestaw {
 }
 
 export type Widok = "panele" | "pulpit" | "sesja";
+
+/** Zapisywany stan programu (~/.config/pl.cyryllo.swarmdeck/sesje.json). */
+interface ZapisanyStan {
+  wersja: 1;
+  zestawId: string;
+  zestawy: Zestaw[];
+  sesje: Pick<Sesja, "id" | "nazwa" | "kolor" | "profil" | "katalog" | "zestaw" | "model" | "adresCzatu" | "sesjaAgenta">[];
+}
 
 export const KOLORY_SESJI = ["#c792ea", "#4fd1c5", "#fb7185", "#facc15", "#60a5fa", "#f6a35b", "#e879a8", "#a3e635", "#8fb8ff"];
 
@@ -87,19 +100,19 @@ function uklad(z: Zestaw) {
 /** „czeka 2 min”, „pracuje od 4 min”, „skończyła 6 min temu”. */
 export function opisCzasu(s: Sesja, teraz: number) {
   const sek = Math.max(0, Math.round((teraz - s.odKiedy) / 1000));
-  const t = sek < 60 ? `${sek} s` : sek < 3600 ? `${Math.round(sek / 60)} min` : `${Math.floor(sek / 3600)} h ${Math.round((sek % 3600) / 60)} min`;
-  if (s.zakonczona) return `zakończona ${t} temu`;
+  const c = sek < 60 ? `${sek} s` : sek < 3600 ? `${Math.round(sek / 60)} min` : `${Math.floor(sek / 3600)} h ${Math.round((sek % 3600) / 60)} min`;
+  if (s.zakonczona) return t("zakończona {czas} temu", { czas: c });
   switch (s.stan) {
-    case "czeka": return `czeka ${t}`;
-    case "pracuje": return `pracuje od ${t}`;
-    case "gotowe": return `skończyła ${t} temu`;
-    default: return `bezczynna od ${t}`;
+    case "czeka": return t("czeka {czas}", { czas: c });
+    case "pracuje": return t("pracuje od {czas}", { czas: c });
+    case "gotowe": return t("skończyła {czas} temu", { czas: c });
+    default: return t("bezczynna od {czas}", { czas: c });
   }
 }
 
 class Deck {
   sesje = $state<Sesja[]>([]);
-  zestawy = $state<Zestaw[]>([nowyZestaw("Zestaw 1", KOLORY_SESJI[4])]);
+  zestawy = $state<Zestaw[]>([nowyZestaw(t("Zestaw {n}", { n: 1 }), KOLORY_SESJI[4])]);
   zestawId = $state("");
   widok = $state<Widok>("panele");
   /** Sesja otwarta w widoku „jedna sesja”. */
@@ -111,6 +124,8 @@ class Deck {
   /** Z backendu co chwilę: ostatnie linie ekranu, ostatnie polecenie, gałąź git. */
   podsumowania = $state<Record<string, Podsumowanie>>({});
   private uzycie: Record<string, number> = {};
+  /** Sesje wznowione przy starcie: id -> chwila startu (wznowienie nieudane = szybki koniec procesu). */
+  private wznowione = new Map<string, number>();
   private tik = 0;
 
   constructor() {
@@ -138,7 +153,7 @@ class Deck {
   dodajZestaw(nazwa?: string) {
     const zajete = new Set(this.zestawy.map((x) => x.kolor));
     const kolor = KOLORY_SESJI.find((k) => !zajete.has(k)) ?? KOLORY_SESJI[this.zestawy.length % KOLORY_SESJI.length];
-    const z = nowyZestaw(nazwa || `Zestaw ${this.zestawy.length + 1}`, kolor);
+    const z = nowyZestaw(nazwa || t("Zestaw {n}", { n: this.zestawy.length + 1 }), kolor);
     this.zestawy.push(z);
     this.wybierzZestaw(z.id);
     return z.id;
@@ -221,12 +236,12 @@ class Deck {
     if (miejsce < 0) {
       const wolne = [...Array(n).keys()].filter((i) => !z.przypiete.includes(z.panele[i]!));
       if (!wolne.length) {
-        this.komunikat = "Wszystkie panele są przypięte - odepnij któryś albo wybierz układ z większą liczbą paneli.";
+        this.komunikat = t("Wszystkie panele są przypięte - odepnij któryś albo wybierz układ z większą liczbą paneli.");
         return;
       }
       miejsce = wolne.reduce((a, b) => ((this.uzycie[z.panele[a]!] ?? 0) <= (this.uzycie[z.panele[b]!] ?? 0) ? a : b));
       const stara = this.sesja(z.panele[miejsce]);
-      if (stara) this.komunikat = `„${s.nazwa}” zastąpiła w panelu „${stara.nazwa}” - ta dalej działa w tle.`;
+      if (stara) this.komunikat = t("„{nowa}” zastąpiła w panelu „{stara}” - ta dalej działa w tle.", { nowa: s.nazwa, stara: stara.nazwa });
     }
     // Sesja mogła stać na niewidocznym miejscu (przy mniejszym układzie) - zdejmij ją stamtąd.
     const p = z.panele.map((x) => (x === id ? null : x));
@@ -263,7 +278,7 @@ class Deck {
   nastepnaCzekajaca() {
     const cz = this.czekajace;
     if (!cz.length) {
-      this.komunikat = "Żadna sesja nie czeka.";
+      this.komunikat = t("Żadna sesja nie czeka.");
       return;
     }
     const i = cz.findIndex((s) => s.id === this.aktywna);
@@ -283,30 +298,87 @@ class Deck {
     let zestaw = d.zestaw ?? this.zestawId;
     if (zestaw.startsWith("+")) zestaw = this.dodajZestaw(zestaw.slice(1));
     const id = noweId("s");
+    const wznawia = this.profile.find((p) => p.id === d.profil)?.wznawia;
     this.sesje.push({
       id, nazwa: d.nazwa, kolor: d.kolor, profil: d.profil, katalog: d.katalog, zestaw, model: d.czat?.model,
+      adresCzatu: d.czat?.adres, sesjaAgenta: wznawia ? crypto.randomUUID() : undefined,
       stan: "bezczynna", odKiedy: Date.now(), zakonczona: false,
     });
-    const w = utworzTerminal(id, {
-      naDane: (dane) => api.pisz(id, dane).catch(() => {}),
-      naRozmiar: (k, r) => api.zmienRozmiar(id, k, r).catch(() => {}),
-      naFokus: () => this.aktywuj(id),
-      czyNasz: czySkrotProgramu,
-    });
+    this.terminalSesji(id);
     this.otworz(id);
+    await this.uruchom(id, { argumenty: d.argumenty, klucz: d.czat?.klucz ?? "", wznow: false });
+    return id;
+  }
+
+  /** Startuje proces sesji (nową albo odtworzoną po ponownym uruchomieniu programu). */
+  private async uruchom(id: string, o: { argumenty?: string[]; klucz: string; wznow: boolean }) {
+    const s = this.sesja(id);
+    if (!s) return;
+    s.zakonczona = false;
+    const w = this.terminalSesji(id);
+    if (o.wznow) this.wznowione.set(id, Date.now());
     try {
       await api.uruchom({
-        id, profil: d.profil, argumenty: d.argumenty ?? [], katalog: d.katalog,
-        kolumny: w.term.cols || KOLUMNY_STARTOWE, wiersze: w.term.rows || WIERSZE_STARTOWE, czat: d.czat,
+        id, profil: s.profil, argumenty: o.argumenty ?? [], katalog: s.katalog,
+        kolumny: w.term.cols || KOLUMNY_STARTOWE, wiersze: w.term.rows || WIERSZE_STARTOWE,
+        czat: s.adresCzatu ? { adres: s.adresCzatu, klucz: o.klucz, model: s.model ?? "" } : undefined,
+        sesjaAgenta: s.sesjaAgenta, wznow: o.wznow,
         naWyjscie: (bajty) => w.term.write(bajty),
       });
       // Panel mógł zmienić rozmiar terminala, zanim proces wystartował.
       api.zmienRozmiar(id, w.term.cols, w.term.rows).catch(() => {});
     } catch (e) {
-      w.term.write(`\x1b[31mNie udało się uruchomić sesji: ${e}\x1b[0m\r\n`);
+      w.term.write(`\x1b[31m${t("Nie udało się uruchomić sesji: {blad}", { blad: String(e) })}\x1b[0m\r\n`);
       this.zakonczona(id, null);
     }
-    return id;
+  }
+
+  /** Terminal sesji (tworzony raz). Musi istnieć, zanim panel z tą sesją się narysuje - panel go tylko wpina. */
+  private terminalSesji(id: string) {
+    return terminal(id) ?? utworzTerminal(id, {
+      naDane: (dane) => api.pisz(id, dane).catch(() => {}),
+      naRozmiar: (k, r) => api.zmienRozmiar(id, k, r).catch(() => {}),
+      naFokus: () => this.aktywuj(id),
+      czyNasz: czySkrotProgramu,
+    });
+  }
+
+  /** Stan do zapisania - zestawy i sesje (procesy nie przeżyją zamknięcia, ale ich opis tak). */
+  doZapisu(): string {
+    const stan: ZapisanyStan = {
+      wersja: 1,
+      zestawId: this.zestawId,
+      zestawy: this.zestawy,
+      sesje: this.sesje.map(({ id, nazwa, kolor, profil, katalog, zestaw, model, adresCzatu, sesjaAgenta }) =>
+        ({ id, nazwa, kolor, profil, katalog, zestaw, model, adresCzatu, sesjaAgenta })),
+    };
+    return JSON.stringify(stan);
+  }
+
+  /** Odtwarza zestawy i sesje z poprzedniego uruchomienia i startuje ich procesy (agenci wznawiają rozmowy). */
+  async przywroc(json: string, klucze: Record<string, string>) {
+    let stan: ZapisanyStan;
+    try {
+      stan = JSON.parse(json);
+    } catch {
+      return;
+    }
+    if (stan?.wersja !== 1 || !stan.zestawy?.length) return;
+    const znane = new Set(this.profile.map((p) => p.id));
+    const sesje = stan.sesje.filter((s) => znane.has(s.profil));
+    const ids = new Set(sesje.map((s) => s.id));
+    for (const s of sesje) this.terminalSesji(s.id);
+    this.zestawy = stan.zestawy.map((z) => ({
+      ...z,
+      panele: z.panele.map((p) => (p && ids.has(p) ? p : null)),
+      przypiete: z.przypiete.filter((p) => ids.has(p)),
+      pelny: z.pelny && ids.has(z.pelny) ? z.pelny : null,
+    }));
+    this.zestawId = this.zestaw(stan.zestawId) ? stan.zestawId : this.zestawy[0].id;
+    this.sesje = sesje.map((s) => ({ ...s, stan: "bezczynna", odKiedy: Date.now(), zakonczona: false }));
+    for (const s of sesje) {
+      await this.uruchom(s.id, { klucz: (s.adresCzatu && klucze[s.adresCzatu]) || "", wznow: !!s.sesjaAgenta });
+    }
   }
 
   ustawStan(id: string, stan: StanSesji) {
@@ -321,10 +393,20 @@ class Deck {
   zakonczona(id: string, kod: number | null) {
     const s = this.sesja(id);
     if (!s || s.zakonczona) return;
+    // Wznowienie rozmowy nie wyszło (proces od razu się zakończył, np. rozmowy nie było, bo nic w niej nie
+    // napisano) - start od nowa z tym samym identyfikatorem rozmowy.
+    const wznowiona = this.wznowione.get(id);
+    this.wznowione.delete(id);
+    if (wznowiona && Date.now() - wznowiona < 8000 && kod !== 0) {
+      terminal(id)?.term.write(`\r\n\x1b[90m${t("[nie udało się wznowić rozmowy - nowa rozmowa]")}\x1b[0m\r\n`);
+      this.uruchom(id, { klucz: "", wznow: false });
+      return;
+    }
     s.zakonczona = true;
     s.stan = "bezczynna";
     s.odKiedy = Date.now();
-    terminal(id)?.term.write(`\r\n\x1b[90m[proces zakończony${kod !== null ? `, kod ${kod}` : ""}]\x1b[0m\r\n`);
+    const opis = kod !== null ? t("[proces zakończony, kod {kod}]", { kod }) : t("[proces zakończony]");
+    terminal(id)?.term.write(`\r\n\x1b[90m${opis}\x1b[0m\r\n`);
   }
 
   /** Zamyka proces (jeśli działa) i usuwa sesję z programu. */
@@ -370,8 +452,8 @@ async function powiadom(s: Sesja, linie: string[] | undefined, widoczna: boolean
     if (!zgoda) return;
     const ostatnia = s.stan === "czeka" ? pytanieAgenta(linie) : (linie ?? []).filter((l) => l.trim()).slice(-2).join(" · ");
     sendNotification({
-      title: s.stan === "czeka" ? `${s.nazwa} czeka` : `${s.nazwa} - gotowe`,
-      body: ostatnia || (s.stan === "czeka" ? "Sesja czeka na Twoją odpowiedź." : "Sesja skończyła pracę."),
+      title: s.stan === "czeka" ? t("{nazwa} czeka", { nazwa: s.nazwa }) : t("{nazwa} - gotowe", { nazwa: s.nazwa }),
+      body: ostatnia || (s.stan === "czeka" ? t("Sesja czeka na Twoją odpowiedź.") : t("Sesja skończyła pracę.")),
     });
   } catch {
     /* brak usługi powiadomień - trudno */

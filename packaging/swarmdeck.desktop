@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=SwarmDeck
+Comment={{comment}}
+Comment[pl]=Praca z wieloma agentami AI naraz, w panelach
+Exec={{exec}}
+Icon={{icon}}
+StartupWMClass=swarmdeck
+Terminal=false
+Type=Application
+Categories={{categories}}
+Keywords=AI;agent;terminal;Claude;Codex;Ollama;LiteLLM;
+Keywords[pl]=AI;agent;terminal;Claude;Codex;Ollama;LiteLLM;sesje;

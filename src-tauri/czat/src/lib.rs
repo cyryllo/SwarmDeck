@@ -1,10 +1,12 @@
 //! Wbudowany czat z modelem z Ollamy albo LiteLLM - „agent” Ollama / LiteLLM w panelu.
-//! Uruchamiany jako `swarmdeck --czat` w terminalu panelu (jak każdy inny agent), więc działa z nim
+//! Osobny mały program `swarmdeck-czat` (konsolowy), uruchamiany w terminalu panelu jak każdy inny agent,
+//! więc działa z nim
 //! wszystko inne: kolor sesji, stan pracuje / gotowe, panele, tło. Obie usługi mają API zgodne z OpenAI
 //! (/v1/chat/completions), więc jeden klient wystarcza. Nic nie trzeba instalować - tylko adres.
 //! Ustawienia przez zmienne środowiskowe (klucz nie trafia do listy procesów, jak przy argumentach).
+//! Osobny program, a nie tryb głównego: na Windowsie program okienkowy (bez konsoli) nie dostałby
+//! wejścia/wyjścia w terminalu panelu (ConPTY).
 
-use crate::zrodla::adres_bazowy;
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Write};
 use std::sync::Arc;
@@ -15,17 +17,37 @@ pub const ZM_RODZAJ: &str = "SWARMDECK_CZAT_RODZAJ";
 pub const ZM_ADRES: &str = "SWARMDECK_CZAT_ADRES";
 pub const ZM_KLUCZ: &str = "SWARMDECK_CZAT_KLUCZ";
 pub const ZM_MODEL: &str = "SWARMDECK_CZAT_MODEL";
+/// Język komunikatów czatu: „pl” albo „en” (ustawiany przez SwarmDeck wg języka interfejsu).
+pub const ZM_JEZYK: &str = "SWARMDECK_JEZYK";
+
+/// Adres bazowy bez końcowego „/” i „/v1”, zawsze z http(s)://. Przyjmuje „192.168.1.5:11434” itp.
+pub fn adres_bazowy(adres: &str) -> String {
+    let mut a = adres.trim().trim_end_matches('/').to_string();
+    if let Some(bez) = a.strip_suffix("/v1") {
+        a = bez.to_string();
+    }
+    if !a.starts_with("http://") && !a.starts_with("https://") {
+        a = format!("http://{a}");
+    }
+    a
+}
+
+/// Tekst w języku z ZM_JEZYK (domyślnie polski).
+fn tr(pl: &'static str, en: &'static str) -> &'static str {
+    static EN: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    if *EN.get_or_init(|| std::env::var(ZM_JEZYK).is_ok_and(|j| j == "en")) { en } else { pl }
+}
 
 const SZARY: &str = "\x1b[90m";
 const NIEBIESKI: &str = "\x1b[94m";
 const CZERWONY: &str = "\x1b[31m";
 const ZWYKLY: &str = "\x1b[0m";
 
-pub fn main() -> i32 {
+pub fn uruchom() -> i32 {
     let zm = |k: &str| std::env::var(k).unwrap_or_default();
     let (rodzaj, adres, klucz, model) = (zm(ZM_RODZAJ), zm(ZM_ADRES), zm(ZM_KLUCZ), zm(ZM_MODEL));
     if adres.is_empty() || model.is_empty() {
-        eprintln!("Brak adresu albo modelu ({ZM_ADRES}, {ZM_MODEL}).");
+        eprintln!("{} ({ZM_ADRES}, {ZM_MODEL}).", tr("Brak adresu albo modelu", "No address or model"));
         return 2;
     }
     let url = format!("{}/v1/chat/completions", adres_bazowy(&adres));
@@ -37,7 +59,7 @@ pub fn main() -> i32 {
     }
     let nazwa = if rodzaj == "litellm" { "LiteLLM" } else { "Ollama" };
     println!("{nazwa} · \x1b[1m{model}{ZWYKLY} {SZARY}({}){ZWYKLY}", adres_bazowy(&adres));
-    println!("{SZARY}/nowa - nowa rozmowa · Ctrl+C - przerwij odpowiedź · Ctrl+D - koniec{ZWYKLY}");
+    println!("{SZARY}{}{ZWYKLY}", tr("/nowa - nowa rozmowa · Ctrl+C - przerwij odpowiedź · Ctrl+D - koniec", "/new - new conversation · Ctrl+C - stop the answer · Ctrl+D - quit"));
 
     let mut historia: Vec<Value> = vec![];
     let wejscie = std::io::stdin();
@@ -53,12 +75,12 @@ pub fn main() -> i32 {
         let tekst = linia.trim();
         match tekst {
             "" => continue,
-            "/nowa" => {
+            "/nowa" | "/new" => {
                 historia.clear();
-                println!("{SZARY}(nowa rozmowa){ZWYKLY}");
+                println!("{SZARY}{}{ZWYKLY}", tr("(nowa rozmowa)", "(new conversation)"));
                 continue;
             }
-            "/koniec" => return 0,
+            "/koniec" | "/quit" => return 0,
             _ => {}
         }
         historia.push(json!({"role": "user", "content": tekst}));
@@ -86,19 +108,21 @@ pub fn wyslij(url: &str, klucz: &str, model: &str, historia: &[Value], przerwij:
     let cialo = serde_json::to_vec(&json!({"model": model, "messages": historia, "stream": true})).map_err(|e| e.to_string())?;
     let odp = match zapytanie.header("Content-Type", "application/json").send(&cialo[..]) {
         Ok(o) => o,
-        Err(ureq::Error::StatusCode(401 | 403)) => return Err("Odmowa dostępu - zły albo brak klucza.".into()),
-        Err(ureq::Error::StatusCode(404)) => return Err(format!("Nie ma modelu „{model}” albo zły adres ({url}).")),
-        Err(ureq::Error::StatusCode(k)) => return Err(format!("Serwer odpowiedział kodem {k}.")),
-        Err(e) => return Err(format!("Brak połączenia: {e}")),
+        Err(ureq::Error::StatusCode(401 | 403)) => return Err(tr("Odmowa dostępu - zły albo brak klucza.", "Access denied - wrong or missing key.").into()),
+        Err(ureq::Error::StatusCode(404)) => {
+            return Err(format!("{} „{model}” ({url}).", tr("Nie ma takiego modelu albo zły adres:", "No such model or wrong address:")));
+        }
+        Err(ureq::Error::StatusCode(k)) => return Err(format!("{} {k}.", tr("Serwer odpowiedział kodem", "The server answered with code"))),
+        Err(e) => return Err(format!("{}: {e}", tr("Brak połączenia", "No connection"))),
     };
     let mut tekst = String::new();
     let mut mysli = false; // modele „myślące” wysyłają rozumowanie osobno - pokazujemy je na szaro
     for linia in BufReader::new(odp.into_body().into_reader()).lines() {
         if przerwij.load(Ordering::SeqCst) {
-            let _ = write!(wyjscie, "{ZWYKLY}\n{SZARY}[przerwano]{ZWYKLY}");
+            let _ = write!(wyjscie, "{ZWYKLY}\n{SZARY}{}{ZWYKLY}", tr("[przerwano]", "[stopped]"));
             break;
         }
-        let linia = linia.map_err(|e| format!("Przerwane połączenie: {e}"))?;
+        let linia = linia.map_err(|e| format!("{}: {e}", tr("Przerwane połączenie", "Connection broken")))?;
         let Some(dane) = linia.strip_prefix("data:").map(str::trim) else { continue };
         if dane == "[DONE]" {
             break;
