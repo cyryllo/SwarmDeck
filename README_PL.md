@@ -7,8 +7,8 @@ OpenAI Codex CLI, dowolne inne polecenie konsolowe albo czat z własnym modelem 
 swój kolor i od razu widać jej stan: **pracuje**, **czeka**, **gotowe** albo **bezczynna**.
 Widzisz, który agent czeka na Twoją odpowiedź, i przechodzisz do niego jednym skrótem.
 
-> **Status: 0.1 - wczesna wersja.** Podstawa działa: panele z prawdziwymi terminalami, kolory sesji,
-> rozpoznawanie stanu, lokalne modele. Kolejne ekrany z projektu są w drodze (patrz [Plan](#plan)).
+> **Status: 0.1 - wczesna wersja.** Podstawa działa: panele i zestawy z prawdziwymi terminalami, kolory sesji,
+> rozpoznawanie stanu, Pulpit, lokalne modele. Kolejne ekrany z projektu są w drodze (patrz [Plan](#plan)).
 > Najpierw Linux, później Windows. [Zgłoszenia błędów i uwagi](../../issues) są mile widziane.
 
 ![SwarmDeck - panele](screenshots/swarmdeck-panele.png)
@@ -30,17 +30,21 @@ Widzisz, który agent czeka na Twoją odpowiedź, i przechodzisz do niego jednym
   Jeśli masz [LamaDecka](https://github.com/cyryllo/LamaDeck), jego serwery Ollamy i router LiteLLM
   podpowiadają się same.
 - **Nowa sesja** - wybierasz katalog projektu (systemowe okno wyboru folderu albo jeden z ostatnich),
-  agenta i kolor.
+  agenta, kolor i zestaw.
+- **Zestawy** - zakładki nad panelami (`Ctrl+1..9`), np. jeden na projekt, każdy z własnym układem, panelami
+  i sesjami. Kropka na zakładce = sesja w tym zestawie czeka.
+- **Pulpit** (`Ctrl+Shift+D`) - kafelki wszystkich sesji ze wszystkich zestawów: liczniki, które filtrują,
+  czekające na górze, ostatnie zadanie, ostatnie linie ekranu, gałąź git, czas w obecnym stanie
+  i **Zezwól / Odrzuć** prosto z kafelka.
+
+  ![SwarmDeck - Pulpit](screenshots/swarmdeck-pulpit.png)
+- **Jedna sesja** - sesja na cały ekran, z paskiem pozostałych sesji i Zezwól / Odrzuć, gdy czeka.
+- **Powiadomienia na pulpicie**, gdy sesja zaczyna czekać albo kończy pracę (chyba że właśnie na nią patrzysz).
 
 ## Plan
 
 Z zatwierdzonego projektu (mniej więcej w tej kolejności):
 
-- **Zestawy** - zakładki nad panelami (`Ctrl+1..9`), np. jeden na projekt, każdy z własnym układem i sesjami.
-- **Pulpit** - kafelki wszystkich sesji: liczniki, czekające na górze, ostatnie kroki, czas w obecnym stanie,
-  **Zezwól / Odrzuć** prosto z kafelka.
-- **Jedna sesja** - sesja na cały ekran, z paskiem pozostałych sesji.
-- **Powiadomienia na pulpicie**, gdy sesja zaczyna czekać albo kończy pracę.
 - **Drzewo plików i podgląd** - kod z numerami linii, zmiany (diff), Markdown, obrazy, strony;
   kropki w kolorach sesji, które zmieniły plik.
 - **Ekran Agenci** - instalowanie, aktualizacja i usuwanie agentów konsolowych bez terminala; własne profile agentów.

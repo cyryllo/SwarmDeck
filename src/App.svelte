@@ -1,42 +1,57 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { api, type ProfilAgenta } from "./lib/api";
+  import { api } from "./lib/api";
   import { deck, KOLORY_STANU, UKLADY, czySkrotProgramu } from "./lib/deck.svelte";
   import NowaSesja from "./lib/NowaSesja.svelte";
   import Panel from "./lib/Panel.svelte";
+  import Pulpit from "./lib/Pulpit.svelte";
+  import WidokSesji from "./lib/WidokSesji.svelte";
+  import Zestawy from "./lib/Zestawy.svelte";
 
-  let profile = $state<ProfilAgenta[]>([]);
   let katalogDomowy = $state("");
 
   const czekajace = $derived(deck.czekajace);
+  const sesjeZestawu = $derived(deck.sesjeZestawu(deck.zestawId));
 
   onMount(() => {
     const odpiecia: Promise<() => void>[] = [
       api.naStan(({ id, stan }) => deck.ustawStan(id, stan)),
       api.naKoniec(({ id, kod }) => deck.zakonczona(id, kod)),
     ];
+    // Ostatnie linie ekranu, polecenie i gałąź git - dla Pulpitu, widoku sesji i nagłówków paneli.
+    const odswiezanie = setInterval(() => deck.odswiezPodsumowania(), 1500);
     (async () => {
       const start = await api.start();
       katalogDomowy = start.katalog_domowy;
-      profile = await api.profile();
+      deck.profile = await api.profile();
       if (start.tryb_pokazowy) await pokaz(start.katalog_domowy);
       if (start.widok_pokazowy === "nowa") deck.oknoNowej = true;
+      if (start.widok_pokazowy === "pulpit") setTimeout(() => deck.pokazPulpit(), 4000);
+      if (start.widok_pokazowy === "sesja") setTimeout(() => deck.pokazSesje(deck.sesje[1].id), 4000);
+      // test przycisku Zezwól: Pulpit, po chwili „klik” w Zezwól przy pierwszej czekającej
+      if (start.widok_pokazowy === "zgoda") setTimeout(() => (deck.pokazPulpit(), deck.odpowiedz(deck.sesje[1].id, true)), 4000);
+      deck.odswiezPodsumowania();
     })();
-    return () => odpiecia.forEach((p) => p.then((f) => f()));
+    return () => {
+      clearInterval(odswiezanie);
+      odpiecia.forEach((p) => p.then((f) => f()));
+    };
   });
 
-  // Tryb pokazowy (SWARMDECK_DEMO=1): udawani agenci we wszystkich stanach - do zrzutów i testów bez modelu.
+  // Tryb pokazowy (SWARMDECK_DEMO=1): udawani agenci we wszystkich stanach, dwa zestawy - do zrzutów i testów bez modelu.
   async function pokaz(dom: string) {
+    deck.zmienNazweZestawu(deck.zestawId, "Sklep");
     deck.wybierzUklad("2x2");
-    const k = (n: number) => ["#c792ea", "#4fd1c5", "#fb7185", "#facc15", "#60a5fa"][n];
+    const k = (n: number) => ["#c792ea", "#4fd1c5", "#fb7185", "#facc15", "#60a5fa", "#f6a35b"][n];
     await deck.nowa({ nazwa: "sklep · backend", profil: "udawany", katalog: dom, kolor: k(0), argumenty: ["Dodaj kody rabatowe i testy.", "praca", "900"] });
     await deck.nowa({ nazwa: "sklep · frontend", profil: "udawany", katalog: dom, kolor: k(1), argumenty: ["Pole na kod rabatowy w koszyku.", "pytanie"] });
     await deck.nowa({ nazwa: "sklep · testy e2e", profil: "udawany", katalog: dom, kolor: k(2), argumenty: ["Napisz testy e2e koszyka.", "gotowe", "2"] });
-    // czat z lokalną Ollamą (sama sesja, bez wysyłania pytania - model nie liczy niczego)
-    const modele = await api.modele("ollama", "localhost:11434", "").catch(() => [] as string[]);
-    await deck.nowa({ nazwa: "Ollama · czat", profil: "ollama", katalog: dom, kolor: k(3), czat: { adres: "localhost:11434", klucz: "", model: modele[0] ?? "brak-modelu" } });
     await deck.nowa({ nazwa: "sklep · płatności", profil: "udawany", katalog: dom, kolor: k(4), argumenty: ["Dodaj płatność BLIK.", "pytanie"] });
-    // piąta sesja nie mieści się w 2×2 - wypchnęła najdawniej używaną; wracamy do pierwszych czterech
+    await deck.nowa({ nazwa: "sklep · API docs", profil: "udawany", katalog: dom, kolor: k(3), argumenty: ["Opisz API koszyka.", "praca", "900"] });
+    // czat z lokalną Ollamą w osobnym zestawie (sama sesja, bez pytania - model nic nie liczy)
+    const modele = await api.modele("ollama", "localhost:11434", "").catch(() => [] as string[]);
+    await deck.nowa({ nazwa: "Ollama · czat", profil: "ollama", katalog: dom, kolor: k(5), zestaw: "+Lokalne", czat: { adres: "localhost:11434", klucz: "", model: modele[0] ?? "brak-modelu" } });
+    // wróć do „Sklepu”: pierwsza sesja przypięta, piąta (API docs) wypchnęła najdawniej używaną w tło
     deck.otworz(deck.sesje[0].id);
     deck.przypnij(deck.sesje[0].id);
     deck.komunikat = "";
@@ -47,12 +62,17 @@
     e.preventDefault();
     const k = e.key.toLowerCase();
     if (k === "tab") deck.nastepnaCzekajaca();
-    else if (k === "m" && deck.aktywna) deck.maksymalizuj(deck.aktywna);
+    else if (/^[1-9]$/.test(k)) {
+      const z = deck.zestawy[Number(k) - 1];
+      if (z) deck.wybierzZestaw(z.id);
+    } else if (k === "m" && deck.aktywna && deck.widok === "panele") deck.maksymalizuj(deck.aktywna);
     else if (k === "n") deck.oknoNowej = true;
+    else if (k === "d") deck.widok = deck.widok === "pulpit" ? "panele" : "pulpit";
   }
 
   function opisSesji(id: string, stan: string) {
-    if (deck.przypiete.includes(id) && deck.naPanelu(id)) return `${stan} · przypięta`;
+    const z = deck.zestaw(deck.sesja(id)?.zestaw ?? "");
+    if (z?.przypiete.includes(id) && deck.naPanelu(id)) return `${stan} · przypięta`;
     return `${stan} · ${deck.naPanelu(id) ? "na panelu" : "w tle"}`;
   }
 </script>
@@ -67,49 +87,82 @@
       </div>
       <b>SwarmDeck</b>
     </div>
-    <span class="etykieta">Układ:</span>
-    <div class="uklady">
-      {#each UKLADY as u (u.k)}
-        <button type="button" title={u.opis} class:wybrany={u.k === deck.uklad && !deck.pelny} onclick={() => deck.wybierzUklad(u.k)}>{u.nazwa}</button>
-      {/each}
-    </div>
-    <div class="odstep"></div>
+
+    {#if deck.widok === "sesja"}
+      <button type="button" class="przycisk" onclick={() => deck.pokazPulpit()}>← Pulpit</button>
+      <span class="etykieta">Inne sesje:</span>
+      <div class="inne">
+        {#each deck.sesje.filter((s) => s.id !== deck.sesjaWidoku) as s (s.id)}
+          <button type="button" class="inna" title={s.stan} onclick={() => deck.pokazSesje(s.id)}>
+            <span class="pasek-koloru" style:background={s.kolor}></span>
+            <span class="kropka" style:background={KOLORY_STANU[s.stan]}></span>
+            {s.nazwa}
+          </button>
+        {/each}
+      </div>
+      <button type="button" class="przycisk" title="Wróć do układu z podziałem na panele" onclick={() => deck.sesjaWidoku && deck.otworz(deck.sesjaWidoku)}>Pokaż w panelach</button>
+    {:else}
+      <div class="widoki">
+        <button type="button" class:wybrany={deck.widok === "pulpit"} title="Wszystkie sesje naraz (Ctrl+Shift+D)" onclick={() => deck.pokazPulpit()}>
+          <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg>
+          Pulpit
+          {#if czekajace.length}<span class="licznik-czeka">{czekajace.length}</span>{/if}
+        </button>
+        <button type="button" class:wybrany={deck.widok === "panele"} title="Sesje w panelach (Ctrl+Shift+D)" onclick={() => (deck.widok = "panele")}>Panele</button>
+      </div>
+      {#if deck.widok === "panele"}
+        <span class="etykieta">Układ:</span>
+        <div class="uklady">
+          {#each UKLADY as u (u.k)}
+            <button type="button" title={u.opis} class:wybrany={u.k === deck.z.uklad && !deck.z.pelny} onclick={() => deck.wybierzUklad(u.k)}>{u.nazwa}</button>
+          {/each}
+        </div>
+      {/if}
+      <div class="odstep"></div>
+    {/if}
     <button type="button" class="nowa" title="Nowa sesja (Ctrl+Shift+N)" onclick={() => (deck.oknoNowej = true)}>+ Nowa sesja</button>
   </header>
 
-  <div class="srodek">
-    <aside>
-      <div class="tytul">SESJE</div>
-      {#each deck.sesje as s (s.id)}
-        <button
-          type="button"
-          class="sesja"
-          class:aktywna={deck.aktywna === s.id}
-          class:w-tle={!deck.naPanelu(s.id)}
-          title={deck.naPanelu(s.id) ? "Na panelu" : "Działa w tle - klik wstawi ją w panel używany najdawniej"}
-          onclick={() => deck.otworz(s.id)}
-        >
-          <span class="pasek" style:background={s.kolor}></span>
-          <span class="kropka" style:background={KOLORY_STANU[s.stan]}></span>
-          <span class="opis">
-            <span class="nazwa">{s.nazwa}</span>
-            <span class="pod">{s.zakonczona ? "zakończona" : opisSesji(s.id, s.stan)}</span>
-          </span>
-        </button>
-      {:else}
-        <div class="pusto">Brak sesji. Kliknij „+ Nowa sesja”.</div>
-      {/each}
-    </aside>
+  {#if deck.widok === "panele"}
+    <Zestawy />
+    <div class="srodek">
+      <aside>
+        <div class="tytul">SESJE W ZESTAWIE</div>
+        {#each sesjeZestawu as s (s.id)}
+          <button
+            type="button"
+            class="sesja"
+            class:aktywna={deck.aktywna === s.id}
+            class:w-tle={!deck.naPanelu(s.id)}
+            title={deck.naPanelu(s.id) ? "Na panelu" : "Działa w tle - klik wstawi ją w panel używany najdawniej"}
+            onclick={() => deck.otworz(s.id)}
+          >
+            <span class="pasek" style:background={s.kolor}></span>
+            <span class="kropka" style:background={KOLORY_STANU[s.stan]}></span>
+            <span class="opis">
+              <span class="nazwa">{s.nazwa}</span>
+              <span class="pod">{s.zakonczona ? "zakończona" : opisSesji(s.id, s.stan)}</span>
+            </span>
+          </button>
+        {:else}
+          <div class="pusto">Brak sesji w tym zestawie. Kliknij „+ Nowa sesja”.</div>
+        {/each}
+      </aside>
 
-    <main style={deck.pelny ? "grid-template-columns: 1fr; grid-template-rows: 1fr;" : deck.ukladBiezacy.css}>
-      {#each deck.widoczne as id, i (i)}
-        <Panel {id} duzy={!deck.pelny && deck.uklad === "1+2" && i === 0} />
-      {/each}
-    </main>
-  </div>
+      <main style={deck.z.pelny ? "grid-template-columns: 1fr; grid-template-rows: 1fr;" : deck.ukladBiezacy.css}>
+        {#each deck.widoczne as id, i (i)}
+          <Panel {id} duzy={!deck.z.pelny && deck.z.uklad === "1+2" && i === 0} />
+        {/each}
+      </main>
+    </div>
+  {:else if deck.widok === "pulpit"}
+    <Pulpit />
+  {:else}
+    <WidokSesji />
+  {/if}
 
   <footer>
-    {#if deck.komunikat}
+    {#if deck.komunikat && deck.widok === "panele"}
       <span>{deck.komunikat}</span>
     {:else if czekajace.length}
       <span class="czeka">Czeka: {czekajace.map((s) => s.nazwa).join(", ")}</span>
@@ -117,12 +170,12 @@
       <span>Żadna sesja nie czeka.</span>
     {/if}
     <span class="odstep"></span>
-    <span>Ctrl+Tab - następna czekająca · Ctrl+Shift+M - na cały obszar · Ctrl+Shift+N - nowa sesja</span>
+    <span>Ctrl+Tab - następna czekająca · Ctrl+1…9 - zestaw · Ctrl+Shift+D - Pulpit · Ctrl+Shift+M - na cały obszar · Ctrl+Shift+N - nowa sesja</span>
   </footer>
 </div>
 
-{#if deck.oknoNowej && profile.length}
-  <NowaSesja {profile} {katalogDomowy} />
+{#if deck.oknoNowej && deck.profile.length}
+  <NowaSesja profile={deck.profile} {katalogDomowy} />
 {/if}
 
 <style>
@@ -137,15 +190,48 @@
     border-bottom: 1px solid var(--ramka);
     background: var(--pasek);
   }
-  .logo { display: flex; align-items: center; gap: 8px; width: 236px; font-size: 14px; }
+  .logo { display: flex; align-items: center; gap: 8px; width: 160px; flex: none; font-size: 14px; }
   .znak { width: 28px; height: 28px; border-radius: 7px; background: var(--akcent-tlo); display: grid; place-items: center; color: var(--akcent-jasny); }
-  .znak svg { fill: none; stroke: currentColor; stroke-width: 2; }
-  .etykieta { color: var(--szary); font-size: 12px; }
+  svg { fill: none; stroke: currentColor; stroke-width: 2; }
+  .etykieta { color: var(--szary); font-size: 12px; white-space: nowrap; }
+  .widoki { display: flex; gap: 6px; margin-right: 12px; }
+  .widoki button, .przycisk {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 7px;
+    border: 1px solid var(--ramka-jasna);
+    background: #2c3138;
+    font-size: 12.5px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .widoki button.wybrany { border-color: var(--akcent); background: var(--akcent-tlo); color: var(--akcent-jasny); }
+  .licznik-czeka { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--bursztyn); color: #241a08; font-size: 11px; font-weight: 700; display: grid; place-items: center; }
   .uklady { display: flex; gap: 4px; padding: 3px; border-radius: 8px; background: #15181b; border: 1px solid var(--ramka); }
   .uklady button { height: 26px; padding: 0 9px; border: none; border-radius: 6px; cursor: pointer; font-size: 12px; background: transparent; color: var(--tekst-2); }
   .uklady button.wybrany { background: var(--akcent-tlo); color: var(--akcent-jasny); font-weight: 600; }
+  .inne { flex: 1; min-width: 0; display: flex; gap: 6px; overflow: hidden; }
+  .inna {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 10px;
+    border-radius: 7px;
+    border: 1px solid #353b43;
+    background: var(--karta);
+    color: var(--tekst-2);
+    font-size: 12px;
+    cursor: pointer;
+    white-space: nowrap;
+    flex: none;
+  }
+  .pasek-koloru { width: 3px; height: 16px; border-radius: 2px; }
   .odstep { flex: 1; }
-  .nowa { height: 32px; padding: 0 14px; border-radius: 7px; border: none; background: var(--akcent); color: #0b1a24; font-weight: 700; font-size: 12.5px; cursor: pointer; }
+  .nowa { height: 32px; padding: 0 14px; border-radius: 7px; border: none; background: var(--akcent); color: #0b1a24; font-weight: 700; font-size: 12.5px; cursor: pointer; white-space: nowrap; flex: none; }
 
   .srodek { flex: 1; min-height: 0; display: flex; }
   aside {
@@ -196,6 +282,8 @@
     background: var(--pasek);
     font-size: 11.5px;
     color: #a3abb5;
+    white-space: nowrap;
+    overflow: hidden;
   }
-  footer .czeka { color: var(--bursztyn); }
+  footer .czeka { color: var(--bursztyn); overflow: hidden; text-overflow: ellipsis; }
 </style>

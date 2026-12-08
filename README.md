@@ -9,8 +9,8 @@ You can see which agent is waiting for your answer and jump straight to it.
 
 *(Polska wersja tego pliku: [README_PL.md](README_PL.md))*
 
-> **Status: 0.1 - early development.** The base works: panels with real terminals, session colors,
-> state detection, local models. More screens from the design are coming (see [Roadmap](#roadmap)).
+> **Status: 0.1 - early development.** The base works: panels and sets with real terminals, session colors,
+> state detection, the dashboard, local models. More screens from the design are coming (see [Roadmap](#roadmap)).
 > Linux first, Windows later. [Bug reports and feedback](../../issues) are welcome.
 
 ![SwarmDeck - panels](screenshots/swarmdeck-panele.png)
@@ -32,17 +32,22 @@ You can see which agent is waiting for your answer and jump straight to it.
   be installed. If [LamaDeck](https://github.com/cyryllo/LamaDeck) is installed, its Ollama hosts and
   LiteLLM router are picked up automatically.
 - **New session** - pick the project folder (system folder dialog or one of the recent folders),
-  the agent and a color.
+  the agent, a color and a set.
+- **Sets** - tabs above the panels (`Ctrl+1..9`), e.g. one per project, each with its own layout, panels
+  and sessions. A dot on the tab shows that a session in that set is waiting.
+- **Dashboard** (`Ctrl+Shift+D`) - tiles of all sessions from all sets: counters that filter, waiting ones
+  first, the last task, the last lines of the screen, git branch, time in the current state and
+  **Allow / Deny** right from the tile.
+
+  ![SwarmDeck - dashboard](screenshots/swarmdeck-pulpit.png)
+- **Single session view** - one session on the whole screen, with a bar of the other sessions and
+  Allow / Deny when it is waiting.
+- **Desktop notifications** when a session starts waiting or finishes (unless you are looking at it).
 
 ## Roadmap
 
 From the approved design (in this order, roughly):
 
-- **Sets** - tabs above the panels (`Ctrl+1..9`), e.g. one per project, each with its own layout and sessions.
-- **Dashboard** - tiles of all sessions: counters, waiting ones first, last steps, time in the current state,
-  **Allow / Deny** right from the tile.
-- **Single session view** - one session on the whole screen, with a bar of the other sessions.
-- **Desktop notifications** when a session starts waiting or finishes.
 - **File tree and preview** - code with line numbers, changes (diff), Markdown, images, web pages;
   dots in the colors of the sessions that changed a file.
 - **Agents screen** - install, update and remove console agents without a terminal; your own agent profiles.

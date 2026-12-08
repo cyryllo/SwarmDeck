@@ -13,6 +13,8 @@
   let ostatnie = $state<string[]>([]);
   let nazwa = $state("");
   let kolor = $state(deck.nastepnyKolor());
+  /** Id zestawu albo „+” = nowy zestaw nazwany jak katalog projektu. */
+  let zestaw = $state(deck.zestawId);
 
   // Czat z modelem (Ollama / LiteLLM): adres, klucz, model.
   let zrodla = $state<Zrodlo[]>([]);
@@ -86,6 +88,8 @@
     if (typeof k === "string") katalog = k;
   }
 
+  const nazwaKatalogu = $derived(katalog.trim().replace(/[\\/]+$/, "").split(/[\\/]/).pop() || "");
+
   function krotko(k: string) {
     return k.replace(/^\/home\/[^/]+/, "~");
   }
@@ -99,6 +103,7 @@
       profil,
       katalog: katalog.trim() || katalogDomowy,
       kolor,
+      zestaw: zestaw === "+" ? `+${nazwaKatalogu || "Nowy zestaw"}` : zestaw,
       czat: rodzaj ? { adres: adres.trim(), klucz: rodzaj === "litellm" ? klucz.trim() : "", model } : undefined,
     });
   }
@@ -163,6 +168,13 @@
     <label>
       <span>Nazwa</span>
       <input bind:value={nazwa} placeholder={domyslnaNazwa} spellcheck="false" />
+    </label>
+    <label>
+      <span>Zestaw (karta nad panelami)</span>
+      <select bind:value={zestaw}>
+        {#each deck.zestawy as z (z.id)}<option value={z.id}>{z.nazwa}</option>{/each}
+        <option value="+">+ Nowy zestaw{nazwaKatalogu ? ` „${nazwaKatalogu}”` : ""}</option>
+      </select>
     </label>
     <div class="pole">
       <span>Kolor</span>

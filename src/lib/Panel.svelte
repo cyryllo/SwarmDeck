@@ -5,7 +5,8 @@
   let { id, duzy = false }: { id: string | null; duzy?: boolean } = $props();
 
   const s = $derived(deck.sesja(id));
-  const przypieta = $derived(!!id && deck.przypiete.includes(id));
+  const przypieta = $derived(!!s && !!deck.zestaw(s.zestaw)?.przypiete.includes(s.id));
+  const galaz = $derived(s ? deck.podsumowania[s.id]?.galaz : null);
   let kontener: HTMLDivElement | undefined = $state();
   let potwierdz = $state(false);
   let czasomierz = 0;
@@ -44,7 +45,8 @@
       <span class="kropka" class:pulsuje={s.stan === "pracuje"} style:background={KOLORY_STANU[s.stan]}></span>
       <span class="nazwa">{s.nazwa}</span>
       {#if s.model}<span class="model" title="Model">{s.model}</span>{/if}
-      <span class="katalog" title={s.katalog}>{katalogKrotko(s.katalog)}</span>
+      <!-- jak w makiecie: gałąź git; bez gita - katalog (pełna ścieżka w dymku) -->
+      <span class="katalog" title={s.katalog}>{galaz ?? katalogKrotko(s.katalog)}</span>
       <span class="odstep"></span>
       <span class="stan" style:color={KOLORY_STANU[s.stan]} style:border-color={KOLORY_STANU[s.stan] + "55"}>
         {s.zakonczona ? "zakończona" : s.stan}
@@ -74,7 +76,7 @@
 {:else}
   <section class="panel pusty" style:grid-row={duzy ? "span 2" : null}>
     <button type="button" class="dodaj" onclick={() => (deck.oknoNowej = true)}>+ Nowa sesja</button>
-    {#if deck.sesje.some((x) => !deck.naPanelu(x.id))}
+    {#if deck.sesjeZestawu(deck.zestawId).some((x) => !deck.naPanelu(x.id))}
       <span class="podpowiedz">albo kliknij sesję z listy po lewej</span>
     {/if}
   </section>

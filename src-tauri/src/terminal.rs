@@ -33,7 +33,7 @@ struct Wpisywane {
 }
 
 impl Wpisywane {
-    fn dodaj(&mut self, dane: &str) {
+    fn dodaj(&mut self, dane: &str, zapamietaj: bool) {
         // wklejanie (bracketed paste) - znaczniki out, treść zostaje
         let dane = dane.replace("\x1b[200~", "").replace("\x1b[201~", "");
         if dane.starts_with('\x1b') {
@@ -43,7 +43,7 @@ impl Wpisywane {
             match c {
                 '\r' | '\n' => {
                     let t = self.bufor.trim();
-                    if !t.is_empty() {
+                    if zapamietaj && !t.is_empty() {
                         self.ostatnie = t.to_string();
                     }
                     self.bufor.clear();
@@ -132,8 +132,13 @@ impl Terminal {
     }
 
     pub fn pisz(&self, dane: &[u8]) -> Result<(), String> {
-        self.rozp.lock().unwrap().wejscie(dane);
-        self.wpisywane.lock().unwrap().dodaj(&String::from_utf8_lossy(dane));
+        let czeka = {
+            let mut r = self.rozp.lock().unwrap();
+            r.wejscie(dane);
+            r.stan() == Stan::Czeka
+        };
+        // Odpowiedź na pytanie agenta („1”, „y”) to nie nowe zadanie sesji.
+        self.wpisywane.lock().unwrap().dodaj(&String::from_utf8_lossy(dane), !czeka);
         let mut p = self.pisarz.lock().unwrap();
         p.write_all(dane).and_then(|_| p.flush()).map_err(|e| e.to_string())
     }
@@ -169,7 +174,7 @@ impl Terminal {
         self.rozp.lock().unwrap().ocen(&dol, teraz)
     }
 
-    #[allow(dead_code)] // na razie tylko w testach; później Pulpit
+    #[allow(dead_code)] // używane w testach
     pub fn stan(&self) -> Stan {
         self.rozp.lock().unwrap().stan()
     }
@@ -258,18 +263,20 @@ mod testy {
     #[test]
     fn ostatnie_polecenie_z_klawiszy() {
         let mut w = Wpisywane::default();
-        w.dodaj("Dodaj testx");
-        w.dodaj("\x7f");
-        w.dodaj("y\r");
-        w.dodaj("\x1b[A"); // strzałka w górę
-        w.dodaj("\x1b[200~wklejone\nzadanie\x1b[201~");
+        w.dodaj("Dodaj testx", true);
+        w.dodaj("\x7f", true);
+        w.dodaj("y\r", true);
+        w.dodaj("\x1b[A", true); // strzałka w górę
+        w.dodaj("\x1b[200~wklejone\nzadanie\x1b[201~", true);
         assert_eq!(w.ostatnie, "wklejone");
-        w.dodaj("\r");
+        w.dodaj("\r", true);
         assert_eq!(w.ostatnie, "zadanie");
-        w.dodaj("   \r");
+        w.dodaj("   \r", true);
         assert_eq!(w.ostatnie, "zadanie", "puste linie się nie liczą");
+        w.dodaj("1\r", false);
+        assert_eq!(w.ostatnie, "zadanie", "odpowiedź na pytanie agenta się nie liczy");
         let mut v = Wpisywane::default();
-        v.dodaj("Dodaj testx\x7fy\r");
+        v.dodaj("Dodaj testx\x7fy\r", true);
         assert_eq!(v.ostatnie, "Dodaj testy");
     }
 

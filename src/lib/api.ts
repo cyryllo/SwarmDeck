@@ -13,7 +13,18 @@ export interface ProfilAgenta {
   argumenty: string[];
   /** Czat z modelem (Ollama / LiteLLM) - wymaga adresu i modelu. */
   czat: RodzajCzatu | null;
+  /** Klawisze wysyłane przy „Zezwól” / „Odrzuć” (null = agent nie pyta o zgodę). */
+  zgoda: string | null;
+  odmowa: string | null;
   dostepny: boolean;
+}
+
+/** Krótki obraz sesji dla Pulpitu: ostatnie wiersze ekranu, ostatnie polecenie, gałąź git. */
+export interface Podsumowanie {
+  id: string;
+  linie: string[];
+  polecenie: string;
+  galaz: string | null;
 }
 
 /** Zapamiętane źródło modeli (adres, klucz, ostatni model). */
@@ -43,6 +54,7 @@ export const api = {
   profile: () => invoke<ProfilAgenta[]>("profile"),
   zrodla: () => invoke<Zrodlo[]>("zrodla"),
   ostatnieKatalogi: () => invoke<string[]>("ostatnie_katalogi"),
+  podsumowanie: () => invoke<Podsumowanie[]>("podsumowanie"),
   modele: (rodzaj: RodzajCzatu, adres: string, klucz: string) => invoke<string[]>("modele", { rodzaj, adres, klucz }),
   uruchom: (a: {
     id: string;
