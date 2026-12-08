@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api } from "./lib/api";
-  import { deck, KOLORY_STANU, UKLADY, czySkrotProgramu } from "./lib/deck.svelte";
+  import { deck, KOLORY_STANU, UKLADY, czySkrotProgramu, type SekcjaUstawien } from "./lib/deck.svelte";
   import { t, zsynchronizujJezyk } from "./lib/i18n.svelte";
   import Ustawienia from "./lib/Ustawienia.svelte";
   import NowaSesja from "./lib/NowaSesja.svelte";
@@ -11,10 +11,12 @@
   import Zestawy from "./lib/Zestawy.svelte";
   import DrzewoPlikow from "./lib/DrzewoPlikow.svelte";
   import Podglad from "./lib/Podglad.svelte";
+  import Podzialy from "./lib/Podzialy.svelte";
 
   let katalogDomowy = $state("");
-  let oknoUstawien = $state(false);
-  let sekcjaUstawien = $state("ogolne");
+  let siatkaEl: HTMLElement | undefined = $state();
+  /** Sesje, które pracują albo czekają, gdy użytkownik kończy program - pytanie, czy na pewno. */
+  let pytanieKonca = $state<string[] | null>(null);
   /** Zapisujemy stan dopiero po odtworzeniu poprzedniego (inaczej pusty start nadpisałby zapisane sesje). */
   let moznaZapisywac = $state(false);
 
@@ -24,6 +26,11 @@
     if (!moznaZapisywac) return;
     const czasomierz = setTimeout(() => api.zapiszStan(json).catch(() => {}), 800);
     return () => clearTimeout(czasomierz);
+  });
+
+  // kropka na ikonie w zasobniku, gdy coś czeka
+  $effect(() => {
+    api.stanZasobnika(czekajace.length).catch(() => {});
   });
 
   /** Adres bez „/”, „/v1” i z http:// - jak w backendzie (zrodla::adres_bazowy). */
@@ -39,6 +46,15 @@
     const odpiecia: Promise<() => void>[] = [
       api.naStan(({ id, stan }) => deck.ustawStan(id, stan)),
       api.naKoniec(({ id, kod }) => deck.zakonczona(id, kod)),
+      // zasobnik: „Następna czekająca sesja”; klik w powiadomienie: ta sesja w panelu
+      api.naNastepnaCzekajaca(() => deck.nastepnaCzekajaca()),
+      api.naPytanieZakonczenia((zajete) => (pytanieKonca = zajete)),
+      api.naOtworzSesje((id) => deck.otworz(id)),
+      // nowa rozmowa agenta (np. po /clear) - po restarcie programu wznawiamy właśnie ją
+      api.naSesjeAgenta(({ id, sesja }) => {
+        const s = deck.sesja(id);
+        if (s?.sesjaAgenta && s.sesjaAgenta !== sesja) s.sesjaAgenta = sesja;
+      }),
     ];
     // Ostatnie linie ekranu, polecenie i gałąź git - dla Pulpitu, widoku sesji i nagłówków paneli.
     const odswiezanie = setInterval(() => deck.odswiezPodsumowania(), 1500);
@@ -49,6 +65,7 @@
       const start = await api.start();
       katalogDomowy = start.katalog_domowy;
       deck.profile = await api.profile();
+      deck.odswiezAgentow(true); // w tle: wersje agentów i najnowsze z sieci (licznik aktualizacji)
       if (start.tryb_pokazowy) await pokaz(start.katalog_pokazowy ?? start.katalog_domowy);
       else {
         const zapis = await api.wczytajStan().catch(() => null);
@@ -63,9 +80,11 @@
       }
       if (start.widok_pokazowy === "nowa") deck.oknoNowej = true;
       if (start.widok_pokazowy?.startsWith("ustawienia")) {
-        sekcjaUstawien = start.widok_pokazowy.split(":")[1] ?? "ogolne";
-        oknoUstawien = true;
+        deck.pokazUstawienia((start.widok_pokazowy.split(":")[1] ?? "ogolne") as SekcjaUstawien);
       }
+      if (start.widok_pokazowy === "agenci") deck.pokazUstawienia("agenci");
+      if (start.widok_pokazowy === "zakoncz")
+        setTimeout(() => (pytanieKonca = deck.sesje.filter((s) => s.stan === "pracuje" || s.stan === "czeka").map((s) => s.id)), 5000);
       if (start.widok_pokazowy === "lokalne") deck.wybierzZestaw(deck.zestawy[1].id);
       // podgląd pliku z projektu pokazowego, np. SWARMDECK_DEMO_WIDOK=podglad:README.md
       if (start.widok_pokazowy?.startsWith("podglad:") && start.katalog_pokazowy) {
@@ -166,16 +185,9 @@
         </div>
       {/if}
       <div class="odstep"></div>
-      {#if deck.widok === "panele"}
-        <button
-          type="button"
-          class="przycisk"
-          class:wybrany={deck.podglad.otwarty}
-          title={t("Podgląd pliku - kliknij plik w drzewie po lewej")}
-          onclick={() => (deck.podglad.otwarty = !deck.podglad.otwarty)}>{t("Podgląd")}</button>
-      {/if}
     {/if}
-    <button type="button" class="ustawienia" title={t("Ustawienia")} aria-label={t("Ustawienia")} onclick={() => (oknoUstawien = true)}>
+    <button type="button" class="ustawienia" class:wybrany={deck.widok === "ustawienia"} title={deck.aktualizacje ? `${t("Ustawienia")} · ${t("Dostępne aktualizacje")}: ${deck.aktualizacje}` : t("Ustawienia")} aria-label={t("Ustawienia")} onclick={() => (deck.widok === "ustawienia" ? (deck.widok = "panele") : deck.pokazUstawienia())}>
+      {#if deck.aktualizacje}<span class="kropka-aktualizacji"></span>{/if}
       <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
     </button>
     <button type="button" class="nowa" title={t("Nowa sesja (Ctrl+Shift+N)")} onclick={() => (deck.oknoNowej = true)}>{t("+ Nowa sesja")}</button>
@@ -211,13 +223,16 @@
         {/if}
       </aside>
 
-      <main style={deck.z.pelny ? "grid-template-columns: 1fr; grid-template-rows: 1fr;" : deck.ukladBiezacy.css}>
+      <main style={deck.cssSiatki} bind:this={siatkaEl}>
         {#each deck.widoczne as id, i (i)}
           <Panel {id} duzy={!deck.z.pelny && deck.z.uklad === "1+2" && i === 0} />
         {/each}
+        <Podzialy {siatkaEl} />
       </main>
       {#if deck.podglad.otwarty}<Podglad />{/if}
     </div>
+  {:else if deck.widok === "ustawienia"}
+    <Ustawienia />
   {:else if deck.widok === "pulpit"}
     <Pulpit />
   {:else}
@@ -237,8 +252,26 @@
   </footer>
 </div>
 
-{#if oknoUstawien}
-  <Ustawienia zamknij={() => (oknoUstawien = false)} sekcjaStartowa={sekcjaUstawien} />
+
+{#if pytanieKonca}
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <div class="tlo-pytania" onclick={(e) => e.target === e.currentTarget && (pytanieKonca = null)} onkeydown={(e) => e.key === "Escape" && (pytanieKonca = null)}>
+    <div class="pytanie-konca" role="alertdialog" aria-label={t("Zakończyć SwarmDeck?")}>
+      <h2>{t("Zakończyć SwarmDeck?")}</h2>
+      <p>{t("Te sesje pracują albo czekają - zakończenie programu zatrzyma ich agentów:")}</p>
+      <ul>
+        {#each pytanieKonca as id (id)}
+          {@const s = deck.sesja(id)}
+          {#if s}<li><span class="pasek" style:background={s.kolor}></span>{s.nazwa}<span class="stan-konca" style:color={KOLORY_STANU[s.stan]}>{t(s.stan)}</span></li>{/if}
+        {/each}
+      </ul>
+      <div class="przyciski-konca">
+        <!-- svelte-ignore a11y_autofocus -->
+        <button type="button" class="anuluj" autofocus onclick={() => (pytanieKonca = null)}>{t("Anuluj")}</button>
+        <button type="button" class="zakoncz" onclick={() => api.zakoncz()}>{t("Zakończ mimo to")}</button>
+      </div>
+    </div>
+  </div>
 {/if}
 
 {#if deck.oknoNowej && deck.profile.length}
@@ -247,6 +280,18 @@
 
 <style>
   .aplikacja { height: 100%; display: flex; flex-direction: column; }
+  .tlo-pytania { position: fixed; inset: 0; background: #0009; display: grid; place-items: center; z-index: 40; }
+  .pytanie-konca { width: 460px; padding: 18px 20px; border-radius: 12px; background: var(--karta); border: 1px solid #4a525c; box-shadow: 0 20px 60px #000a; }
+  .pytanie-konca h2 { margin: 0 0 8px; font-size: 16px; }
+  .pytanie-konca p { margin: 0 0 10px; color: var(--tekst-2); line-height: 1.45; }
+  .pytanie-konca ul { list-style: none; margin: 0 0 14px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  .pytanie-konca li { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .stan-konca { margin-left: auto; font-size: 12px; }
+  .pytanie-konca .pasek { height: 16px; }
+  .przyciski-konca { display: flex; justify-content: flex-end; gap: 8px; }
+  .przyciski-konca button { height: 32px; padding: 0 14px; border-radius: 7px; font-size: 12.5px; cursor: pointer; }
+  .anuluj { border: 1px solid var(--ramka-jasna); background: #2c3138; }
+  .zakoncz { border: 1px solid #6b3a3f; background: #3a1d21; color: #f47c84; font-weight: 600; }
   header {
     height: 48px;
     flex: none;
@@ -300,11 +345,13 @@
   .odstep { flex: 1; }
   .ustawienia { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border: none; border-radius: 7px; background: transparent; color: var(--szary); cursor: pointer; }
   .ustawienia:hover { background: #ffffff10; color: var(--tekst); }
+  .ustawienia { position: relative; }
+  .ustawienia.wybrany { background: var(--akcent-tlo); color: var(--akcent-jasny); }
+  .kropka-aktualizacji { position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: 4px; background: var(--bursztyn); }
   .nowa { height: 32px; padding: 0 14px; border-radius: 7px; border: none; background: var(--akcent); color: #0b1a24; font-weight: 700; font-size: 12.5px; cursor: pointer; white-space: nowrap; flex: none; }
 
   .srodek { flex: 1; min-height: 0; display: flex; position: relative; }
   .kreska { height: 1px; background: #30363d; margin: 8px 4px; flex: none; }
-  .przycisk.wybrany { border-color: var(--akcent); background: var(--akcent-tlo); color: var(--akcent-jasny); }
   aside {
     width: 250px;
     flex: none;
@@ -341,7 +388,7 @@
   .opis .pod { display: block; color: var(--szary); font-size: 11px; }
   .pusto { color: var(--szary-2); font-size: 11.5px; padding: 6px; }
 
-  main { flex: 1; min-width: 0; padding: 8px; display: grid; gap: 8px; }
+  main { flex: 1; min-width: 0; padding: 8px; display: grid; gap: 8px; position: relative; }
 
   footer {
     height: 28px;

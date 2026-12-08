@@ -16,6 +16,11 @@ export interface ProfilAgenta {
   /** Klawisze wysyłane przy „Zezwól” / „Odrzuć” (null = agent nie pyta o zgodę). */
   zgoda: string | null;
   odmowa: string | null;
+  hooki: boolean;
+  wzorce_czeka: string[];
+  wzorce_pracuje: string[];
+  zmienne: string[];
+  wlasny: boolean;
   dostepny: boolean;
   /** Agent umie wznowić swoją rozmowę po ponownym uruchomieniu SwarmDecka. */
   wznawia: boolean;
@@ -26,6 +31,8 @@ export interface Podsumowanie {
   id: string;
   linie: string[];
   polecenie: string;
+  /** Ostatni komunikat agenta z hooka (np. „Bash: npm test” przy prośbie o zgodę). */
+  komunikat: string | null;
   galaz: string | null;
 }
 
@@ -78,6 +85,49 @@ export interface ZmienionyPlik {
   niepewne: string[];
 }
 
+/** Agent z katalogu ekranu Agenci. */
+export interface StanAgenta {
+  id: string;
+  nazwa: string;
+  opis: string;
+  metoda: "skrypt" | "npm" | "uv";
+  instalacja: string;
+  aktualizacja: string;
+  odinstalowanie: string;
+  zainstalowany: boolean;
+  wersja: string | null;
+  brakuje: string | null;
+}
+
+export interface Nadpisanie {
+  polecenie?: string | null;
+  argumenty?: string | null;
+  zmienne?: string | null;
+  wzorce_czeka?: string[] | null;
+  wzorce_pracuje?: string[] | null;
+  zgoda?: string | null;
+  odmowa?: string | null;
+  hooki?: boolean | null;
+  wznawianie?: boolean | null;
+}
+
+export interface WlasnyAgent {
+  id: string;
+  nazwa: string;
+  polecenie: string;
+  argumenty: string;
+  zmienne: string;
+  wzorce_czeka: string[];
+  wzorce_pracuje: string[];
+  zgoda: string;
+  odmowa: string;
+}
+
+export interface UstawieniaAgentow {
+  profile: Record<string, Nadpisanie>;
+  wlasne: WlasnyAgent[];
+}
+
 export interface Start {
   katalog_domowy: string;
   tryb_pokazowy: boolean;
@@ -100,6 +150,25 @@ export const api = {
   listaPlikow: (katalog: string) => invoke<WpisPliku[]>("lista_plikow", { katalog }),
   czytajPlik: (sciezka: string) => invoke<Plik>("czytaj_plik", { sciezka }),
   zapiszPlik: (sciezka: string, tekst: string) => invoke<number>("zapisz_plik", { sciezka, tekst }),
+  naPytanieZakonczenia: (f: (zajete: string[]) => void) => listen<{ zajete: string[] }>("pytanie-zakonczenia", (e) => f(e.payload.zajete)),
+  zakoncz: () => invoke<void>("zakoncz_program"),
+  ustawieniaProgramu: () => invoke<{ do_zasobnika: boolean }>("ustawienia_programu"),
+  zapiszUstawieniaProgramu: (ustawienia: { do_zasobnika: boolean }) => invoke<void>("zapisz_ustawienia_programu", { ustawienia }),
+  agenciStan: () => invoke<StanAgenta[]>("agenci_stan"),
+  najnowszeWersje: () => invoke<Record<string, string>>("najnowsze_wersje"),
+  akcjaAgenta: (id: string, akcja: "instaluj" | "aktualizuj" | "odinstaluj", naLinie: (l: string) => void) => {
+    const wyjscie = new Channel<string>();
+    wyjscie.onmessage = naLinie;
+    return invoke<number>("akcja_agenta", { id, akcja, wyjscie });
+  },
+  ustawieniaAgentow: () => invoke<UstawieniaAgentow>("ustawienia_agentow"),
+  zapiszUstawieniaAgentow: (ustawienia: UstawieniaAgentow) => invoke<void>("zapisz_ustawienia_agentow", { ustawienia }),
+  powiadom: (id: string, tytul: string, tresc: string) => invoke<void>("powiadom", { id, tytul, tresc }),
+  stanZasobnika: (czekajace: number) => invoke<void>("stan_zasobnika", { czekajace }),
+  naNastepnaCzekajaca: (f: () => void) => listen("nastepna-czekajaca", () => f()),
+  naOtworzSesje: (f: (id: string) => void) => listen<{ id: string }>("otworz-sesje", (e) => f(e.payload.id)),
+  zmienNazwe: (sciezka: string, nazwa: string) => invoke<string>("zmien_nazwe_pliku", { sciezka, nazwa }),
+  doKosza: (sciezka: string) => invoke<void>("plik_do_kosza", { sciezka }),
   czasPliku: (sciezka: string) => invoke<number>("czas_pliku", { sciezka }),
   zmianyPliku: (sciezka: string) => invoke<string>("zmiany_pliku", { sciezka }),
   zmienionePliki: () => invoke<ZmienionyPlik[]>("zmienione_pliki"),
@@ -132,5 +201,6 @@ export const api = {
   zamknij: (id: string) => invoke<void>("zamknij_sesje", { id }),
   widziana: (id: string) => invoke<void>("oznacz_widziana", { id }),
   naStan: (f: (z: { id: string; stan: StanSesji }) => void) => listen<{ id: string; stan: StanSesji }>("stan-sesji", (e) => f(e.payload)),
+  naSesjeAgenta: (f: (z: { id: string; sesja: string }) => void) => listen<{ id: string; sesja: string }>("sesja-agenta", (e) => f(e.payload)),
   naKoniec: (f: (z: { id: string; kod: number | null }) => void) => listen<{ id: string; kod: number | null }>("sesja-koniec", (e) => f(e.payload)),
 };

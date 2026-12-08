@@ -30,7 +30,7 @@
     <div class="terminal" bind:this={kontener}></div>
     {#if s.stan === "czeka"}
       <div class="pytanie">
-        <span>{pytanieAgenta(p?.linie) ? t("Sesja czeka: {pytanie}", { pytanie: pytanieAgenta(p?.linie) }) : t("Sesja czeka.")} {t("Odpowiedz w terminalu albo tutaj.")}</span>
+        <span>{p?.komunikat || pytanieAgenta(p?.linie) ? t("Sesja czeka: {pytanie}", { pytanie: p?.komunikat || pytanieAgenta(p?.linie) }) : t("Sesja czeka.")} {t("Odpowiedz w terminalu albo tutaj.")}</span>
         {#if profil?.zgoda}
           <button type="button" class="zezwol" onclick={() => deck.odpowiedz(s.id, true)}>{t("Zezwól")}</button>
           <button type="button" class="odrzuc" onclick={() => deck.odpowiedz(s.id, false)}>{t("Odrzuć")}</button>

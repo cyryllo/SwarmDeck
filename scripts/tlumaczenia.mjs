@@ -11,13 +11,17 @@ const DYNAMICZNE = [
   // opisy układów (UKLADY w deck.svelte.ts)
   "Jedna sesja", "Dwie kolumny", "Trzy kolumny", "Cztery kolumny - na szeroki ekran", "Siatka 2 na 2", "Duża po lewej, dwie po prawej",
   // sekcje okna Ustawienia (SEKCJE w Ustawienia.svelte)
-  "Ogólne", "O programie", "Wesprzyj",
+  "Ogólne", "Agenci", "Internet", "O programie", "Wesprzyj",
   // widoki podglądu (NAZWY i OPISY w Podglad.svelte)
   "Kod", "Zmiany", "Strona", "Obraz", "Markdown",
   "Kod z numerami linii - też edytor", "Co zmieniło się od ostatniego commita", "Strona jak w przeglądarce",
   "Obraz zmniejszony do panelu", "Markdown sformatowany",
+  // ekran Agenci (STANY, filtry, komunikaty po akcji w Agenci.svelte)
+  "aktualny", "aktualizacja", "nie zainstalowany", "instaluję…", "własny", "wbudowany",
+  "Wszyscy", "Zainstalowani", "Do instalacji",
+  "{nazwa} odinstalowany.", "{nazwa} gotowy - wybierz go w „Nowej sesji”.",
   // nazwy agentów z backendu (src-tauri/src/profil.rs)
-  "Claude Code", "OpenAI Codex CLI", "Powłoka (terminal)", "Ollama (model lokalny)", "LiteLLM (router modeli)", "Udawany agent (test)",
+  "Claude Code", "OpenAI Codex CLI", "Gemini CLI", "Qwen Code", "GitHub Copilot CLI", "Aider", "OpenCode", "Powłoka (terminal)", "Ollama (model lokalny)", "LiteLLM (router modeli)", "Udawany agent (test)",
 ];
 
 function pliki(katalog) {

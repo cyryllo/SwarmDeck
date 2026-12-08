@@ -1,19 +1,20 @@
 <script lang="ts">
-  // Okno ustawień (zębatka w nagłówku): Ogólne (język, później inne ustawienia programu), O programie, Wesprzyj.
+  // Ekran Ustawień (zębatka w nagłówku), pełny, z sekcjami po lewej: Ogólne (język, później inne ustawienia programu),
+  // Agenci (instalacja i profile), Internet (wyszukiwarka lokalnych modeli), O programie, Wesprzyj.
   import { getVersion } from "@tauri-apps/api/app";
   import { openUrl } from "@tauri-apps/plugin-opener";
-  import { onMount, untrack } from "svelte";
+  import { onMount } from "svelte";
+  import Agenci from "./Agenci.svelte";
+  import { deck, type SekcjaUstawien } from "./deck.svelte";
   import { i18n, JEZYKI, t, ustawJezyk, type Jezyk } from "./i18n.svelte";
   import { api, type UstawieniaInternetu } from "./api";
 
-  let { zamknij, sekcjaStartowa = "ogolne" }: { zamknij: () => void; sekcjaStartowa?: string } = $props();
-
-  type Sekcja = "ogolne" | "internet" | "o-programie" | "wesprzyj";
-  let sekcja = $state<Sekcja>(untrack(() => sekcjaStartowa as Sekcja));
   let wersja = $state("");
+  const sekcja = $derived(deck.sekcjaUstawien);
 
-  const SEKCJE: { k: Sekcja; nazwa: string }[] = [
+  const SEKCJE: { k: SekcjaUstawien; nazwa: string }[] = [
     { k: "ogolne", nazwa: "Ogólne" },
+    { k: "agenci", nazwa: "Agenci" },
     { k: "internet", nazwa: "Internet" },
     { k: "o-programie", nazwa: "O programie" },
     { k: "wesprzyj", nazwa: "Wesprzyj" },
@@ -22,11 +23,13 @@
   // Internet dla lokalnych modeli: wyszukiwarka, z którą SwarmDeck się łączy (niczego nie instaluje).
   let internet = $state<UstawieniaInternetu>({ wyszukiwarka: "searxng", searxng: "http://127.0.0.1:8888", ollama_klucz: "" });
   let wynikSprawdzenia = $state("");
+  let program = $state({ do_zasobnika: true });
   let sprawdzam = $state(false);
 
   onMount(() => {
     getVersion().then((v) => (wersja = v)).catch(() => {});
     api.ustawieniaInternetu().then((u) => (internet = u)).catch(() => {});
+    api.ustawieniaProgramu().then((u) => (program = u)).catch(() => {});
   });
 
   function zapiszInternet() {
@@ -50,17 +53,20 @@
   }
 </script>
 
-<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div class="tlo" onclick={(e) => e.target === e.currentTarget && zamknij()} onkeydown={(e) => e.key === "Escape" && zamknij()}>
-  <div class="okno" role="dialog" aria-label={t("Ustawienia")}>
-    <nav>
+<div class="ustawienia">
+    <nav aria-label={t("Ustawienia")}>
       <h2>{t("Ustawienia")}</h2>
       {#each SEKCJE as s (s.k)}
-        <button type="button" class:wybrana={sekcja === s.k} onclick={() => (sekcja = s.k)}>{t(s.nazwa)}</button>
+        <button type="button" class:wybrana={sekcja === s.k} onclick={() => (deck.sekcjaUstawien = s.k)}>
+          {t(s.nazwa)}
+          {#if s.k === "agenci" && deck.aktualizacje}<span class="licznik" title={t("Dostępne aktualizacje")}>{deck.aktualizacje}</span>{/if}
+        </button>
       {/each}
     </nav>
+    {#if sekcja === "agenci"}
+      <Agenci />
+    {:else}
     <div class="tresc">
-      <button type="button" class="zamknij" aria-label={t("Zamknij")} onclick={zamknij}>✕</button>
       {#if sekcja === "ogolne"}
         <h3>{t("Ogólne")}</h3>
         <label>
@@ -70,6 +76,10 @@
             {#each JEZYKI as j (j.kod)}<option value={j.kod}>{j.nazwa}</option>{/each}
           </select>
           <small>{t("Nowe sesje czatu z modelem też mówią w tym języku.")}</small>
+        </label>
+        <label class="opcja-zaznacz">
+          <input type="checkbox" bind:checked={program.do_zasobnika} onchange={() => api.zapiszUstawieniaProgramu({ ...program }).catch(() => {})} />
+          <span><b>{t("Minimalizuj program do zasobnika przy zamknięciu okna")}</b><span>{t("✕ nie zamyka programu - agenci pracują dalej. Okno wraca po kliknięciu ikony w zasobniku; program zamykasz przez „Zakończ” w menu zasobnika.")}</span></span>
         </label>
       {:else if sekcja === "internet"}
         <h3>{t("Internet dla lokalnych modeli")}</h3>
@@ -112,30 +122,19 @@
         <p class="szary">https://buycoffee.to/cyryllo</p>
       {/if}
     </div>
-  </div>
+    {/if}
 </div>
 
 <style>
-  .tlo { position: fixed; inset: 0; background: #0009; display: grid; place-items: center; z-index: 20; }
-  .okno {
-    width: 620px;
-    min-height: 340px;
-    display: flex;
-    border-radius: 12px;
-    background: var(--karta);
-    border: 1px solid #353b43;
-    box-shadow: 0 20px 60px #000a;
-    overflow: hidden;
-  }
-  nav { width: 170px; flex: none; padding: 16px 10px; background: var(--pasek); border-right: 1px solid var(--ramka); display: flex; flex-direction: column; gap: 2px; }
+  .ustawienia { flex: 1; min-height: 0; display: flex; }
+  .licznik { margin-left: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--bursztyn); color: #241a08; font-size: 11px; font-weight: 700; display: grid; place-items: center; }
+  nav { width: 200px; flex: none; padding: 16px 10px; background: var(--pasek); border-right: 1px solid var(--ramka); display: flex; flex-direction: column; gap: 2px; }
   h2 { margin: 2px 8px 12px; font-size: 15px; }
-  nav button { text-align: left; height: 30px; padding: 0 10px; border: none; border-radius: 6px; background: transparent; color: var(--tekst-2); font-size: 12.5px; cursor: pointer; }
+  nav button { display: flex; align-items: center; text-align: left; height: 30px; padding: 0 10px; border: none; border-radius: 6px; background: transparent; color: var(--tekst-2); font-size: 12.5px; cursor: pointer; }
   nav button:hover { background: #ffffff0a; }
   nav button.wybrana { background: var(--akcent-tlo); color: var(--akcent-jasny); font-weight: 600; }
-  .tresc { flex: 1; min-width: 0; padding: 18px 22px; position: relative; display: flex; flex-direction: column; gap: 10px; }
-  .zamknij { position: absolute; top: 10px; right: 10px; width: 26px; height: 26px; border: none; border-radius: 6px; background: transparent; color: var(--szary); cursor: pointer; }
-  .zamknij:hover { background: #ffffff12; color: var(--tekst); }
-  h3 { margin: 0 0 4px; font-size: 15px; }
+  .tresc { flex: 1; min-width: 0; max-width: 760px; padding: 24px 28px; display: flex; flex-direction: column; gap: 10px; overflow: auto; }
+  h3 { margin: 0 0 6px; font-size: 22px; }
   p { margin: 0; line-height: 1.5; color: var(--tekst-2); }
   .szary { color: var(--szary); font-size: 12px; }
   label { display: flex; flex-direction: column; gap: 5px; max-width: 260px; }
@@ -152,6 +151,11 @@
     outline: none;
   }
   select:focus { border-color: var(--akcent); }
+  .opcja-zaznacz { flex-direction: row; align-items: flex-start; gap: 10px; max-width: 520px; margin-top: 8px; cursor: pointer; }
+  .opcja-zaznacz input { margin: 2px 0 0; accent-color: var(--akcent); }
+  .opcja-zaznacz span { display: flex; flex-direction: column; gap: 2px; }
+  .opcja-zaznacz b { font-weight: 500; font-size: 13px; color: var(--tekst); }
+  .opcja-zaznacz span span { color: var(--szary); font-size: 12px; }
   .linki { display: flex; gap: 8px; align-items: center; }
   .wybor { display: flex; flex-direction: column; gap: 6px; }
   .opcja { flex-direction: row; align-items: center; gap: 8px; max-width: none; color: var(--tekst-2); font-size: 12.5px; cursor: pointer; }

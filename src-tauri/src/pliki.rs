@@ -77,6 +77,25 @@ pub fn zapisz(sciezka: &Path, tekst: &str) -> Result<u64, String> {
     Ok(czas(sciezka))
 }
 
+/// Zmiana nazwy w tym samym katalogu; nie nadpisuje istniejącego pliku. Zwraca nową ścieżkę.
+pub fn zmien_nazwe(sciezka: &Path, nowa: &str) -> Result<PathBuf, String> {
+    let nowa = nowa.trim();
+    if nowa.is_empty() || nowa.contains(['/', '\\']) || nowa == "." || nowa == ".." {
+        return Err(tr("zła nazwa", "invalid name").into());
+    }
+    let cel = sciezka.with_file_name(nowa);
+    if cel.exists() {
+        return Err(format!("{}: {nowa}", tr("już istnieje", "already exists")));
+    }
+    std::fs::rename(sciezka, &cel).map_err(|e| e.to_string())?;
+    Ok(cel)
+}
+
+/// Do kosza systemu (da się przywrócić), nie kasowanie na stałe.
+pub fn do_kosza(sciezka: &Path) -> Result<(), String> {
+    trash::delete(sciezka).map_err(|e| e.to_string())
+}
+
 fn git(katalog: &Path, argumenty: &[&str]) -> Option<std::process::Output> {
     Command::new("git").arg("-C").arg(katalog).args(argumenty).output().ok()
 }
@@ -148,6 +167,8 @@ fn w_okresie(t: SystemTime, okresy: &[Okres], teraz: SystemTime) -> bool {
 pub struct KtoZmienil {
     pub pewne: HashSet<String>,
     pub niepewne: HashSet<String>,
+    /// Zgłoszone przez samego agenta (hook) - pewne także poza gitem.
+    pub z_hooka: bool,
 }
 
 /// Dopisuje do `pamiec` autorów zmian plików z `zmienione` (pamięć zbiera historię - plik zmieniony najpierw
@@ -192,6 +213,18 @@ mod testy {
         }
         let nazwy: Vec<String> = lista(&d).unwrap().into_iter().map(|w| w.nazwa).collect();
         assert_eq!(nazwy, ["Docs", "src", ".env.example", ".gitignore", "a.md", "b.rs"]);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn zmiana_nazwy_bez_nadpisywania() {
+        let d = katalog_testowy("nazwa");
+        std::fs::write(d.join("a.txt"), "a").unwrap();
+        std::fs::write(d.join("b.txt"), "b").unwrap();
+        assert!(zmien_nazwe(&d.join("a.txt"), "b.txt").is_err(), "nie nadpisuje");
+        assert!(zmien_nazwe(&d.join("a.txt"), "../x.txt").is_err(), "nie wychodzi z katalogu");
+        let nowa = zmien_nazwe(&d.join("a.txt"), "c.txt").unwrap();
+        assert_eq!(std::fs::read_to_string(nowa).unwrap(), "a");
         let _ = std::fs::remove_dir_all(&d);
     }
 

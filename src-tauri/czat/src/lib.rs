@@ -26,6 +26,27 @@ pub const ZM_MODEL: &str = "SWARMDECK_CZAT_MODEL";
 pub const ZM_JEZYK: &str = "SWARMDECK_JEZYK";
 /// Plik JSON z przełącznikami dostępu modelu (pliki / terminal / internet) - SwarmDeck go zmienia w trakcie.
 pub const ZM_DOSTEP: &str = "SWARMDECK_CZAT_DOSTEP";
+/// Plik zdarzeń sesji agenta (hooki Claude Code dopisują tu po jednym JSON-ie na linię) - patrz `zdarzenie()`.
+pub const ZM_ZDARZENIA: &str = "SWARMDECK_ZDARZENIA";
+
+/// Tryb `swarmdeck-czat --zdarzenie`: hook agenta (Claude Code) podaje na wejściu JSON zdarzenia, a my dopisujemy
+/// go jako jedną linię do pliku zdarzeń sesji (ścieżka w ZM_ZDARZENIA - ustawia ją SwarmDeck przy starcie sesji).
+/// Nic nie wypisujemy (wyjście niektórych hooków trafia do rozmowy) i zawsze kończymy kodem 0 - hook nie może
+/// zablokować agenta. Plik zamiast gniazda: działa tak samo na Linuksie i Windowsie.
+pub fn zdarzenie() -> i32 {
+    use std::io::Read;
+    let Some(plik) = std::env::var_os(ZM_ZDARZENIA) else { return 0 };
+    let mut wejscie = String::new();
+    if std::io::stdin().take(1 << 20).read_to_string(&mut wejscie).is_err() {
+        return 0;
+    }
+    // jedna linia na zdarzenie (JSON z hooka bywa sformatowany w wielu liniach)
+    let linia = serde_json::from_str::<Value>(&wejscie).map_or_else(|_| wejscie.replace('\n', " "), |v| v.to_string());
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(plik) {
+        let _ = writeln!(f, "{}", linia.trim());
+    }
+    0
+}
 
 /// Zabezpieczenie przed modelem, który kręci się w kółko z narzędziami.
 const MAKS_KROKOW: usize = 25;

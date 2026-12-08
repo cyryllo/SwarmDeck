@@ -4,12 +4,76 @@
   import { api, type WpisPliku } from "./api";
   import { deck } from "./deck.svelte";
   import { t } from "./i18n.svelte";
+  import { openPath, revealItemInDir } from "@tauri-apps/plugin-opener";
 
   let { katalog }: { katalog: string } = $props();
 
   let zawartosc = $state<Record<string, WpisPliku[]>>({});
   let rozwiniete = $state<Set<string>>(new Set());
   let korzen = $state("");
+  // menu pod prawym klikiem
+  let menu = $state<{ x: number; y: number; w: WpisPliku } | null>(null);
+  let potwierdzKosz = $state(false);
+  let edytowana = $state<string | null>(null);
+  let nowaNazwa = $state("");
+  let blad = $state("");
+
+  const rodzic = (p: string) => p.slice(0, Math.max(p.lastIndexOf("/"), p.lastIndexOf("\\")));
+
+  function pokazMenu(e: MouseEvent, w: WpisPliku) {
+    e.preventDefault();
+    potwierdzKosz = false;
+    // menu nie może wyjść poza okno
+    menu = { x: Math.min(e.clientX, window.innerWidth - 240), y: Math.min(e.clientY, window.innerHeight - 260), w };
+  }
+
+  function zamknijMenu() {
+    menu = null;
+    potwierdzKosz = false;
+  }
+
+  function zacznijZmianeNazwy(w: WpisPliku) {
+    edytowana = w.sciezka;
+    nowaNazwa = w.nazwa;
+    zamknijMenu();
+  }
+
+  async function zatwierdzNazwe(w: WpisPliku) {
+    if (edytowana !== w.sciezka) return;
+    edytowana = null;
+    if (!nowaNazwa.trim() || nowaNazwa === w.nazwa) return;
+    try {
+      const nowa = await api.zmienNazwe(w.sciezka, nowaNazwa);
+      if (deck.podglad.sciezka === w.sciezka) deck.podglad.sciezka = nowa; // podgląd idzie za plikiem
+      await wczytaj(rodzic(w.sciezka));
+    } catch (e) {
+      blad = String(e);
+      setTimeout(() => (blad = ""), 4000);
+    }
+  }
+
+  async function doKosza(w: WpisPliku) {
+    if (!potwierdzKosz) {
+      potwierdzKosz = true;
+      return;
+    }
+    zamknijMenu();
+    try {
+      await api.doKosza(w.sciezka);
+      if (deck.podglad.sciezka === w.sciezka) deck.podglad.otwarty = false;
+      await wczytaj(rodzic(w.sciezka));
+    } catch (e) {
+      blad = String(e);
+      setTimeout(() => (blad = ""), 4000);
+    }
+  }
+
+  function wybierzTekst(el: HTMLInputElement) {
+    el.focus();
+    // nazwa bez rozszerzenia - najczęściej zmienia się właśnie ją
+    const kropka = el.value.lastIndexOf(".");
+    el.setSelectionRange(0, kropka > 0 ? kropka : el.value.length);
+  }
 
   async function wczytaj(k: string) {
     try {
@@ -66,6 +130,19 @@
 {#snippet poziom(k: string, glebokosc: number)}
   {#each zawartosc[k] ?? [] as w (w.sciezka)}
     {@const a = autorzy(w)}
+    {#if edytowana === w.sciezka}
+      <input
+        class="zmiana-nazwy"
+        style:margin-left="{6 + glebokosc * 14 + 16}px"
+        bind:value={nowaNazwa}
+        use:wybierzTekst
+        onblur={() => zatwierdzNazwe(w)}
+        onkeydown={(e) => {
+          if (e.key === "Enter") zatwierdzNazwe(w);
+          if (e.key === "Escape") edytowana = null;
+        }}
+      />
+    {:else}
     <button
       type="button"
       class="wpis"
@@ -73,12 +150,14 @@
       style:padding-left="{6 + glebokosc * 14}px"
       title={a.konflikt ? t("Ten plik zmieniły dwie sesje") : w.sciezka}
       onclick={() => przelacz(w)}
+      oncontextmenu={(e) => pokazMenu(e, w)}
     >
       <span class="strzalka">{w.katalog ? (rozwiniete.has(w.sciezka) ? "▾" : "▸") : ""}</span>
       <span class="nazwa" class:katalog={w.katalog}>{w.nazwa}</span>
       {#if a.konflikt}<span class="konflikt">!</span>{/if}
       {#each a.kolory as kolor (kolor)}<span class="kropka" style:background={kolor}></span>{/each}
     </button>
+    {/if}
     {#if w.katalog && rozwiniete.has(w.sciezka)}
       {@render poziom(w.sciezka, glebokosc + 1)}
     {/if}
@@ -93,7 +172,26 @@
   <div class="lista">
     {@render poziom(korzen, 0)}
   </div>
+  {#if blad}<div class="blad">{blad}</div>{/if}
 </div>
+
+<svelte:window onclick={zamknijMenu} onkeydown={(e) => e.key === "Escape" && zamknijMenu()} onblur={zamknijMenu} />
+
+{#if menu}
+  {@const w = menu.w}
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+  <div class="menu" role="menu" tabindex="-1" style:left="{menu.x}px" style:top="{menu.y}px" onclick={(e) => e.stopPropagation()}>
+    {#if !w.katalog}
+      <button type="button" role="menuitem" onclick={() => (deck.otworzPlik(w.sciezka), zamknijMenu())}>{t("Otwórz w podglądzie")}</button>
+    {/if}
+    <button type="button" role="menuitem" onclick={() => (openPath(w.sciezka).catch(() => {}), zamknijMenu())}>{t("Otwórz w domyślnym programie")}</button>
+    <button type="button" role="menuitem" onclick={() => (revealItemInDir(w.sciezka).catch(() => {}), zamknijMenu())}>{t("Pokaż w menedżerze plików")}</button>
+    <button type="button" role="menuitem" onclick={() => (navigator.clipboard?.writeText(w.sciezka).catch(() => {}), zamknijMenu())}>{t("Kopiuj ścieżkę")}</button>
+    <div class="kreska"></div>
+    <button type="button" role="menuitem" onclick={() => zacznijZmianeNazwy(w)}>{t("Zmień nazwę")}</button>
+    <button type="button" role="menuitem" class="usun" onclick={() => doKosza(w)}>{potwierdzKosz ? t("Na pewno do kosza?") : t("Do kosza")}</button>
+  </div>
+{/if}
 
 <style>
   .drzewo { display: flex; flex-direction: column; min-height: 0; flex: 1; }
@@ -120,5 +218,13 @@
   .strzalka { color: var(--szary); width: 10px; font-size: 10px; flex: none; }
   .nazwa { flex: 1; min-width: 0; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .kropka { width: 7px; height: 7px; border-radius: 4px; flex: none; }
+  .zmiana-nazwy { height: 24px; width: calc(100% - 30px); padding: 0 6px; border-radius: 5px; border: 1px solid var(--akcent); background: #15181b; color: var(--tekst); font-size: 12px; outline: none; }
+  .blad { color: #f47c84; font-size: 11.5px; padding: 4px 6px; }
+  .menu { position: fixed; z-index: 30; min-width: 220px; padding: 4px; border-radius: 8px; background: var(--karta); border: 1px solid #4a525c; box-shadow: 0 12px 30px #000a; display: flex; flex-direction: column; }
+  .menu button { text-align: left; height: 28px; padding: 0 10px; border: none; border-radius: 5px; background: transparent; color: var(--tekst-2); font-size: 12.5px; cursor: pointer; }
+  .menu button:hover { background: var(--akcent-tlo); color: var(--tekst); }
+  .menu .usun { color: #f47c84; }
+  .menu .usun:hover { background: #3a1d21; color: #f47c84; }
+  .menu .kreska { height: 1px; background: var(--ramka); margin: 4px 2px; }
   .konflikt { width: 14px; height: 14px; border-radius: 7px; background: var(--bursztyn); color: #241a08; font-size: 10px; font-weight: 800; display: grid; place-items: center; flex: none; }
 </style>

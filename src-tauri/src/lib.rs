@@ -1,5 +1,6 @@
 //! SwarmDeck - backend: sesje (terminale z agentami), rozpoznawanie stanu, polecenia dla interfejsu.
 
+mod agenci;
 mod git;
 mod jezyk;
 mod pliki;
@@ -186,6 +187,12 @@ fn sciezka() -> &'static str {
     })
 }
 
+/// Odsiewa programy-zaślepki o nazwie agenta, np. `copilot` z VS Code (dowiązanie do code/bin/copilot-shim).
+fn prawdziwy_program(p: &Path) -> bool {
+    let cel = p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
+    !cel.to_string_lossy().contains("copilot-shim")
+}
+
 fn znajdz_polecenie(polecenie: &str) -> Option<PathBuf> {
     let p = Path::new(polecenie);
     if p.is_absolute() {
@@ -202,16 +209,303 @@ fn tryb_pokazowy() -> bool {
 }
 
 #[tauri::command]
-fn ustaw_jezyk(jezyk: String) {
+fn ustaw_jezyk(app: AppHandle, jezyk: String) {
     jezyk::ustaw(&jezyk);
+    // menu w zasobniku w nowym języku
+    if let (Some(tray), Ok(menu)) = (app.tray_by_id("glowny"), menu_zasobnika(&app)) {
+        let _ = tray.set_menu(Some(menu));
+    }
+}
+
+/// Ustawienia programu (Ustawienia → Ogólne), ~/.config/pl.cyryllo.swarmdeck/program.json.
+#[derive(Clone, Serialize, serde::Deserialize)]
+#[serde(default)]
+struct UstawieniaProgramu {
+    /// ✕ chowa okno do zasobnika (agenci pracują dalej); koniec - „Zakończ” w menu zasobnika
+    do_zasobnika: bool,
+}
+
+impl Default for UstawieniaProgramu {
+    fn default() -> Self {
+        Self { do_zasobnika: true }
+    }
+}
+
+static DO_ZASOBNIKA: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+fn plik_programu(app: &AppHandle) -> Option<PathBuf> {
+    app.path().app_config_dir().ok().map(|k| k.join("program.json"))
+}
+
+fn wczytaj_program(app: &AppHandle) -> UstawieniaProgramu {
+    plik_programu(app).and_then(|p| std::fs::read_to_string(p).ok()).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
 }
 
 #[tauri::command]
-fn profile() -> Vec<ProfilInfo> {
-    profil::wbudowane()
+fn ustawienia_programu(app: AppHandle) -> UstawieniaProgramu {
+    wczytaj_program(&app)
+}
+
+#[tauri::command]
+fn zapisz_ustawienia_programu(app: AppHandle, ustawienia: UstawieniaProgramu) -> Result<(), String> {
+    DO_ZASOBNIKA.store(ustawienia.do_zasobnika, std::sync::atomic::Ordering::Relaxed);
+    let plik = plik_programu(&app).ok_or("?")?;
+    if let Some(k) = plik.parent() {
+        std::fs::create_dir_all(k).map_err(|e| e.to_string())?;
+    }
+    std::fs::write(plik, serde_json::to_string_pretty(&ustawienia).map_err(|e| e.to_string())?).map_err(|e| e.to_string())
+}
+
+#[derive(Clone, Serialize)]
+struct PytanieZakonczenia {
+    /// sesje, które pracują albo czekają - zakończenie programu je zatrzyma
+    zajete: Vec<String>,
+}
+
+/// Koniec programu („Zakończ” w zasobniku albo ✕ bez minimalizowania): gdy jakiś agent pracuje albo czeka - najpierw
+/// pytanie w oknie (interfejs pokazuje nazwy sesji, potwierdzenie woła `zakoncz_program`); inaczej od razu.
+fn zakoncz_lub_zapytaj(app: &AppHandle) {
+    let zajete: Vec<String> = app
+        .state::<Sesje>()
+        .0
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|(_, t)| matches!(t.stan(), Stan::Pracuje | Stan::Czeka))
+        .map(|(id, _)| id.clone())
+        .collect();
+    if zajete.is_empty() {
+        app.exit(0);
+        return;
+    }
+    pokaz_okno(app);
+    let _ = app.emit("pytanie-zakonczenia", PytanieZakonczenia { zajete });
+}
+
+#[tauri::command]
+fn zakoncz_program(app: AppHandle) {
+    app.exit(0);
+}
+
+fn pokaz_okno(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.show();
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+    }
+}
+
+fn menu_zasobnika(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+    use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+    let pokaz = MenuItem::with_id(app, "pokaz", tr("Pokaż SwarmDeck", "Show SwarmDeck"), true, None::<&str>)?;
+    let nastepna = MenuItem::with_id(app, "nastepna", tr("Następna czekająca sesja", "Next waiting session"), true, None::<&str>)?;
+    let koniec = MenuItem::with_id(app, "koniec", tr("Zakończ", "Quit"), true, None::<&str>)?;
+    Menu::with_items(app, &[&pokaz, &nastepna, &PredefinedMenuItem::separator(app)?, &koniec])
+}
+
+/// Ikona w zasobniku: klik pokazuje okno, menu - następna czekająca sesja; kropka, gdy coś czeka (stan_zasobnika).
+fn utworz_zasobnik(app: &AppHandle) -> tauri::Result<()> {
+    use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+    let Some(ikona) = app.default_window_icon().cloned() else { return Ok(()) };
+    TrayIconBuilder::with_id("glowny")
+        .icon(ikona)
+        .tooltip("SwarmDeck")
+        .menu(&menu_zasobnika(app)?)
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app, e| match e.id.as_ref() {
+            "pokaz" => pokaz_okno(app),
+            "nastepna" => {
+                pokaz_okno(app);
+                let _ = app.emit("nastepna-czekajaca", ());
+            }
+            "koniec" => zakoncz_lub_zapytaj(app),
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, e| {
+            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e {
+                pokaz_okno(tray.app_handle());
+            }
+        })
+        .build(app)?;
+    Ok(())
+}
+
+/// Ikona programu z bursztynową kropką w rogu (coś czeka).
+fn ikona_z_kropka(app: &AppHandle) -> Option<tauri::image::Image<'static>> {
+    let baza = app.default_window_icon()?;
+    let (w, h) = (baza.width() as i64, baza.height() as i64);
+    let mut px = baza.rgba().to_vec();
+    let (cx, cy, r) = (w * 3 / 4, h * 3 / 4, w * 23 / 100);
+    for y in 0..h {
+        for x in 0..w {
+            let d2 = (x - cx).pow(2) + (y - cy).pow(2);
+            let kolor: Option<[u8; 4]> = if d2 <= (r - w / 32).pow(2) {
+                Some([0xf0, 0xb4, 0x53, 0xff]) // bursztyn „czeka”
+            } else if d2 <= r.pow(2) {
+                Some([0x1b, 0x1e, 0x22, 0xff]) // obwódka w kolorze tła
+            } else {
+                None
+            };
+            if let Some(k) = kolor {
+                let i = ((y * w + x) * 4) as usize;
+                px[i..i + 4].copy_from_slice(&k);
+            }
+        }
+    }
+    Some(tauri::image::Image::new_owned(px, w as u32, h as u32))
+}
+
+#[tauri::command]
+fn stan_zasobnika(app: AppHandle, czekajace: u32) {
+    let Some(tray) = app.tray_by_id("glowny") else { return };
+    let ikona = if czekajace > 0 { ikona_z_kropka(&app) } else { app.default_window_icon().cloned() };
+    let _ = tray.set_icon(ikona);
+    let _ = tray.set_tooltip(Some(if czekajace > 0 { format!("SwarmDeck - {} {czekajace}", tr("czeka:", "waiting:")) } else { "SwarmDeck".into() }));
+}
+
+#[derive(Clone, Serialize)]
+struct OtworzSesje {
+    id: String,
+}
+
+/// Powiadomienie na pulpicie. Na Linuksie z akcją „Pokaż” - klik przenosi do sesji (okno na wierzch + zdarzenie
+/// „otworz-sesje” dla interfejsu). Gdzie indziej zwykłe powiadomienie wtyczki.
+#[tauri::command]
+fn powiadom(app: AppHandle, id: String, tytul: String, tresc: String) {
+    #[cfg(target_os = "linux")]
+    {
+        std::thread::spawn(move || {
+            let wynik = notify_rust::Notification::new()
+                .appname("SwarmDeck")
+                .summary(&tytul)
+                .body(&tresc)
+                .icon("swarmdeck")
+                .action("default", tr("Pokaż", "Show"))
+                .show();
+            if let Ok(uchwyt) = wynik {
+                uchwyt.wait_for_action(|akcja| {
+                    if akcja == "default" {
+                        pokaz_okno(&app);
+                        let _ = app.emit("otworz-sesje", OtworzSesje { id: id.clone() });
+                    }
+                });
+            }
+        });
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        use tauri_plugin_notification::NotificationExt;
+        let _ = id;
+        let _ = app.notification().builder().title(tytul).body(tresc).show();
+    }
+}
+
+fn plik_agentow(app: &AppHandle) -> Option<PathBuf> {
+    app.path().app_config_dir().ok().map(|k| k.join("agenci.json"))
+}
+
+fn wczytaj_agentow(app: &AppHandle) -> profil::UstawieniaAgentow {
+    plik_agentow(app).and_then(|p| std::fs::read_to_string(p).ok()).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+}
+
+/// Profile wbudowane ze zmianami z ekranu Agenci + własni agenci.
+fn wszystkie_profile(app: &AppHandle) -> Vec<Profil> {
+    profil::wszystkie(&wczytaj_agentow(app))
+}
+
+#[tauri::command]
+fn ustawienia_agentow(app: AppHandle) -> profil::UstawieniaAgentow {
+    wczytaj_agentow(&app)
+}
+
+/// Zapis zmian profili i własnych agentów; zły wzorzec (wyrażenie regularne) = błąd z jego treścią.
+#[tauri::command]
+fn zapisz_ustawienia_agentow(app: AppHandle, ustawienia: profil::UstawieniaAgentow) -> Result<(), String> {
+    for p in profil::wszystkie(&ustawienia) {
+        p.reguly().map_err(|e| format!("{}: {e}", p.nazwa))?;
+    }
+    let plik = plik_agentow(&app).ok_or("?")?;
+    if let Some(k) = plik.parent() {
+        std::fs::create_dir_all(k).map_err(|e| e.to_string())?;
+    }
+    std::fs::write(plik, serde_json::to_string_pretty(&ustawienia).map_err(|e| e.to_string())?).map_err(|e| e.to_string())
+}
+
+#[derive(Serialize)]
+struct StanAgenta {
+    id: String,
+    nazwa: String,
+    opis: String,
+    metoda: agenci::Metoda,
+    /// polecenia (do dymków przy przyciskach)
+    instalacja: String,
+    aktualizacja: String,
+    odinstalowanie: String,
+    zainstalowany: bool,
+    wersja: Option<String>,
+    /// czego brakuje do instalacji (npm, uv...) - None = można
+    brakuje: Option<String>,
+}
+
+/// Katalog agentów: zainstalowany? wersja? (`--version` każdego - w osobnym wątku, nie blokuje okna)
+#[tauri::command]
+async fn agenci_stan() -> Vec<StanAgenta> {
+    tauri::async_runtime::spawn_blocking(|| {
+        agenci::KATALOG
+            .iter()
+            .map(|a| {
+                let program = znajdz_polecenie(a.program).filter(|p| prawdziwy_program(p));
+                let wersja = program.as_ref().and_then(|p| agenci::wersja(p, sciezka()));
+                StanAgenta {
+                    id: a.id.into(),
+                    nazwa: a.nazwa.into(),
+                    opis: if jezyk::angielski() { a.opis_en } else { a.opis_pl }.into(),
+                    metoda: a.metoda,
+                    instalacja: agenci::polecenie(a, agenci::Akcja::Instaluj),
+                    aktualizacja: agenci::polecenie(a, agenci::Akcja::Aktualizuj),
+                    odinstalowanie: agenci::polecenie(a, agenci::Akcja::Odinstaluj),
+                    // bez wersji = to nie ten program (np. nakładka „copilot” z VS Code, która tylko odsyła do instalacji)
+                    zainstalowany: wersja.is_some(),
+                    wersja,
+                    brakuje: agenci::brakuje(a, |p| znajdz_polecenie(p).is_some()),
+                }
+            })
+            .collect()
+    })
+    .await
+    .unwrap_or_default()
+}
+
+/// Najnowsze wersje z rejestru npm / PyPI (id -> wersja; brak sieci = pusto).
+#[tauri::command]
+async fn najnowsze_wersje() -> HashMap<String, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let watki: Vec<_> = agenci::KATALOG.iter().map(|a| (a.id, std::thread::spawn(move || agenci::najnowsza(a)))).collect();
+        watki.into_iter().filter_map(|(id, w)| w.join().ok().flatten().map(|v| (id.to_string(), v))).collect()
+    })
+    .await
+    .unwrap_or_default()
+}
+
+/// Instalacja / aktualizacja / odinstalowanie agenta; każda linia wyjścia idzie kanałem do interfejsu.
+#[tauri::command]
+async fn akcja_agenta(id: String, akcja: agenci::Akcja, wyjscie: Channel<String>) -> Result<i32, String> {
+    let a = agenci::agent(&id).ok_or_else(|| format!("{}: {id}", tr("nieznany agent", "unknown agent")))?;
+    let polecenie = agenci::polecenie(a, akcja);
+    let _ = wyjscie.send(format!("$ {polecenie}"));
+    tauri::async_runtime::spawn_blocking(move || agenci::wykonaj(&polecenie, sciezka(), |l| {
+        let _ = wyjscie.send(l);
+    }))
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn profile(app: AppHandle) -> Vec<ProfilInfo> {
+    wszystkie_profile(&app)
         .into_iter()
         .filter(|p| p.id != "udawany" || tryb_pokazowy() || cfg!(debug_assertions))
-        .map(|p| ProfilInfo { dostepny: znajdz_polecenie(&p.polecenie).is_some(), wznawia: p.wznawia(), profil: p })
+        .map(|p| ProfilInfo { dostepny: znajdz_polecenie(&p.polecenie).is_some_and(|x| prawdziwy_program(&x)), wznawia: p.wznawia(), profil: p })
         .collect()
 }
 
@@ -316,7 +610,7 @@ fn uruchom_sesje(
     dostep: Option<Przelaczniki>,
     wyjscie: Channel<InvokeResponseBody>,
 ) -> Result<(), String> {
-    let p = profil::wbudowane().into_iter().find(|x| x.id == profil).ok_or_else(|| format!("{}: {profil}", tr("nieznany agent", "unknown agent")))?;
+    let p = wszystkie_profile(&app).into_iter().find(|x| x.id == profil).ok_or_else(|| format!("{}: {profil}", tr("nieznany agent", "unknown agent")))?;
     let katalog = PathBuf::from(&katalog);
     if !katalog.is_dir() {
         return Err(format!("{}: {}", tr("nie ma katalogu", "no such folder"), katalog.display()));
@@ -324,6 +618,8 @@ fn uruchom_sesje(
     let mut zmienne = vec![("PATH".to_string(), sciezka().to_string()), ("SWARMDECK_SESJA".to_string(), id.clone())];
     // Tryb pokazowy nie zaśmieca ostatnio używanych katalogów i modeli użytkownika.
     let zapamietuj = !tryb_pokazowy();
+    // zmienne z profilu (ekran Agenci)
+    zmienne.extend(p.zmienne.iter().filter_map(|z| z.split_once('=')).map(|(k, v)| (k.trim().to_string(), v.to_string())));
     if p.czat.is_none() && zapamietuj {
         zapamietaj_katalog(&app, &katalog.to_string_lossy());
     }
@@ -353,6 +649,16 @@ fn uruchom_sesje(
     }
     // np. Claude Code: --session-id <uuid> przy nowej sesji, --resume <uuid> po ponownym uruchomieniu SwarmDecka
     let mut argumenty_wszystkie = p.argumenty_startu(sesja_agenta.as_deref(), wznow);
+    // hooki agenta (Claude Code): zdarzenia trafiają do pliku sesji, czytanego razem z oceną stanu
+    let plik_zdarzen = p.hooki.then(|| app.path().app_cache_dir().ok()).flatten().map(|k| k.join("zdarzenia").join(format!("{id}.jsonl")));
+    if let Some(plik) = &plik_zdarzen {
+        if let Some(k) = plik.parent() {
+            let _ = std::fs::create_dir_all(k);
+        }
+        let _ = std::fs::write(plik, ""); // od zera - stare zdarzenia nie należą do tej sesji
+        zmienne.push((swarmdeck_czat::ZM_ZDARZENIA.into(), plik.to_string_lossy().into_owned()));
+        argumenty_wszystkie.extend(["--settings".to_string(), profil::ustawienia_hookow(&profil::program_czatu())]);
+    }
     argumenty_wszystkie.extend(argumenty);
     let argumenty = argumenty_wszystkie;
     let (app2, id2) = (app.clone(), id.clone());
@@ -372,8 +678,85 @@ fn uruchom_sesje(
             let _ = app2.emit("sesja-koniec", KoniecSesji { id: id2, kod });
         },
     )?;
+    if let Some(plik) = plik_zdarzen {
+        t.ustaw_plik_zdarzen(plik);
+    }
     sesje.0.lock().unwrap().insert(id, t);
     Ok(())
+}
+
+/// Narzędzie agenta po ludzku, w języku interfejsu: nazwa czynności + polecenie albo plik (względem projektu).
+fn opis_narzedzia(narzedzie: &str, wejscie: &serde_json::Value, katalog: &Path) -> String {
+    let nazwa = match narzedzie {
+        "Bash" | "PowerShell" => tr("Polecenie", "Command"),
+        "Write" => tr("Zapis pliku", "Write file"),
+        "Edit" | "MultiEdit" => tr("Zmiana pliku", "Edit file"),
+        "NotebookEdit" => tr("Zmiana notatnika", "Edit notebook"),
+        "Read" => tr("Odczyt pliku", "Read file"),
+        "WebFetch" => tr("Strona", "Web page"),
+        "WebSearch" => tr("Wyszukiwanie w internecie", "Web search"),
+        "Task" | "Agent" => tr("Podagent", "Subagent"),
+        "Glob" | "Grep" => tr("Szukanie w plikach", "File search"),
+        _ => "",
+    };
+    let nazwa = if nazwa.is_empty() { narzedzie.to_string() } else { nazwa.to_string() };
+    let szczegol = ["command", "file_path", "notebook_path", "url", "query", "pattern", "description"]
+        .iter()
+        .find_map(|k| wejscie[*k].as_str())
+        .unwrap_or("");
+    // ścieżka w projekcie zamiast pełnej ścieżki
+    let szczegol = Path::new(szczegol).strip_prefix(katalog).map_or(szczegol.to_string(), |p| p.to_string_lossy().into_owned());
+    let szczegol: String = szczegol.lines().next().unwrap_or("").chars().take(120).collect();
+    if szczegol.is_empty() { nazwa } else { format!("{nazwa}: {szczegol}") }
+}
+
+#[derive(Clone, Serialize)]
+struct SesjaAgenta {
+    id: String,
+    sesja: String,
+}
+
+/// Zdarzenie z hooka agenta (Claude Code) -> stan sesji, zadanie, zmienione pliki, komunikat, id rozmowy.
+fn obsluz_zdarzenie(app: &AppHandle, id: &str, t: &Terminal, z: &serde_json::Value) {
+    let tekst = |v: &serde_json::Value| v.as_str().unwrap_or("").to_string();
+    let wejscie = &z["tool_input"];
+    // czego dotyczy narzędzie - po polsku (powiadomienia, Pulpit): „Polecenie: npm test”, „Zapis pliku: src/a.txt”
+    let opis_narzedzia = || opis_narzedzia(&tekst(&z["tool_name"]), wejscie, &t.katalog);
+    if let Some(zd) = stan::z_hooka(z) {
+        t.zdarzenie_agenta(zd);
+    }
+    match z["hook_event_name"].as_str().unwrap_or("") {
+        "SessionStart" => {
+            // nowa rozmowa (start, /clear, wznowienie) - zapamiętujemy jej id do wznawiania po restarcie programu
+            if let Some(s) = z["session_id"].as_str() {
+                let _ = app.emit("sesja-agenta", SesjaAgenta { id: id.into(), sesja: s.into() });
+            }
+        }
+        "UserPromptSubmit" => {
+            t.ustaw_polecenie(&tekst(&z["prompt"]));
+            t.ustaw_komunikat(None);
+        }
+        "PostToolUse" => {
+            // plik zmieniony przez agenta - pewne przypisanie do tej sesji (lepsze niż zgadywanie po czasie)
+            if matches!(z["tool_name"].as_str(), Some("Write" | "Edit" | "MultiEdit" | "NotebookEdit")) {
+                let plik = wejscie["file_path"].as_str().or(wejscie["notebook_path"].as_str()).unwrap_or("");
+                if let Ok(p) = Path::new(plik).canonicalize() {
+                    let stan = app.state::<KtoZmienil>();
+                    let mut pamiec = stan.0.lock().unwrap();
+                    let wpis = pamiec.entry(p).or_default();
+                    wpis.pewne.insert(id.to_string());
+                    wpis.z_hooka = true;
+                }
+            }
+        }
+        "PermissionRequest" => t.ustaw_komunikat(Some(opis_narzedzia())),
+        // komunikat Claude („Claude needs your permission…”) jest po angielsku - zastępujemy własnym
+        "Notification" if z["notification_type"].as_str() == Some("permission_prompt") && t.komunikat().is_none() => {
+            t.ustaw_komunikat(Some(tr("Agent prosi o zgodę", "The agent asks for permission").into()));
+        }
+        "Stop" | "StopFailure" => t.ustaw_komunikat(None),
+        _ => {}
+    }
 }
 
 #[tauri::command]
@@ -404,6 +787,8 @@ fn oznacz_widziana(app: AppHandle, sesje: State<Sesje>, id: String) -> Result<()
 #[derive(Serialize)]
 struct Podsumowanie {
     id: String,
+    /// ostatni komunikat agenta z hooka (np. „Bash: npm test” przy prośbie o zgodę)
+    komunikat: Option<String>,
     /// ostatnie wiersze ekranu (kroki agenta albo jego pytanie)
     linie: Vec<String>,
     polecenie: String,
@@ -416,7 +801,7 @@ fn podsumowanie(sesje: State<Sesje>) -> Vec<Podsumowanie> {
     let lista: Vec<(String, Arc<Terminal>)> = sesje.0.lock().unwrap().iter().map(|(k, v)| (k.clone(), v.clone())).collect();
     lista
         .into_iter()
-        .map(|(id, t)| Podsumowanie { linie: t.dolne_linie(6), polecenie: t.ostatnie_polecenie(), galaz: git::galaz(&t.katalog), id })
+        .map(|(id, t)| Podsumowanie { linie: t.dolne_linie(6), polecenie: t.ostatnie_polecenie(), komunikat: t.komunikat(), galaz: git::galaz(&t.katalog), id })
         .collect()
 }
 
@@ -464,6 +849,16 @@ fn zapisz_plik(sciezka: String, tekst: String) -> Result<u64, String> {
 }
 
 #[tauri::command]
+fn zmien_nazwe_pliku(sciezka: String, nazwa: String) -> Result<String, String> {
+    pliki::zmien_nazwe(Path::new(&sciezka), &nazwa).map(|p| p.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+fn plik_do_kosza(sciezka: String) -> Result<(), String> {
+    pliki::do_kosza(Path::new(&sciezka))
+}
+
+#[tauri::command]
 fn czas_pliku(sciezka: String) -> u64 {
     pliki::czas(Path::new(&sciezka))
 }
@@ -503,7 +898,9 @@ async fn zmienione_pliki(app: AppHandle) -> Vec<ZmienionyPlik> {
             aktualne.extend(zmienione);
         }
         // plik już niezmieniony (commit, cofnięcie) - zapominamy, kto go ruszał
-        pamiec.retain(|p, _| aktualne.contains(p));
+        // (zmiany zgłoszone hookiem poza gitem zostają - nie ma ich w `git status`)
+        let korzenie: Vec<&PathBuf> = repo.keys().collect();
+        pamiec.retain(|p, k| aktualne.contains(p) || (k.z_hooka && !korzenie.iter().any(|r| p.starts_with(r))));
         pamiec
             .iter()
             .map(|(p, k)| ZmienionyPlik {
@@ -526,6 +923,9 @@ fn obserwuj_stany(app: AppHandle) {
                 app.state::<Sesje>().0.lock().unwrap().iter().map(|(k, v)| (k.clone(), v.clone())).collect();
             let teraz = Instant::now();
             for (id, t) in lista {
+                for z in t.nowe_zdarzenia() {
+                    obsluz_zdarzenie(&app, &id, &t, &z);
+                }
                 if let Some(stan) = t.ocen(teraz) {
                     let _ = app.emit("stan-sesji", ZmianaStanu { id, stan });
                 }
@@ -536,7 +936,13 @@ fn obserwuj_stany(app: AppHandle) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let mut budowa = tauri::Builder::default();
+    // drugie uruchomienie = pokaż okno działającego SwarmDecka (np. schowanego w zasobniku), bez drugiej kopii sesji;
+    // tryb pokazowy (zrzuty, testy) działa obok prawdziwego programu
+    if !tryb_pokazowy() {
+        budowa = budowa.plugin(tauri_plugin_single_instance::init(|app, _argumenty, _katalog| pokaz_okno(app)));
+    }
+    budowa
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
@@ -545,12 +951,27 @@ pub fn run() {
         .manage(Dostepy::default())
         .setup(|app| {
             let _ = sciezka(); // policz PATH od razu, nie przy pierwszej sesji
+            DO_ZASOBNIKA.store(wczytaj_program(app.handle()).do_zasobnika, std::sync::atomic::Ordering::Relaxed);
             obserwuj_stany(app.handle().clone());
+            if let Err(e) = utworz_zasobnik(app.handle()) {
+                eprintln!("brak ikony w zasobniku: {e}"); // np. pulpit bez zasobnika - program działa dalej
+            }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![ustaw_dostep, piaskownica, ustawienia_internetu, zapisz_ustawienia_internetu, sprawdz_wyszukiwarke, lista_plikow, czytaj_plik, zapisz_plik, czas_pliku, zmiany_pliku, zmienione_pliki, ustaw_jezyk, wczytaj_stan, zapisz_stan, profile, start, zrodla, modele, ostatnie_katalogi, podsumowanie, uruchom_sesje, pisz, zmien_rozmiar, zamknij_sesje, oznacz_widziana])
+        .invoke_handler(tauri::generate_handler![zakoncz_program, ustawienia_programu, zapisz_ustawienia_programu, agenci_stan, najnowsze_wersje, akcja_agenta, ustawienia_agentow, zapisz_ustawienia_agentow, stan_zasobnika, powiadom, zmien_nazwe_pliku, plik_do_kosza, ustaw_dostep, piaskownica, ustawienia_internetu, zapisz_ustawienia_internetu, sprawdz_wyszukiwarke, lista_plikow, czytaj_plik, zapisz_plik, czas_pliku, zmiany_pliku, zmienione_pliki, ustaw_jezyk, wczytaj_stan, zapisz_stan, profile, start, zrodla, modele, ostatnie_katalogi, podsumowanie, uruchom_sesje, pisz, zmien_rozmiar, zamknij_sesje, oznacz_widziana])
         .on_window_event(|okno, zdarzenie| {
-            // Zamknięcie okna kończy procesy agentów (później: pytanie, gdy coś pracuje).
+            // ✕ chowa okno do zasobnika (jeśli włączone i zasobnik jest) - agenci pracują dalej
+            if let tauri::WindowEvent::CloseRequested { api, .. } = zdarzenie {
+                api.prevent_close();
+                if DO_ZASOBNIKA.load(std::sync::atomic::Ordering::Relaxed) && okno.app_handle().tray_by_id("glowny").is_some() {
+                    let _ = okno.hide();
+                } else {
+                    // ✕ bez minimalizowania = koniec programu, ale z pytaniem, gdy agenci pracują
+                    zakoncz_lub_zapytaj(okno.app_handle());
+                }
+                return;
+            }
+            // Zamknięcie okna kończy procesy agentów.
             if let tauri::WindowEvent::Destroyed = zdarzenie {
                 for (_, t) in okno.state::<Sesje>().0.lock().unwrap().drain() {
                     t.zabij();
@@ -559,4 +980,14 @@ pub fn run() {
         })
         .run(tauri::generate_context!())
         .expect("błąd uruchamiania SwarmDecka");
+}
+
+#[cfg(test)]
+#[test]
+fn opis_narzedzia_po_polsku_i_wzgledna_sciezka() {
+    jezyk::ustaw("pl");
+    let k = Path::new("/home/x/projekt");
+    assert_eq!(opis_narzedzia("Bash", &serde_json::json!({"command": "npm test\necho 2"}), k), "Polecenie: npm test");
+    assert_eq!(opis_narzedzia("Write", &serde_json::json!({"file_path": "/home/x/projekt/src/a.txt"}), k), "Zapis pliku: src/a.txt");
+    assert_eq!(opis_narzedzia("NowyTool", &serde_json::json!({}), k), "NowyTool");
 }

@@ -7,7 +7,7 @@ OpenAI Codex CLI, dowolne inne polecenie konsolowe albo czat z własnym modelem 
 swój kolor i od razu widać jej stan: **pracuje**, **czeka**, **gotowe** albo **bezczynna**.
 Widzisz, który agent czeka na Twoją odpowiedź, i przechodzisz do niego jednym skrótem.
 
-> **Status: 0.1 - wczesna wersja.** Podstawa działa: panele i zestawy z prawdziwymi terminalami, kolory sesji,
+> **Status: 0.4 - pierwsze publiczne wydanie.** Podstawa działa: panele i zestawy z prawdziwymi terminalami, kolory sesji,
 > rozpoznawanie stanu, Pulpit, lokalne modele. Kolejne ekrany z projektu są w drodze (patrz [Plan](#plan)).
 > Najpierw Linux, później Windows. [Zgłoszenia błędów i uwagi](../../issues) są mile widziane.
 
@@ -23,8 +23,16 @@ Widzisz, który agent czeka na Twoją odpowiedź, i przechodzisz do niego jednym
   `Ctrl+Tab` przechodzi do następnej czekającej sesji.
 - **Panele nigdy nie zmieniają się same.** Sesja z listy wchodzi w panel używany najdawniej i tylko po
   kliknięciu. Przypięty panel nigdy nie jest wymieniany.
-- **Dowolny agent** - Claude Code, OpenAI Codex CLI, zwykła powłoka. Agenci, których nie ma w systemie,
-  są oznaczeni jako niezainstalowani.
+- **Dowolny agent** - Claude Code, OpenAI Codex CLI, Gemini CLI, Qwen Code, GitHub Copilot CLI, Aider,
+  OpenCode, zwykła powłoka albo własne polecenie.
+- **Agenci** (Ustawienia → Agenci) - instalowanie, aktualizacja i odinstalowanie agentów bez terminala i bez sudo
+  (Claude Code własnym instalatorem, agenci z npm do `~/.local`, Aider przez uv), z najnowszymi wersjami i kropką
+  aktualizacji na zębatce. Każdy agent ma edytowalny profil: polecenie, argumenty, zmienne, wzorce stanu,
+  klawisze Zezwól / Odrzuć.
+
+  ![SwarmDeck - agenci](screenshots/swarmdeck-agenci.png)
+- **Hooki Claude Code** - Claude Code sam zgłasza wysłane polecenie, prośbę o zgodę, koniec pracy i zmienione
+  pliki; SwarmDeck podaje hooki tylko swoim sesjom (`--settings`), Twoje ustawienia Claude zostają nietknięte.
 - **Lokalne modele** - wybierz agenta „Ollama” albo „LiteLLM”, podaj adres (IP:port) i dla LiteLLM
   ewentualnie klucz, a potem model z listy. SwarmDeck ma wbudowany czat, więc nic nie trzeba instalować.
   Jeśli masz [LamaDecka](https://github.com/cyryllo/LamaDeck), jego serwery Ollamy i router LiteLLM
@@ -48,7 +56,11 @@ Widzisz, który agent czeka na Twoją odpowiedź, i przechodzisz do niego jednym
 
   ![SwarmDeck - Pulpit](screenshots/swarmdeck-pulpit.png)
 - **Jedna sesja** - sesja na cały ekran, z paskiem pozostałych sesji i Zezwól / Odrzuć, gdy czeka.
-- **Powiadomienia na pulpicie**, gdy sesja zaczyna czekać albo kończy pracę (chyba że właśnie na nią patrzysz).
+- **Powiadomienia na pulpicie**, gdy sesja zaczyna czekać albo kończy pracę (chyba że właśnie na nią patrzysz):
+  co się stało, pytanie agenta albo zadanie, zestaw i agent. Na Linuksie kliknięcie otwiera sesję.
+- **Ikona w zasobniku** z kropką, gdy coś czeka; zamknięcie okna minimalizuje SwarmDeck do zasobnika, więc agenci
+  pracują dalej (można wyłączyć). Zakończenie programu przy pracujących agentach pyta, czy na pewno.
+- **Zmiana rozmiaru paneli** - przeciągnij odstęp między panelami, podwójny klik = równe; zapamiętane w zestawie.
 - **Sesje wracają po ponownym uruchomieniu** - zestawy, układy i sesje są zapamiętywane. Sesje Claude Code
   wznawiają swoją rozmowę (każda sesja ma własny identyfikator rozmowy).
 - **Polski i angielski** - według języka systemu; zmiana w Ustawieniach (ikona zębatki), tam też
@@ -56,9 +68,9 @@ Widzisz, który agent czeka na Twoją odpowiedź, i przechodzisz do niego jednym
 
 ## Plan
 
-Z zatwierdzonego projektu (mniej więcej w tej kolejności):
-
-- **Ekran Agenci** - instalowanie, aktualizacja i usuwanie agentów konsolowych bez terminala; własne profile agentów.
+- Sprawdzenie na żywo wzorców stanu Gemini CLI, Qwen Code, Copilot CLI, Aidera i OpenCode.
+- Więcej testów na Windowsie.
+- Claude Code na lokalnym modelu (przez Ollamę albo LiteLLM).
 
 ## Pobieranie
 
@@ -68,8 +80,8 @@ jeśli je masz.
 
 ## Jak działa rozpoznawanie stanu
 
-SwarmDeck trzyma kopię ekranu każdej sesji (także w tle) i kilka razy na sekundę patrzy na jego dolne wiersze.
-Każdy profil agenta ma wzorce: na przykład pytanie o zgodę oznacza **czeka**, a „esc to interrupt” oznacza
+Claude Code sam zgłasza swój stan przez hooki. Dla pozostałych agentów SwarmDeck trzyma kopię ekranu każdej sesji
+(także w tle) i kilka razy na sekundę patrzy na jego dolne wiersze. Każdy profil agenta ma wzorce: na przykład pytanie o zgodę oznacza **czeka**, a „esc to interrupt” oznacza
 **pracuje**. Gdy agent nie ma wzorców, ruch na ekranie po naciśnięciu Enter oznacza **pracuje**, a cisza po
 pracy oznacza **gotowe**.
 

@@ -9,7 +9,7 @@ You can see which agent is waiting for your answer and jump straight to it.
 
 *(Polska wersja tego pliku: [README_PL.md](README_PL.md))*
 
-> **Status: 0.1 - early development.** The base works: panels and sets with real terminals, session colors,
+> **Status: 0.4 - first public release.** The base works: panels and sets with real terminals, session colors,
 > state detection, the dashboard, local models. More screens from the design are coming (see [Roadmap](#roadmap)).
 > Linux first, Windows later. [Bug reports and feedback](../../issues) are welcome.
 
@@ -25,8 +25,17 @@ You can see which agent is waiting for your answer and jump straight to it.
   `Ctrl+Tab` jumps to the next waiting session.
 - **Panels never change on their own.** A session from the list goes into the least recently used
   panel, and only when you click it. A pinned panel is never replaced.
-- **Any agent** - Claude Code, OpenAI Codex CLI, a plain shell. Agents that are not installed are shown
-  as unavailable.
+- **Any agent** - Claude Code, OpenAI Codex CLI, Gemini CLI, Qwen Code, GitHub Copilot CLI, Aider,
+  OpenCode, a plain shell or your own command.
+- **Agents** (Settings → Agents) - install, update and uninstall agents without a terminal and without sudo
+  (Claude Code with its own installer, npm agents into `~/.local`, Aider with uv), with the latest versions
+  and an update dot on the gear icon. Each agent has an editable profile: command, arguments, environment,
+  state patterns, the keys for Allow / Deny.
+
+  ![SwarmDeck - agents](screenshots/swarmdeck-agenci.png)
+- **Claude Code hooks** - Claude Code reports by itself when you send a prompt, when it asks for permission,
+  when it finishes and which files it changed - SwarmDeck passes the hooks only to its own sessions
+  (`--settings`), your own Claude settings stay untouched.
 - **Local models** - pick "Ollama" or "LiteLLM" as the agent, enter the address (IP:port) and, for LiteLLM,
   an optional key, then choose a model from the list. SwarmDeck has a built-in chat, so nothing has to
   be installed. If [LamaDeck](https://github.com/cyryllo/LamaDeck) is installed, its Ollama hosts and
@@ -51,7 +60,11 @@ You can see which agent is waiting for your answer and jump straight to it.
   ![SwarmDeck - dashboard](screenshots/swarmdeck-pulpit.png)
 - **Single session view** - one session on the whole screen, with a bar of the other sessions and
   Allow / Deny when it is waiting.
-- **Desktop notifications** when a session starts waiting or finishes (unless you are looking at it).
+- **Desktop notifications** when a session starts waiting or finishes (unless you are looking at it):
+  what happened, the agent's question or task, the set and the agent. On Linux a click opens the session.
+- **Tray icon** with a dot when something is waiting; closing the window minimizes SwarmDeck to the tray
+  so the agents keep working (can be turned off). Quitting while agents are working asks first.
+- **Resizable panels** - drag the gaps between panels, double-click for equal sizes; remembered per set.
 - **Sessions come back after a restart** - sets, layouts and sessions are remembered. Claude Code sessions
   resume their own conversation (each session gets its own conversation id).
 - **Polish and English** - follows the system language; you can change it in Settings (the gear icon),
@@ -59,9 +72,9 @@ You can see which agent is waiting for your answer and jump straight to it.
 
 ## Roadmap
 
-From the approved design (in this order, roughly):
-
-- **Agents screen** - install, update and remove console agents without a terminal; your own agent profiles.
+- Checking the state patterns of Gemini CLI, Qwen Code, Copilot CLI, Aider and OpenCode live.
+- More testing on Windows.
+- Claude Code on a local model (through Ollama or LiteLLM).
 
 ## Download
 
@@ -71,10 +84,11 @@ to them if you have them.
 
 ## How state detection works
 
-SwarmDeck keeps a copy of every session's screen (also in the background) and looks at its bottom lines
-a few times per second. Each agent profile has patterns: for example, a permission question means
-**waiting**, "esc to interrupt" means **working**. When an agent has no patterns, output after you press
-Enter means **working**, and silence after work means **done**.
+Claude Code reports its state itself through hooks. For other agents SwarmDeck keeps a copy of every
+session's screen (also in the background) and looks at its bottom lines a few times per second. Each agent
+profile has patterns: for example, a permission question means **waiting**, "esc to interrupt" means
+**working**. When an agent has no patterns, output after you press Enter means **working**, and silence after
+work means **done**.
 
 ## Building from source
 

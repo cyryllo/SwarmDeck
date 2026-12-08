@@ -6,7 +6,10 @@
       "deb": {
         "section": "devel",
         "priority": "optional",
-        "depends": ["libc6 (>= 2.35)"],
+        "depends": [
+          "libc6 (>= 2.35)",
+          "libayatana-appindicator3-1"
+        ],
         "desktopTemplate": "../packaging/swarmdeck.desktop",
         "files": {
           "/usr/share/doc/swarmdeck/copyright": "../LICENSE",

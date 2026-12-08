@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>SwarmDeck - agenci</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#1b1e22}
+button{font-family:inherit}
+input{font-family:'JetBrains Mono',monospace}
+</style>
+</helmet>
+<div style="width: 1600px; height: 900px; box-sizing: border-box; display: flex; flex-direction: column; background: #1b1e22; color: #e8eaed; font-family: Inter, system-ui, sans-serif; font-size: 13px; overflow: hidden">
+
+<header style="height: 48px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 14px; border-bottom: 1px solid #2c3138; background: #202429">
+<div style="display: flex; align-items: center; gap: 8px; width: 160px">
+<div style="width: 28px; height: 28px; border-radius: 7px; background: #1d3a4f; display: grid; place-items: center; color: #7cc8f0">
+<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" style="fill: none; stroke: currentColor; stroke-width: 2"><rect x="3" y="4" width="8" height="16" rx="1.5"/><rect x="13" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="13" width="8" height="7" rx="1.5"/></svg></div>
+<b style="font-size: 14px">SwarmDeck</b>
+</div>
+<a href="Pulpit.dc.html" style="display: flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 7px; border: 1px solid #3a4048; background: #2c3138; color: #e8eaed; font-size: 12.5px; text-decoration: none">Pulpit</a>
+<a href="Main.dc.html" style="display: flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 7px; border: 1px solid #3a4048; background: #2c3138; color: #e8eaed; font-size: 12.5px; text-decoration: none">Panele</a>
+<span style="display: flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 7px; border: 1px solid #3daee9; background: #1d3a4f; color: #7cc8f0; font-size: 12.5px">Agenci<span style="margin-left: 7px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #f0b453; color: #241a08; font-size: 11px; font-weight: 700; display: grid; place-items: center">{{liczbaAktualizacji}}</span></span>
+<div style="flex: 1"></div>
+<button type="button" aria-label="Ustawienia" style="width: 32px; height: 32px; border: none; border-radius: 7px; background: transparent; color: #8a929c; display: grid; place-items: center"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" style="fill: none; stroke: currentColor; stroke-width: 2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></button>
+<button type="button" style="height: 32px; padding: 0 14px; border-radius: 7px; border: none; background: #3daee9; color: #0b1a24; font-weight: 700; font-size: 12.5px">+ Nowa sesja</button>
+</header>
+
+<div style="flex: 1; min-height: 0; display: flex">
+
+<main style="flex: 1; min-width: 0; padding: 20px 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; overflow: hidden">
+<div style="display: flex; align-items: flex-end; gap: 12px">
+<div style="flex: 1">
+<h1 style="margin: 0; font-size: 24px">Agenci</h1>
+<p style="margin: 4px 0 0; color: #a3abb5">Programy, które SwarmDeck uruchamia w panelach. Instalujesz i aktualizujesz je tutaj, bez terminala.</p>
+</div>
+<div style="display: flex; gap: 4px; padding: 3px; border-radius: 8px; background: #15181b; border: 1px solid #2c3138">
+<sc-for list="{{filtry}}" as="f" hint-placeholder-count="3">
+<button type="button" onClick="{{f.wybierz}}" style="{{f.styl}}">{{f.nazwa}}</button>
+</sc-for>
+</div>
+<button type="button" onClick="{{wlasny}}" title="Dowolne polecenie jako agent - z własnymi wzorcami stanu" style="height: 32px; padding: 0 14px; border-radius: 7px; border: 1px solid #3a4048; background: #2c3138; color: #e8eaed; font-size: 12.5px; cursor: pointer">+ Własny agent</button>
+</div>
+
+<div style="color: #8a929c; font-size: 11px; font-weight: 600; letter-spacing: .04em">AGENCI KONSOLOWI</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<sc-for list="{{agenci}}" as="a" hint-placeholder-count="7">
+<div onClick="{{a.wybierz}}" style="{{a.styl}}">
+<span style="{{a.stylZnaku}}">{{a.znak}}</span>
+<span style="flex: 1; min-width: 0">
+<span style="display: block; font-size: 13.5px; font-weight: 600">{{a.nazwa}}</span>
+<span style="display: block; color: #8a929c; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{a.opis}}</span>
+</span>
+<span title="{{a.polecenie}}" style="color: #6b737d; font-family: 'JetBrains Mono', monospace; font-size: 11px; width: 60px">{{a.metoda}}</span>
+<span style="width: 150px; text-align: right; font-family: 'JetBrains Mono', monospace; font-size: 11.5px; color: #a3abb5">{{a.wersja}}</span>
+<span style="{{a.stylStanu}}">{{a.stan}}</span>
+<span style="display: flex; gap: 6px; width: 200px; justify-content: flex-end">
+<sc-if value="{{a.mozeInstalowac}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{a.instaluj}}" title="{{a.polecenie}}" style="height: 28px; padding: 0 12px; border-radius: 6px; border: none; background: #3daee9; color: #0b1a24; font-weight: 700; font-size: 12px; cursor: pointer">Zainstaluj</button></sc-if>
+<sc-if value="{{a.mozeAktualizowac}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{a.aktualizuj}}" style="height: 28px; padding: 0 12px; border-radius: 6px; border: none; background: #f0b453; color: #241a08; font-weight: 700; font-size: 12px; cursor: pointer">Aktualizuj</button></sc-if>
+<sc-if value="{{a.mozeUsunac}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{a.usun}}" style="{{a.stylUsun}}">{{a.napisUsun}}</button></sc-if>
+</span>
+</div>
+</sc-for>
+</div>
+
+<div style="color: #8a929c; font-size: 11px; font-weight: 600; letter-spacing: .04em; margin-top: 4px">WBUDOWANE - NIC NIE TRZEBA INSTALOWAĆ</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px">
+<sc-for list="{{wbudowane}}" as="w" hint-placeholder-count="3">
+<div onClick="{{w.wybierz}}" style="{{w.styl}}">
+<span style="{{w.stylZnaku}}">{{w.znak}}</span>
+<span style="flex: 1; min-width: 0"><span style="display: block; font-size: 13px; font-weight: 600">{{w.nazwa}}</span><span style="display: block; color: #8a929c; font-size: 11.5px">{{w.opis}}</span></span>
+</div>
+</sc-for>
+</div>
+<div style="margin-top: auto; color: #6b737d; font-size: 11.5px">Dane przykładowe. Polecenia instalacji pochodzą z dokumentacji agentów (w dymku przy przycisku); Ollamy, LiteLLM i SearXNG SwarmDeck nie instaluje - tylko się z nimi łączy.</div>
+</main>
+
+<aside aria-label="Profil agenta" style="width: 520px; flex: none; margin: 12px 12px 12px 0; border: 1px solid #353b43; border-radius: 10px; background: #262a30; display: flex; flex-direction: column; overflow: hidden">
+<div style="{{stylNaglowkaProfilu}}">
+<span style="{{p.stylZnaku}}">{{p.znak}}</span>
+<span style="flex: 1; min-width: 0"><b style="display: block; font-size: 16px">{{p.nazwa}}</b><span style="color: #a3abb5; font-size: 12px">{{p.podpis}}</span></span>
+<span style="{{p.stylStanu}}">{{p.stan}}</span>
+</div>
+
+<sc-if value="{{p.instaluje}}" hint-placeholder-val="{{ false }}">
+<div style="margin: 0 14px 10px; border-radius: 8px; background: #0f1114; border: 1px solid #2c3138; padding: 10px 12px; font-family: 'JetBrains Mono', monospace; font-size: 11.5px; line-height: 1.6; color: #a3abb5">
+<sc-for list="{{p.log}}" as="l" hint-placeholder-count="3"><div style="{{l.styl}}">{{l.t}}</div></sc-for>
+</div>
+</sc-if>
+
+<div style="flex: 1; min-height: 0; overflow: auto; padding: 4px 14px 14px; display: flex; flex-direction: column; gap: 12px">
+<label style="display: flex; flex-direction: column; gap: 5px"><span style="color: #8a929c; font-size: 11.5px">Polecenie</span><input value="{{p.polecenie}}" style="height: 32px; padding: 0 10px; border-radius: 7px; border: 1px solid #3a4048; background: #15181b; color: #e8eaed; font-size: 12px"></label>
+<label style="display: flex; flex-direction: column; gap: 5px"><span style="color: #8a929c; font-size: 11.5px">Argumenty (zawsze dodawane)</span><input value="{{p.argumenty}}" placeholder="np. --model opus" style="height: 32px; padding: 0 10px; border-radius: 7px; border: 1px solid #3a4048; background: #15181b; color: #e8eaed; font-size: 12px"></label>
+<label style="display: flex; flex-direction: column; gap: 5px"><span style="color: #8a929c; font-size: 11.5px">Zmienne środowiskowe (KLUCZ=wartość, jedna w linii)</span><input value="{{p.zmienne}}" placeholder="np. NO_COLOR=0" style="height: 32px; padding: 0 10px; border-radius: 7px; border: 1px solid #3a4048; background: #15181b; color: #e8eaed; font-size: 12px"></label>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="color: #8a929c; font-size: 11.5px">Rozpoznawanie stanu - tekst na dole ekranu agenta</span>
+<div style="display: flex; flex-wrap: wrap; gap: 5px; align-items: center"><span style="width: 62px; color: #f0b453; font-size: 12px">czeka</span>
+<sc-for list="{{p.czeka}}" as="w" hint-placeholder-count="3"><span style="padding: 2px 8px; border-radius: 6px; border: 1px solid #8a6a33; background: #2a2620; color: #f0d29a; font-family: 'JetBrains Mono', monospace; font-size: 11px">{{w}}</span></sc-for>
+<button type="button" style="height: 22px; padding: 0 8px; border-radius: 6px; border: 1px dashed #3a4048; background: transparent; color: #8a929c; font-size: 11px">+ wzorzec</button></div>
+<div style="display: flex; flex-wrap: wrap; gap: 5px; align-items: center"><span style="width: 62px; color: #3daee9; font-size: 12px">pracuje</span>
+<sc-for list="{{p.pracuje}}" as="w" hint-placeholder-count="2"><span style="padding: 2px 8px; border-radius: 6px; border: 1px solid #1f4d68; background: #15283a; color: #7cc8f0; font-family: 'JetBrains Mono', monospace; font-size: 11px">{{w}}</span></sc-for>
+<button type="button" style="height: 22px; padding: 0 8px; border-radius: 6px; border: 1px dashed #3a4048; background: transparent; color: #8a929c; font-size: 11px">+ wzorzec</button></div>
+<span style="color: #6b737d; font-size: 11.5px">Bez wzorców: pisze po Twoim Enterze = pracuje, cisza = gotowe.</span>
+</div>
+
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+<label style="display: flex; flex-direction: column; gap: 5px"><span style="color: #8a929c; font-size: 11.5px">„Zezwól” wysyła</span><input value="{{p.zgoda}}" style="height: 32px; padding: 0 10px; border-radius: 7px; border: 1px solid #3a4048; background: #15181b; color: #e8eaed; font-size: 12px"></label>
+<label style="display: flex; flex-direction: column; gap: 5px"><span style="color: #8a929c; font-size: 11.5px">„Odrzuć” wysyła</span><input value="{{p.odmowa}}" style="height: 32px; padding: 0 10px; border-radius: 7px; border: 1px solid #3a4048; background: #15181b; color: #e8eaed; font-size: 12px"></label>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<sc-for list="{{p.opcje}}" as="o" hint-placeholder-count="2">
+<div title="{{o.dymek}}" style="display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; border: 1px solid #353b43; background: #1f2328">
+<span style="{{o.stylPrzelacznika}}"><span style="{{o.stylKulki}}"></span></span>
+<span style="flex: 1"><span style="display: block; font-size: 12.5px">{{o.nazwa}}</span><span style="display: block; color: #8a929c; font-size: 11.5px">{{o.opis}}</span></span>
+</div>
+</sc-for>
+</div>
+</div>
+
+<div style="display: flex; gap: 8px; padding: 10px 14px; border-top: 1px solid #353b43">
+<button type="button" style="height: 32px; padding: 0 12px; border-radius: 7px; border: 1px solid #3a4048; background: #2c3138; color: #e8eaed; font-size: 12.5px">Przywróć domyślne</button>
+<span style="flex: 1"></span>
+<button type="button" style="height: 32px; padding: 0 14px; border-radius: 7px; border: none; background: #3daee9; color: #0b1a24; font-weight: 700; font-size: 12.5px">Zapisz profil</button>
+</div>
+</aside>
+</div>
+
+<footer style="height: 28px; flex: none; display: flex; align-items: center; gap: 14px; padding: 0 14px; border-top: 1px solid #2c3138; background: #202429; font-size: 11.5px; color: #a3abb5">
+<span>{{komunikat}}</span>
+<span style="flex: 1"></span>
+<span>Agent niezainstalowany w „Nowej sesji” = link tutaj</span>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1600,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      filtr: "wszyscy", wybrany: "claude", komunikat: "Dostępna aktualizacja: Gemini CLI 0.31.0 → 0.33.1",
+      stany: { claude: "ok", codex: "brak", gemini: "aktualizacja", qwen: "brak", copilot: "brak", aider: "ok", opencode: "brak" },
+      wersje: { claude: "2.1.340", gemini: "0.31.0", aider: "0.86.2" },
+      instaluje: null, usuwany: null, wlasne: [],
+    };
+  }
+  renderVals() {
+    const s = this.state;
+    const A = [
+      { k: "claude", nazwa: "Claude Code", znak: "C", kolor: "#d97757", opis: "Agent Anthropic - kod, pliki, polecenia; hooki dają pewny stan", metoda: "skrypt", polecenie: "curl -fsSL https://claude.ai/install.sh | bash", najnowsza: "2.1.340", cmd: "claude", czeka: ["Do you want to", "Enter to confirm", "trust this folder"], pracuje: ["esc to interrupt"], zgoda: "1", odmowa: "Esc", hooki: true, wznawia: true },
+      { k: "codex", nazwa: "OpenAI Codex CLI", znak: "X", kolor: "#e8eaed", opis: "Agent OpenAI w terminalu", metoda: "npm", polecenie: "npm install -g @openai/codex", najnowsza: "0.98.0", cmd: "codex", czeka: ["Would you like to run", "Yes, proceed"], pracuje: ["esc to interrupt"], zgoda: "y", odmowa: "Esc", hooki: false, wznawia: false },
+      { k: "gemini", nazwa: "Gemini CLI", znak: "G", kolor: "#60a5fa", opis: "Agent Google z darmowym limitem", metoda: "npm", polecenie: "npm install -g @google/gemini-cli", najnowsza: "0.33.1", cmd: "gemini", czeka: ["Allow execution", "Apply this change"], pracuje: ["esc to cancel"], zgoda: "1", odmowa: "Esc", hooki: false, wznawia: false },
+      { k: "qwen", nazwa: "Qwen Code", znak: "Q", kolor: "#a78bfa", opis: "Agent Qwen, działa też na modelach lokalnych", metoda: "npm", polecenie: "npm install -g @qwen-code/qwen-code", najnowsza: "0.4.2", cmd: "qwen", czeka: ["Allow execution"], pracuje: ["esc to cancel"], zgoda: "1", odmowa: "Esc", hooki: false, wznawia: false },
+      { k: "copilot", nazwa: "GitHub Copilot CLI", znak: "P", kolor: "#4fd1c5", opis: "Agent GitHub - wymaga konta z Copilotem", metoda: "npm", polecenie: "npm install -g @github/copilot", najnowsza: "1.2.0", cmd: "copilot", czeka: ["Do you want to"], pracuje: ["Esc to cancel"], zgoda: "1", odmowa: "Esc", hooki: false, wznawia: false },
+      { k: "aider", nazwa: "Aider", znak: "A", kolor: "#5fd38d", opis: "Programowanie w parze, dowolny model (też Ollama)", metoda: "uv", polecenie: "uv tool install aider-chat", najnowsza: "0.86.2", cmd: "aider", czeka: ["(Y)es/(N)o"], pracuje: [], zgoda: "y", odmowa: "n", hooki: false, wznawia: false },
+      { k: "opencode", nazwa: "OpenCode", znak: "O", kolor: "#facc15", opis: "Otwarty agent, wielu dostawców modeli", metoda: "skrypt", polecenie: "curl -fsSL https://opencode.ai/v2/install | bash", najnowsza: "2.3.0", cmd: "opencode", czeka: ["Allow once"], pracuje: ["esc interrupt"], zgoda: "1", odmowa: "Esc", hooki: false, wznawia: false },
+    ].concat(s.wlasne);
+    const W = [
+      { k: "ollama", nazwa: "Ollama (model lokalny)", znak: "O", kolor: "#f6a35b", opis: "czat SwarmDecka + pliki, terminal, internet" },
+      { k: "litellm", nazwa: "LiteLLM (router modeli)", znak: "L", kolor: "#e879a8", opis: "to samo przez router - adres i klucz" },
+      { k: "powloka", nazwa: "Powłoka (terminal)", znak: "$", kolor: "#8a929c", opis: "zwykły terminal w panelu" },
+    ];
+    const STAN = { ok: ["aktualny", "#5fd38d"], aktualizacja: ["aktualizacja", "#f0b453"], brak: ["nie zainstalowany", "#6b737d"], instaluje: ["instaluję…", "#3daee9"], wlasny: ["własny", "#7cc8f0"] };
+    const stanAg = (a) => (s.instaluje === a.k ? "instaluje" : a.wlasny ? "wlasny" : s.stany[a.k]);
+    const pill = (st) => "font-size: 11px; padding: 1px 8px; border-radius: 9px; white-space: nowrap; width: 112px; text-align: center; box-sizing: border-box; color: " + STAN[st][1] + "; border: 1px solid " + STAN[st][1] + "55";
+    const znakStyl = (kolor, r) => "width: " + r + "px; height: " + r + "px; flex: none; border-radius: 8px; display: grid; place-items: center; font-weight: 700; font-size: " + Math.round(r / 2.3) + "px; color: " + kolor + "; background: " + kolor + "22; border: 1px solid " + kolor + "55";
+    const instaluj = (a, wersja) => {
+      this.setState({ instaluje: a.k, wybrany: a.k, komunikat: "Instaluję " + a.nazwa + "…" });
+      setTimeout(() => this.setState({ instaluje: null, stany: Object.assign({}, this.state.stany, { [a.k]: "ok" }), wersje: Object.assign({}, this.state.wersje, { [a.k]: wersja }), komunikat: a.nazwa + " " + wersja + " - gotowe. Wybierz go w „Nowej sesji”." }), 1800);
+    };
+    const filtr = (a) => s.filtr === "wszyscy" || (s.filtr === "zainstalowani" ? stanAg(a) !== "brak" : stanAg(a) === "brak");
+    const agenci = A.filter(filtr).map((a) => {
+      const st = stanAg(a);
+      const usuwany = s.usuwany === a.k;
+      return {
+        nazwa: a.nazwa, opis: a.opis, znak: a.znak, metoda: a.metoda || "", polecenie: a.polecenie || "",
+        wersja: st === "aktualizacja" ? s.wersje[a.k] + " → " + a.najnowsza : st === "ok" ? s.wersje[a.k] : st === "brak" ? a.najnowsza : "",
+        stan: STAN[st][0], stylStanu: pill(st), stylZnaku: znakStyl(a.kolor, 36),
+        mozeInstalowac: st === "brak", mozeAktualizowac: st === "aktualizacja", mozeUsunac: st === "ok" || st === "aktualizacja" || st === "wlasny",
+        napisUsun: usuwany ? "Na pewno?" : st === "wlasny" ? "Usuń" : "Odinstaluj",
+        stylUsun: "height: 28px; padding: 0 12px; border-radius: 6px; font-size: 12px; cursor: pointer; background: " + (usuwany ? "#3a1d21" : "transparent") + "; color: #f47c84; border: 1px solid #6b3a3f",
+        styl: "display: flex; align-items: center; gap: 12px; padding: 9px 12px; border-radius: 9px; cursor: pointer; background: " + (s.wybrany === a.k ? "#1d3a4f" : "#262a30") + "; border: 1px solid " + (s.wybrany === a.k ? "#3daee9" : "#353b43"),
+        wybierz: () => this.setState({ wybrany: a.k, usuwany: null }),
+        instaluj: () => instaluj(a, a.najnowsza),
+        aktualizuj: () => instaluj(a, a.najnowsza),
+        usun: () => usuwany
+          ? this.setState({ usuwany: null, wlasne: s.wlasne.filter((w) => w.k !== a.k), stany: Object.assign({}, s.stany, { [a.k]: "brak" }), komunikat: a.nazwa + " usunięty." })
+          : this.setState({ usuwany: a.k, wybrany: a.k }),
+      };
+    });
+    const wbudowane = W.map((w) => ({ nazwa: w.nazwa, opis: w.opis, znak: w.znak, stylZnaku: znakStyl(w.kolor, 30),
+      styl: "display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 9px; cursor: pointer; background: " + (s.wybrany === w.k ? "#1d3a4f" : "#22262b") + "; border: 1px solid " + (s.wybrany === w.k ? "#3daee9" : "#30363d"),
+      wybierz: () => this.setState({ wybrany: w.k }) }));
+    const a = A.find((x) => x.k === s.wybrany);
+    const w = W.find((x) => x.k === s.wybrany);
+    const przel = (wl) => ({ stylPrzelacznika: "width: 34px; height: 20px; flex: none; border-radius: 10px; padding: 2px; box-sizing: border-box; display: flex; justify-content: " + (wl ? "flex-end" : "flex-start") + "; background: " + (wl ? "#3daee9" : "#3a4048"), stylKulki: "width: 16px; height: 16px; border-radius: 8px; background: #fff" });
+    const p = a ? {
+      nazwa: a.nazwa, znak: a.znak, stylZnaku: znakStyl(a.kolor, 44), podpis: a.polecenie ? "instalacja: " + a.polecenie : "dowolne polecenie jako agent",
+      stan: STAN[stanAg(a)][0], stylStanu: pill(stanAg(a)), instaluje: s.instaluje === a.k,
+      log: [{ t: "$ " + a.polecenie, styl: "color: #7cc8f0" }, { t: "pobieram " + a.nazwa + " " + a.najnowsza + "…", styl: "color: #a3abb5" }, { t: "instaluję do ~/.local (bez sudo)", styl: "color: #a3abb5" }],
+      polecenie: a.cmd, argumenty: "", zmienne: "", czeka: a.czeka, pracuje: a.pracuje, zgoda: a.zgoda, odmowa: a.odmowa,
+      opcje: [
+        Object.assign({ nazwa: "Hooki agenta", opis: a.hooki ? "Claude Code sam zgłasza: polecenie, prośbę o zgodę, koniec, zmienione pliki" : "ten agent nie ma hooków - stan z ekranu", dymek: "Pewniejsze niż czytanie ekranu" }, przel(a.hooki)),
+        Object.assign({ nazwa: "Wznawianie rozmów po restarcie", opis: a.wznawia ? "--session-id przy starcie, --resume po ponownym uruchomieniu" : "agent zaczyna od nowa", dymek: "Każda sesja wraca do swojej rozmowy" }, przel(a.wznawia)),
+      ],
+    } : {
+      nazwa: w.nazwa, znak: w.znak, stylZnaku: znakStyl(w.kolor, 44), podpis: "wbudowany w SwarmDeck - " + w.opis,
+      stan: "wbudowany", stylStanu: pill("ok"), instaluje: false, log: [],
+      polecenie: w.k === "powloka" ? "$SHELL" : "swarmdeck-czat", argumenty: "", zmienne: w.k === "powloka" ? "" : "adres, model i klucz - w „Nowej sesji”",
+      czeka: w.k === "powloka" ? [] : ["Zezwolić? 1 = tak", "Allow? 1 = yes"], pracuje: w.k === "powloka" ? [] : ["model myśli…", "polecenie działa…"], zgoda: w.k === "powloka" ? "" : "1 Enter", odmowa: w.k === "powloka" ? "" : "2 Enter",
+      opcje: w.k === "powloka" ? [] : [Object.assign({ nazwa: "Pliki, terminal, internet", opis: "przełączniki w nagłówku panelu; wyszukiwarka w Ustawieniach", dymek: "Jak w LamaDecku" }, przel(true))],
+    };
+    return {
+      filtry: [["wszyscy", "Wszyscy"], ["zainstalowani", "Zainstalowani"], ["do-instalacji", "Do instalacji"]].map(([k, n]) => ({ nazwa: n,
+        styl: "height: 26px; padding: 0 10px; border: none; border-radius: 6px; cursor: pointer; font-size: 12px; " + (s.filtr === k ? "background: #1d3a4f; color: #7cc8f0; font-weight: 600" : "background: transparent; color: #c9cfd6"),
+        wybierz: () => this.setState({ filtr: k }) })),
+      agenci: agenci, wbudowane: wbudowane, p: p,
+      stylNaglowkaProfilu: "display: flex; align-items: center; gap: 12px; padding: 14px; border-bottom: 1px solid #353b43; margin-bottom: 10px",
+      liczbaAktualizacji: Object.values(s.stany).filter((x) => x === "aktualizacja").length,
+      komunikat: s.komunikat,
+      wlasny: () => {
+        const k = "wlasny" + (s.wlasne.length + 1);
+        this.setState({ wybrany: k, filtr: "wszyscy", komunikat: "Nowy własny agent - wpisz polecenie i (opcjonalnie) wzorce stanu.",
+          wlasne: s.wlasne.concat([{ k: k, nazwa: "Mój agent " + (s.wlasne.length + 1), znak: "+", kolor: "#7cc8f0", opis: "własne polecenie", metoda: "", polecenie: "", najnowsza: "", cmd: "", czeka: [], pracuje: [], zgoda: "", odmowa: "", hooki: false, wznawia: false, wlasny: true }]) });
+      },
+    };
+  }
+}
+</script>
+</body>
+</html>

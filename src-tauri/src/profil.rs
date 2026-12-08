@@ -1,9 +1,9 @@
 //! Profile agentów: co uruchomić i jak rozpoznać stan. Rozpoznawanie siedzi w profilu, nie w kodzie programu,
-//! żeby dało się dodać własnego agenta (później: profile z pliku + ekran „Agenci”).
+//! żeby dało się dodać własnego agenta (ekran „Agenci”: zmiany profili i własni agenci w agenci.json).
 
 use crate::stan::Reguly;
 use crate::zrodla::Rodzaj;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Serialize)]
 pub struct Profil {
@@ -16,20 +16,176 @@ pub struct Profil {
     /// Co wysłać do terminala, gdy użytkownik kliknie „Zezwól” / „Odrzuć” (Pulpit, widok sesji).
     pub zgoda: Option<String>,
     pub odmowa: Option<String>,
+    /// Agent zgłasza zdarzenia hookami (Claude Code) - SwarmDeck dokłada je przez `--settings`.
+    pub hooki: bool,
     /// Argumenty nowej sesji i wznowienia po ponownym uruchomieniu SwarmDecka; `{sesja}` = identyfikator
     /// rozmowy nadany przez SwarmDeck (UUID). Puste = agent startuje zawsze od nowa.
     #[serde(skip)]
     pub nowa_sesja: Vec<String>,
     #[serde(skip)]
     pub wznowienie: Vec<String>,
-    #[serde(skip)]
+    /// Wzorce (wyrażenia regularne) na dolnych wierszach ekranu: czeka / pracuje.
     pub wzorce_czeka: Vec<String>,
-    #[serde(skip)]
     pub wzorce_pracuje: Vec<String>,
     #[serde(skip)]
     pub cisza_ms: u64,
     #[serde(skip)]
     pub dolne_wiersze: usize,
+    /// Zmienne środowiskowe sesji („KLUCZ=wartość”) - z ekranu Agenci.
+    pub zmienne: Vec<String>,
+    /// Własny agent użytkownika (ekran Agenci) - dowolne polecenie.
+    pub wlasny: bool,
+}
+
+/// Zmiany profilu wbudowanego agenta z ekranu Agenci (brak pola = domyślne z kodu).
+#[derive(Clone, Default, Serialize, Deserialize, Debug, PartialEq)]
+#[serde(default)]
+pub struct Nadpisanie {
+    pub polecenie: Option<String>,
+    pub argumenty: Option<String>,
+    pub zmienne: Option<String>,
+    pub wzorce_czeka: Option<Vec<String>>,
+    pub wzorce_pracuje: Option<Vec<String>>,
+    pub zgoda: Option<String>,
+    pub odmowa: Option<String>,
+    pub hooki: Option<bool>,
+    pub wznawianie: Option<bool>,
+}
+
+/// Własny agent: dowolne polecenie z własnymi wzorcami stanu.
+#[derive(Clone, Default, Serialize, Deserialize, Debug, PartialEq)]
+#[serde(default)]
+pub struct WlasnyAgent {
+    pub id: String,
+    pub nazwa: String,
+    pub polecenie: String,
+    pub argumenty: String,
+    pub zmienne: String,
+    pub wzorce_czeka: Vec<String>,
+    pub wzorce_pracuje: Vec<String>,
+    pub zgoda: String,
+    pub odmowa: String,
+}
+
+/// Ustawienia agentów z ekranu Agenci (~/.config/pl.cyryllo.swarmdeck/agenci.json).
+#[derive(Clone, Default, Serialize, Deserialize, Debug, PartialEq)]
+#[serde(default)]
+pub struct UstawieniaAgentow {
+    pub profile: std::collections::HashMap<String, Nadpisanie>,
+    pub wlasne: Vec<WlasnyAgent>,
+}
+
+/// Argumenty z jednej linii tekstu, z cudzysłowami: `--model "gpt 5" -v` -> [--model, gpt 5, -v].
+pub fn podziel_argumenty(t: &str) -> Vec<String> {
+    let mut wynik = vec![];
+    let mut biezacy = String::new();
+    let mut cudzyslow: Option<char> = None;
+    let mut cos = false;
+    for c in t.chars() {
+        match (c, cudzyslow) {
+            ('"' | '\'', None) => {
+                cudzyslow = Some(c);
+                cos = true;
+            }
+            (c, Some(q)) if c == q => cudzyslow = None,
+            (c, None) if c.is_whitespace() => {
+                if cos {
+                    wynik.push(std::mem::take(&mut biezacy));
+                    cos = false;
+                }
+            }
+            (c, _) => {
+                biezacy.push(c);
+                cos = true;
+            }
+        }
+    }
+    if cos {
+        wynik.push(biezacy);
+    }
+    wynik
+}
+
+/// Zmienne „KLUCZ=wartość” z tekstu (linia albo średnik na zmienną); bez „=” pomijane.
+pub fn podziel_zmienne(t: &str) -> Vec<String> {
+    t.split(['\n', ';']).map(str::trim).filter(|z| z.contains('=') && !z.starts_with('=')).map(String::from).collect()
+}
+
+/// Wszystkie profile: wbudowane z nadpisaniami z ekranu Agenci + własni agenci użytkownika.
+pub fn wszystkie(u: &UstawieniaAgentow) -> Vec<Profil> {
+    let mut lista = wbudowane();
+    for p in &mut lista {
+        let Some(n) = u.profile.get(&p.id) else { continue };
+        if let Some(v) = &n.polecenie {
+            p.polecenie = v.clone();
+        }
+        if let Some(v) = &n.argumenty {
+            p.argumenty = podziel_argumenty(v);
+        }
+        if let Some(v) = &n.zmienne {
+            p.zmienne = podziel_zmienne(v);
+        }
+        if let Some(v) = &n.wzorce_czeka {
+            p.wzorce_czeka = v.clone();
+        }
+        if let Some(v) = &n.wzorce_pracuje {
+            p.wzorce_pracuje = v.clone();
+        }
+        if let Some(v) = &n.zgoda {
+            p.zgoda = (!v.is_empty()).then(|| v.clone());
+        }
+        if let Some(v) = &n.odmowa {
+            p.odmowa = (!v.is_empty()).then(|| v.clone());
+        }
+        if let Some(v) = n.hooki {
+            p.hooki = v && p.id == "claude"; // hooki zna tylko Claude Code
+        }
+        if n.wznawianie == Some(false) {
+            p.nowa_sesja.clear();
+            p.wznowienie.clear();
+        }
+    }
+    for w in &u.wlasne {
+        lista.push(Profil {
+            id: w.id.clone(),
+            nazwa: w.nazwa.clone(),
+            polecenie: w.polecenie.clone(),
+            argumenty: podziel_argumenty(&w.argumenty),
+            czat: None,
+            zgoda: (!w.zgoda.is_empty()).then(|| w.zgoda.clone()),
+            odmowa: (!w.odmowa.is_empty()).then(|| w.odmowa.clone()),
+            hooki: false,
+            nowa_sesja: vec![],
+            wznowienie: vec![],
+            wzorce_czeka: w.wzorce_czeka.clone(),
+            wzorce_pracuje: w.wzorce_pracuje.clone(),
+            cisza_ms: 1500,
+            dolne_wiersze: 12,
+            zmienne: podziel_zmienne(&w.zmienne),
+            wlasny: true,
+        });
+    }
+    lista
+}
+
+/// Program `swarmdeck-czat` obok głównego (czat z modelami i odbiornik zdarzeń z hooków).
+pub fn program_czatu() -> String {
+    std::env::current_exe()
+        .map(|p| p.with_file_name(if cfg!(windows) { "swarmdeck-czat.exe" } else { "swarmdeck-czat" }))
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_else(|_| "swarmdeck-czat".into())
+}
+
+/// Ustawienia hooków dla `claude --settings`: każde ważne zdarzenie woła `swarmdeck-czat --zdarzenie`, które dopisuje je
+/// do pliku zdarzeń sesji. Hooki z --settings łączą się z własnymi hookami użytkownika (jego zostają).
+pub fn ustawienia_hookow(program_zdarzen: &str) -> String {
+    let polecenie = format!("\"{program_zdarzen}\" --zdarzenie");
+    let zdarzenia = ["UserPromptSubmit", "PreToolUse", "PostToolUse", "PermissionRequest", "Notification", "Stop", "StopFailure", "SessionStart"];
+    let hooki: serde_json::Map<String, serde_json::Value> = zdarzenia
+        .iter()
+        .map(|z| (z.to_string(), serde_json::json!([{"hooks": [{"type": "command", "command": polecenie, "timeout": 10}]}])))
+        .collect();
+    serde_json::json!({ "hooks": hooki }).to_string()
 }
 
 impl Profil {
@@ -70,12 +226,22 @@ pub fn wbudowane() -> Vec<Profil> {
             zgoda: Some("1".into()),
             odmowa: Some("\x1b".into()),
             // własny identyfikator rozmowy - po ponownym uruchomieniu każda sesja wraca do SWOJEJ rozmowy
+            hooki: true,
             nowa_sesja: s(&["--session-id", "{sesja}"]),
             wznowienie: s(&["--resume", "{sesja}"]),
-            wzorce_czeka: s(&[r"(?i)do you want to (proceed|make this edit|create|allow|run|delete)", r"❯\s*1\.\s*Yes"]),
+            // okna dialogowe Claude Code (2.1.x, sprawdzone na żywo 2026-12-08): pytania o zgodę i zaufanie do katalogu
+            // („Yes, I trust this folder”, stopka „Enter to confirm · Esc to cancel”) - hooki zgłaszają też zgodę same
+            wzorce_czeka: s(&[
+                r"(?i)do you want to (proceed|make this edit|create|allow|run|delete)",
+                r"❯\s*1\.\s*Yes",
+                r"(?i)trust this folder",
+                r"(?i)enter to confirm",
+            ]),
             wzorce_pracuje: s(&[r"(?i)esc to interrupt"]),
             cisza_ms: 1500,
             dolne_wiersze: 14,
+            zmienne: vec![],
+            wlasny: false,
         },
         Profil {
             id: "codex".into(),
@@ -85,12 +251,107 @@ pub fn wbudowane() -> Vec<Profil> {
             czat: None,
             zgoda: Some("y".into()),
             odmowa: Some("\x1b".into()),
+            hooki: false,
             nowa_sesja: vec![],
             wznowienie: vec![],
             wzorce_czeka: s(&[r"(?i)would you like to (run|make|apply)", r"(?i)allow command\?", r"(?i)yes, proceed"]),
             wzorce_pracuje: s(&[r"(?i)esc to interrupt"]),
             cisza_ms: 1500,
             dolne_wiersze: 14,
+            zmienne: vec![],
+            wlasny: false,
+        },
+        // Pozostali agenci z ekranu Agenci (2026-12-08): wzorce WSTĘPNE z dokumentacji i makiety - do sprawdzenia
+        // na żywo (za zgodą użytkownika); bez nich i tak działa ogólna reguła: pisze po Enterze = pracuje, cisza = gotowe.
+        Profil {
+            id: "gemini".into(),
+            nazwa: "Gemini CLI".into(),
+            polecenie: "gemini".into(),
+            argumenty: vec![],
+            czat: None,
+            zgoda: Some("1".into()),
+            odmowa: Some("\x1b".into()),
+            hooki: false,
+            nowa_sesja: vec![],
+            wznowienie: vec![],
+            wzorce_czeka: s(&[r"(?i)allow execution", r"(?i)apply this change", r"(?i)waiting for user confirmation"]),
+            wzorce_pracuje: s(&[r"(?i)esc to cancel"]),
+            cisza_ms: 1500,
+            dolne_wiersze: 14,
+            zmienne: vec![],
+            wlasny: false,
+        },
+        Profil {
+            id: "qwen".into(),
+            nazwa: "Qwen Code".into(),
+            polecenie: "qwen".into(),
+            argumenty: vec![],
+            czat: None,
+            zgoda: Some("1".into()),
+            odmowa: Some("\x1b".into()),
+            hooki: false,
+            nowa_sesja: vec![],
+            wznowienie: vec![],
+            wzorce_czeka: s(&[r"(?i)allow execution", r"(?i)apply this change", r"(?i)waiting for user confirmation"]),
+            wzorce_pracuje: s(&[r"(?i)esc to cancel"]),
+            cisza_ms: 1500,
+            dolne_wiersze: 14,
+            zmienne: vec![],
+            wlasny: false,
+        },
+        Profil {
+            id: "copilot".into(),
+            nazwa: "GitHub Copilot CLI".into(),
+            polecenie: "copilot".into(),
+            argumenty: vec![],
+            czat: None,
+            zgoda: Some("1".into()),
+            odmowa: Some("\x1b".into()),
+            hooki: false,
+            nowa_sesja: vec![],
+            wznowienie: vec![],
+            wzorce_czeka: s(&[r"(?i)do you want to", r"(?i)allow .* to run"]),
+            wzorce_pracuje: s(&[r"(?i)esc to (cancel|interrupt)"]),
+            cisza_ms: 1500,
+            dolne_wiersze: 14,
+            zmienne: vec![],
+            wlasny: false,
+        },
+        Profil {
+            id: "aider".into(),
+            nazwa: "Aider".into(),
+            polecenie: "aider".into(),
+            argumenty: vec![],
+            czat: None,
+            zgoda: Some("y\r".into()),
+            odmowa: Some("n\r".into()),
+            hooki: false,
+            nowa_sesja: vec![],
+            wznowienie: vec![],
+            wzorce_czeka: s(&[r"\(Y\)es/\(N\)o"]),
+            wzorce_pracuje: s(&[]),
+            cisza_ms: 1500,
+            dolne_wiersze: 14,
+            zmienne: vec![],
+            wlasny: false,
+        },
+        Profil {
+            id: "opencode".into(),
+            nazwa: "OpenCode".into(),
+            polecenie: "opencode".into(),
+            argumenty: vec![],
+            czat: None,
+            zgoda: None,
+            odmowa: None,
+            hooki: false,
+            nowa_sesja: vec![],
+            wznowienie: vec![],
+            wzorce_czeka: s(&[r"(?i)allow once", r"(?i)permission required"]),
+            wzorce_pracuje: s(&[r"(?i)esc interrupt"]),
+            cisza_ms: 1500,
+            dolne_wiersze: 14,
+            zmienne: vec![],
+            wlasny: false,
         },
         Profil {
             id: "powloka".into(),
@@ -100,20 +361,20 @@ pub fn wbudowane() -> Vec<Profil> {
             czat: None,
             zgoda: None,
             odmowa: None,
+            hooki: false,
             nowa_sesja: vec![],
             wznowienie: vec![],
             wzorce_czeka: vec![],
             wzorce_pracuje: vec![],
             cisza_ms: 1200,
             dolne_wiersze: 10,
+            zmienne: vec![],
+            wlasny: false,
         },
     ];
     // Ollama i LiteLLM: czat SwarmDecka (program `swarmdeck-czat` obok głównego), nic nie trzeba instalować.
     // Pytanie o zgodę (zapis pliku, polecenie) = czeka; „model myśli…” / „polecenie działa…” = pracuje.
-    let czat = std::env::current_exe()
-        .map(|p| p.with_file_name(if cfg!(windows) { "swarmdeck-czat.exe" } else { "swarmdeck-czat" }))
-        .map(|p| p.to_string_lossy().into_owned())
-        .unwrap_or_else(|_| "swarmdeck-czat".into());
+    let czat = program_czatu();
     for (id, nazwa, rodzaj) in [("ollama", "Ollama (model lokalny)", Rodzaj::Ollama), ("litellm", "LiteLLM (router modeli)", Rodzaj::Litellm)] {
         lista.push(Profil {
             id: id.into(),
@@ -123,12 +384,15 @@ pub fn wbudowane() -> Vec<Profil> {
             czat: Some(rodzaj),
             zgoda: Some("1\r".into()),
             odmowa: Some("2\r".into()),
+            hooki: false,
             nowa_sesja: vec![],
             wznowienie: vec![],
             wzorce_czeka: s(&[r"Zezwolić\? 1 = tak", r"Allow\? 1 = yes"]),
             wzorce_pracuje: s(&[r"model myśli…|model is thinking…|polecenie działa…|command running…"]),
             cisza_ms: 1500,
             dolne_wiersze: 10,
+            zmienne: vec![],
+            wlasny: false,
         });
     }
     if cfg!(unix) {
@@ -140,12 +404,15 @@ pub fn wbudowane() -> Vec<Profil> {
             czat: None,
             zgoda: Some("1\r".into()),
             odmowa: Some("2\r".into()),
+            hooki: false,
             nowa_sesja: vec![],
             wznowienie: vec![],
             wzorce_czeka: s(&[r"(?i)do you want to proceed"]),
             wzorce_pracuje: s(&[r"(?i)esc to interrupt"]),
             cisza_ms: 1200,
             dolne_wiersze: 10,
+            zmienne: vec![],
+            wlasny: false,
         });
     }
     lista
@@ -189,4 +456,20 @@ fn czat_pytanie_o_zgode_to_czeka_a_myslenie_to_praca() {
         let mut r = Rozpoznawanie::nowe(ollama.reguly().unwrap());
         assert_eq!(r.ocen(ekran, Instant::now()), Some(stan), "{ekran}");
     }
+}
+
+#[cfg(test)]
+#[test]
+fn nadpisania_i_wlasni_agenci() {
+    assert_eq!(podziel_argumenty(r#"--model "gpt 5" -v 'a b'"#), ["--model", "gpt 5", "-v", "a b"]);
+    assert_eq!(podziel_zmienne("A=1\nzle\nB=x=y; C=3"), ["A=1", "B=x=y", "C=3"]);
+    let mut u = UstawieniaAgentow::default();
+    u.profile.insert("claude".into(), Nadpisanie { argumenty: Some("--model opus".into()), wznawianie: Some(false), hooki: Some(false), ..Default::default() });
+    u.wlasne.push(WlasnyAgent { id: "wlasny-1".into(), nazwa: "Mój".into(), polecenie: "htop".into(), wzorce_czeka: vec!["pytanie".into()], ..Default::default() });
+    let w = wszystkie(&u);
+    let c = w.iter().find(|p| p.id == "claude").unwrap();
+    assert_eq!(c.argumenty, ["--model", "opus"]);
+    assert!(!c.hooki && c.argumenty_startu(Some("x"), true).is_empty(), "bez hooków i wznawiania");
+    let m = w.iter().find(|p| p.id == "wlasny-1").unwrap();
+    assert!(m.wlasny && m.reguly().is_ok() && m.zgoda.is_none());
 }

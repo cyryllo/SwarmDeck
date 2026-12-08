@@ -1,7 +1,6 @@
 // Stan programu: zestawy, sesje, układy paneli, pinezki, widoki. Zasada: panele NIGDY nie zmieniają się same -
 // tylko po kliknięciu użytkownika (inaczej znowu myliłby okna).
-import { isPermissionGranted, requestPermission, sendNotification } from "@tauri-apps/plugin-notification";
-import { api, type Przelaczniki, type ZmienionyPlik, type Podsumowanie, type ProfilAgenta, type StanSesji, type UstawieniaCzatu } from "./api";
+import { api, type StanAgenta, type Przelaczniki, type ZmienionyPlik, type Podsumowanie, type ProfilAgenta, type StanSesji, type UstawieniaCzatu } from "./api";
 import { t } from "./i18n.svelte";
 import { KOLUMNY_STARTOWE, WIERSZE_STARTOWE, terminal, usunTerminal, utworzTerminal } from "./terminale";
 
@@ -35,9 +34,27 @@ export interface Zestaw {
   panele: (string | null)[];
   przypiete: string[];
   pelny: string | null;
+  /** Proporcje kolumn i wierszy (przeciągane granice), osobno dla każdego układu. Brak = równe. */
+  podzialy?: Record<string, { kol: number[]; wier: number[] }>;
 }
 
-export type Widok = "panele" | "pulpit" | "sesja";
+/** Liczba kolumn i wierszy siatki dla układu. */
+export function siatka(k: string): { kol: number; wier: number } {
+  if (k === "2x2" || k === "1+2") return { kol: 2, wier: 2 };
+  return { kol: Number(k) || 1, wier: 1 };
+}
+
+export type Widok = "panele" | "pulpit" | "sesja" | "ustawienia";
+export type SekcjaUstawien = "ogolne" | "agenci" | "internet" | "o-programie" | "wesprzyj";
+
+/** Czy wersja b jest nowsza od a (liczby po kolei; dopiski typu „-beta” pomijane). */
+export function nowszaWersja(a: string | null | undefined, b: string | null | undefined) {
+  if (!a || !b) return false;
+  const l = (s: string) => s.split(/[.-]/).slice(0, 3).map((x) => parseInt(x, 10) || 0);
+  const [x, y] = [l(a), l(b)];
+  for (let i = 0; i < 3; i++) if ((y[i] ?? 0) !== (x[i] ?? 0)) return (y[i] ?? 0) > (x[i] ?? 0);
+  return false;
+}
 
 /** Zapisywany stan programu (~/.config/pl.cyryllo.swarmdeck/sesje.json). */
 interface ZapisanyStan {
@@ -124,6 +141,11 @@ class Deck {
   komunikat = $state("");
   oknoNowej = $state(false);
   profile = $state<ProfilAgenta[]>([]);
+  /** Ekran Agenci: katalog (zainstalowany, wersja) i najnowsze wersje z sieci. */
+  agenci = $state<StanAgenta[]>([]);
+  /** Sekcja ekranu Ustawień (zębatka); Agenci są jedną z nich. */
+  sekcjaUstawien = $state<SekcjaUstawien>("ogolne");
+  najnowsze = $state<Record<string, string>>({});
   /** Z backendu co chwilę: ostatnie linie ekranu, ostatnie polecenie, gałąź git. */
   podsumowania = $state<Record<string, Podsumowanie>>({});
   /** Zmienione pliki (ścieżka -> kto zmienił) - kropki w drzewie i ostrzeżenie w podglądzie. */
@@ -177,6 +199,25 @@ class Deck {
   }
 
   // --- panele bieżącego zestawu ---
+  /** Proporcje bieżącego układu w zestawie (równe, jeśli nikt nie przeciągał). */
+  get podzial(): { kol: number[]; wier: number[] } {
+    const g = siatka(this.z.uklad);
+    const p = this.z.podzialy?.[this.z.uklad];
+    return p && p.kol.length === g.kol && p.wier.length === g.wier ? p : { kol: Array(g.kol).fill(1), wier: Array(g.wier).fill(1) };
+  }
+
+  ustawPodzial(p: { kol: number[]; wier: number[] }) {
+    this.z.podzialy = { ...(this.z.podzialy ?? {}), [this.z.uklad]: p };
+  }
+
+  /** CSS siatki z proporcjami (zamiast stałych 1fr z UKLADY). */
+  get cssSiatki(): string {
+    if (this.z.pelny) return "grid-template-columns: 1fr; grid-template-rows: 1fr;";
+    const p = this.podzial;
+    const fr = (l: number[]) => l.map((f) => `minmax(0, ${f}fr)`).join(" ");
+    return `grid-template-columns: ${fr(p.kol)}; grid-template-rows: ${fr(p.wier)};`;
+  }
+
   get ukladBiezacy() {
     return uklad(this.z);
   }
@@ -436,6 +477,26 @@ class Deck {
     }
   }
 
+  /** Ile agentów ma dostępną aktualizację (licznik na przycisku „Agenci”). */
+  get aktualizacje() {
+    return this.agenci.filter((a) => a.zainstalowany && nowszaWersja(a.wersja, this.najnowsze[a.id])).length;
+  }
+
+  async odswiezAgentow(zSiecia = false) {
+    const [stan, najnowsze] = await Promise.all([
+      api.agenciStan().catch(() => this.agenci),
+      zSiecia || !Object.keys(this.najnowsze).length ? api.najnowszeWersje().catch(() => this.najnowsze) : Promise.resolve(this.najnowsze),
+    ]);
+    this.agenci = stan;
+    this.najnowsze = najnowsze;
+    this.profile = await api.profile().catch(() => this.profile);
+  }
+
+  pokazUstawienia(sekcja: SekcjaUstawien = this.sekcjaUstawien) {
+    this.sekcjaUstawien = sekcja;
+    this.widok = "ustawienia";
+  }
+
   otworzPlik(sciezka: string) {
     this.podglad.sciezka = sciezka;
     this.podglad.otwarty = true;
@@ -491,19 +552,18 @@ export function pytanieAgenta(linie: string[] | undefined) {
 async function powiadom(s: Sesja, kontekst: { zestaw: string; agent: string }, widoczna: boolean) {
   if (widoczna && document.hasFocus()) return;
   try {
-    let zgoda = await isPermissionGranted();
-    if (!zgoda) zgoda = (await requestPermission()) === "granted";
-    if (!zgoda) return;
     // świeży obraz ekranu (podsumowania odświeżają się co 1,5 s - pytanie mogło jeszcze do nich nie trafić)
     const p = (await api.podsumowanie().catch(() => [])).find((x) => x.id === s.id);
     const czeka = s.stan === "czeka";
     const glowna = czeka
-      ? pytanieAgenta(p?.linie) || t("Sesja czeka na Twoją odpowiedź.")
+      ? p?.komunikat || pytanieAgenta(p?.linie) || t("Sesja czeka na Twoją odpowiedź.")
       : p?.polecenie ? t("Zadanie: {zadanie}", { zadanie: p.polecenie }) : t("Sesja skończyła pracę.");
-    sendNotification({
-      title: czeka ? t("{nazwa} czeka na odpowiedź", { nazwa: s.nazwa }) : t("{nazwa} skończyła pracę", { nazwa: s.nazwa }),
-      body: `${glowna}\n${kontekst.zestaw} · ${kontekst.agent}`,
-    });
+    // klik w powiadomienie (Linux) = okno na wierzch i ta sesja w panelu (zdarzenie „otworz-sesje”)
+    await api.powiadom(
+      s.id,
+      czeka ? t("{nazwa} czeka na odpowiedź", { nazwa: s.nazwa }) : t("{nazwa} skończyła pracę", { nazwa: s.nazwa }),
+      `${glowna}\n${kontekst.zestaw} · ${kontekst.agent}`,
+    );
   } catch {
     /* brak usługi powiadomień - trudno */
   }

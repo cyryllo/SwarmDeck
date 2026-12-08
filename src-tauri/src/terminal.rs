@@ -26,6 +26,10 @@ pub struct Terminal {
     wpisywane: Mutex<Wpisywane>,
     /// Okresy stanu „pracuje” (czas zegarowy - porównywany z czasem modyfikacji plików).
     okresy_pracy: Mutex<Vec<crate::pliki::Okres>>,
+    /// Plik zdarzeń z hooków agenta i ile już przeczytano.
+    zdarzenia: Mutex<Option<(PathBuf, u64)>>,
+    /// Ostatni komunikat agenta (np. czego dotyczy prośba o zgodę) - do powiadomień i Pulpitu.
+    komunikat: Mutex<Option<String>>,
 }
 
 /// Co użytkownik wpisuje - żeby Pulpit pokazał ostatnie zadanie sesji („Dodaj kody rabatowe...”).
@@ -110,6 +114,8 @@ impl Terminal {
             katalog: u.katalog.to_path_buf(),
             wpisywane: Mutex::new(Wpisywane::default()),
             okresy_pracy: Mutex::new(vec![]),
+            zdarzenia: Mutex::new(None),
+            komunikat: Mutex::new(None),
         });
 
         let tt = t.clone();
@@ -167,6 +173,47 @@ impl Terminal {
         dolne(&self.tekst_ekranu(), n).lines().map(|l| l.trim_end().to_string()).collect()
     }
 
+    /// Od teraz czytaj zdarzenia agenta z tego pliku (hooki).
+    pub fn ustaw_plik_zdarzen(&self, plik: PathBuf) {
+        *self.zdarzenia.lock().unwrap() = Some((plik, 0));
+    }
+
+    /// Nowe linie z pliku zdarzeń (każda = JSON jednego zdarzenia).
+    pub fn nowe_zdarzenia(&self) -> Vec<serde_json::Value> {
+        use std::io::{Read, Seek, SeekFrom};
+        let mut z = self.zdarzenia.lock().unwrap();
+        let Some((plik, przeczytane)) = z.as_mut() else { return vec![] };
+        let Ok(mut f) = std::fs::File::open(&plik) else { return vec![] };
+        let mut tekst = String::new();
+        if f.seek(SeekFrom::Start(*przeczytane)).is_err() || f.read_to_string(&mut tekst).is_err() {
+            return vec![];
+        }
+        // tylko pełne linie - ostatnia może być właśnie dopisywana
+        let koniec = tekst.rfind('\n').map_or(0, |i| i + 1);
+        *przeczytane += koniec as u64;
+        tekst[..koniec].lines().filter_map(|l| serde_json::from_str(l).ok()).collect()
+    }
+
+    pub fn zdarzenie_agenta(&self, z: crate::stan::ZdarzenieAgenta) {
+        self.rozp.lock().unwrap().zdarzenie(z, Instant::now());
+    }
+
+    /// Dokładne zadanie z hooka (tekst wysłanego polecenia) - zamiast odgadywania z klawiszy.
+    pub fn ustaw_polecenie(&self, tekst: &str) {
+        let t: String = tekst.trim().lines().next().unwrap_or("").chars().take(300).collect();
+        if !t.is_empty() {
+            self.wpisywane.lock().unwrap().ostatnie = t;
+        }
+    }
+
+    pub fn ustaw_komunikat(&self, k: Option<String>) {
+        *self.komunikat.lock().unwrap() = k;
+    }
+
+    pub fn komunikat(&self) -> Option<String> {
+        self.komunikat.lock().unwrap().clone()
+    }
+
     pub fn ostatnie_polecenie(&self) -> String {
         self.wpisywane.lock().unwrap().ostatnie.clone()
     }
@@ -192,7 +239,6 @@ impl Terminal {
         self.okresy_pracy.lock().unwrap().clone()
     }
 
-    #[allow(dead_code)] // używane w testach
     pub fn stan(&self) -> Stan {
         self.rozp.lock().unwrap().stan()
     }
@@ -296,6 +342,127 @@ mod testy {
         let mut v = Wpisywane::default();
         v.dodaj("Dodaj testx\x7fy\r", true);
         assert_eq!(v.ostatnie, "Dodaj testy");
+    }
+
+    #[test]
+    fn zdarzenia_z_pliku_czytane_przyrostowo_bez_niedokonczonej_linii() {
+        let (t, _) = uruchom(&[]);
+        let plik = std::env::temp_dir().join(format!("swarmdeck-zdarzenia-{}.jsonl", std::process::id()));
+        std::fs::write(&plik, "").unwrap();
+        t.ustaw_plik_zdarzen(plik.clone());
+        assert!(t.nowe_zdarzenia().is_empty());
+        let dopisz = |s: &str| {
+            use std::io::Write;
+            std::fs::OpenOptions::new().append(true).open(&plik).unwrap().write_all(s.as_bytes()).unwrap();
+        };
+        dopisz("{\"hook_event_name\":\"UserPromptSubmit\",\"prompt\":\"a\"}\n{\"hook_event_name\":\"St");
+        let z = t.nowe_zdarzenia();
+        assert_eq!(z.len(), 1, "niedokończona linia czeka na resztę");
+        assert_eq!(z[0]["prompt"], "a");
+        dopisz("op\"}\n");
+        assert_eq!(t.nowe_zdarzenia()[0]["hook_event_name"], "Stop");
+        assert!(t.nowe_zdarzenia().is_empty());
+        t.zabij();
+        let _ = std::fs::remove_file(plik);
+    }
+
+    /// Test na PRAWDZIWYM Claude Code (zużywa limit - tylko za zgodą użytkownika, ręcznie):
+    /// cargo test --workspace claude_na_zywo -- --ignored --nocapture
+    /// Hooki przez --settings, prośba o zgodę na zapis -> czeka, „1” = zgoda, plik, koniec -> gotowe, wznowienie.
+    #[test]
+    #[ignore]
+    fn claude_na_zywo() {
+        use crate::stan::z_hooka;
+        let claude = wbudowane().into_iter().find(|p| p.id == "claude").unwrap();
+        let katalog = std::env::temp_dir().join(format!("swarmdeck-claude-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&katalog);
+        std::fs::create_dir_all(&katalog).unwrap();
+        let plik_zdarzen = katalog.with_extension("jsonl");
+        std::fs::write(&plik_zdarzen, "").unwrap();
+        let czat = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/debug/swarmdeck-czat");
+        assert!(czat.exists(), "najpierw: cargo build -p swarmdeck-czat");
+        let sesja = format!("5a3d0000-0000-4000-8000-{:012}", std::process::id());
+        let start = |wznow: bool| {
+            let mut arg = claude.argumenty_startu(Some(&sesja), wznow);
+            arg.extend(["--settings".into(), crate::profil::ustawienia_hookow(&czat.to_string_lossy())]);
+            // tylko w teście: zwykłe pytanie o zgodę (u użytkownika bywa włączony tryb auto, który nie pyta)
+            arg.extend(["--permission-mode".into(), "default".into()]);
+            let zm = vec![
+                ("SWARMDECK_ZDARZENIA".to_string(), plik_zdarzen.to_string_lossy().into_owned()),
+                ("PATH".to_string(), format!("{}/.local/bin:{}", std::env::var("HOME").unwrap(), std::env::var("PATH").unwrap())),
+            ];
+            let t = Terminal::uruchom(
+                Uruchomienie { profil: &claude, dodatkowe_argumenty: &arg, katalog: &katalog, kolumny: 120, wiersze: 40, zmienne: &zm },
+                |_| {},
+                |_| {},
+            )
+            .unwrap();
+            t.ustaw_plik_zdarzen(plik_zdarzen.clone());
+            t
+        };
+        let zdarzenia = std::sync::Mutex::new(Vec::<String>::new());
+        // ocena jak w programie: zdarzenia z hooków + ekran
+        let czekaj = |t: &Terminal, warunek: &dyn Fn(&Terminal, &[String]) -> bool, opis: &str| {
+            let poczatek = Instant::now();
+            while poczatek.elapsed() < Duration::from_secs(120) {
+                for z in t.nowe_zdarzenia() {
+                    if let Some(zd) = z_hooka(&z) {
+                        t.zdarzenie_agenta(zd);
+                    }
+                    let nazwa = z["hook_event_name"].as_str().unwrap_or("?").to_string();
+                    let szczegol = z["tool_name"].as_str().or(z["source"].as_str()).unwrap_or("");
+                    eprintln!("  zdarzenie: {nazwa} {szczegol}");
+                    zdarzenia.lock().unwrap().push(nazwa);
+                }
+                if let Some(s) = t.ocen(Instant::now()) {
+                    eprintln!("  stan: {s:?}");
+                }
+                if warunek(t, &zdarzenia.lock().unwrap()) {
+                    eprintln!("OK: {opis}");
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(200));
+            }
+            panic!("nie doczekałem się: {opis}\nzdarzenia: {:?}\nekran:\n{}", zdarzenia.lock().unwrap(), t.tekst_ekranu());
+        };
+        let t = start(false);
+        // pierwszy start w nowym katalogu: Claude pyta, czy ufamy katalogowi - zgoda (to też stan „czeka”)
+        czekaj(&t, &|t, z| z.iter().any(|e| e == "SessionStart") || t.tekst_ekranu().to_lowercase().contains("trust"), "start sesji");
+        if t.tekst_ekranu().to_lowercase().contains("trust") {
+            czekaj(&t, &|t, _| t.stan() == Stan::Czeka, "pytanie o zaufanie do katalogu = czeka");
+            // „Yes, I trust this folder” (domyślnie zaznaczone jest „No, exit”); okno przyjmuje klawisze chwilę po narysowaniu
+            std::thread::sleep(Duration::from_millis(1500));
+            t.pisz(b"\x1b[B").unwrap();
+            czekaj(&t, &|t, _| t.tekst_ekranu().contains("❯ Yes"), "zaznaczone „Yes, I trust this folder”");
+            t.pisz(b"\r").unwrap();
+        }
+        czekaj(&t, &|_, z| z.iter().any(|e| e == "SessionStart"), "SessionStart z hooka (hooki z --settings działają)");
+        std::thread::sleep(Duration::from_secs(2));
+        t.pisz("Create a file named a.txt containing the word hello. Use the Write tool. Do nothing else.".as_bytes()).unwrap();
+        std::thread::sleep(Duration::from_millis(500));
+        t.pisz(b"\r").unwrap();
+        czekaj(&t, &|_, z| z.iter().any(|e| e == "UserPromptSubmit"), "UserPromptSubmit");
+        assert_eq!(t.ostatnie_polecenie().is_empty(), false);
+        czekaj(&t, &|t, _| t.stan() == Stan::Czeka, "prośba o zgodę na zapis = czeka");
+        eprintln!("ekran przy prośbie o zgodę:\n{}", crate::stan::dolne(&t.tekst_ekranu(), 12));
+        t.pisz(claude.zgoda.as_deref().unwrap().as_bytes()).unwrap(); // „Zezwól” z Pulpitu
+        czekaj(&t, &|_, z| z.iter().any(|e| e == "PostToolUse"), "PostToolUse po zgodzie");
+        czekaj(&t, &|t, _| t.stan() == Stan::Gotowe, "koniec odpowiedzi = gotowe");
+        assert!(zdarzenia.lock().unwrap().iter().any(|e| e == "Stop"), "Stop z hooka");
+        assert_eq!(std::fs::read_to_string(katalog.join("a.txt")).unwrap_or_default().trim(), "hello");
+        t.zabij();
+        std::thread::sleep(Duration::from_secs(1));
+        // wznowienie po restarcie programu: --resume <ta sama rozmowa>
+        zdarzenia.lock().unwrap().clear();
+        let t = start(true);
+        czekaj(&t, &|_, z| z.iter().any(|e| e == "SessionStart"), "SessionStart po wznowieniu");
+        std::thread::sleep(Duration::from_secs(3));
+        let ekran = t.tekst_ekranu();
+        eprintln!("ekran po wznowieniu:\n{}", crate::stan::dolne(&ekran, 15));
+        assert!(ekran.contains("a.txt"), "wznowiona rozmowa powinna pokazać wcześniejszą wymianę");
+        t.zabij();
+        let _ = std::fs::remove_dir_all(&katalog);
+        let _ = std::fs::remove_file(&plik_zdarzen);
     }
 
     #[test]

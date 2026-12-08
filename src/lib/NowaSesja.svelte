@@ -132,6 +132,9 @@
         {/each}
       </select>
     </label>
+    {#if profile.some((p) => !p.dostepny)}
+      <button type="button" class="link-agenci" onclick={() => ((deck.oknoNowej = false), deck.pokazUstawienia("agenci"))}>{t("Brakuje agenta? Zainstaluj go w „Agentach” →")}</button>
+    {/if}
 
     {#if rodzaj}
       <div class="rzad">
@@ -249,6 +252,8 @@
   input { font-family: var(--mono); }
   input:focus, select:focus { border-color: var(--akcent); }
   select:disabled { opacity: 0.6; }
+  .link-agenci { align-self: flex-start; margin-top: -6px; border: none; background: none; padding: 0; color: var(--akcent-jasny); font-size: 11.5px; cursor: pointer; }
+  .link-agenci:hover { text-decoration: underline; }
   .przelaczniki { display: flex; gap: 8px; }
   .przelacznik { flex-direction: row; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--ramka-jasna); background: #15181b; font-size: 12.5px; color: var(--tekst-2); cursor: pointer; }
   .przelacznik:has(input:checked) { border-color: var(--akcent); background: var(--akcent-tlo); color: var(--akcent-jasny); }
