@@ -79,6 +79,7 @@
         moznaZapisywac = true;
       }
       if (start.widok_pokazowy === "nowa") deck.oknoNowej = true;
+      if (start.widok_pokazowy === "nowa-ssh") (deck.profilNowej = "ssh"), (deck.oknoNowej = true);
       if (start.widok_pokazowy?.startsWith("ustawienia")) {
         deck.pokazUstawienia((start.widok_pokazowy.split(":")[1] ?? "ogolne") as SekcjaUstawien);
       }
@@ -86,6 +87,11 @@
       if (start.widok_pokazowy === "zakoncz")
         setTimeout(() => (pytanieKonca = deck.sesje.filter((s) => s.stan === "pracuje" || s.stan === "czeka").map((s) => s.id)), 5000);
       if (start.widok_pokazowy === "lokalne") deck.wybierzZestaw(deck.zestawy[1].id);
+      // test odświeżania terminali po powrocie z innego zestawu (błąd z 2026-12-09)
+      if (start.widok_pokazowy === "powrot") {
+        setTimeout(() => deck.wybierzZestaw(deck.zestawy[1].id), 3000);
+        setTimeout(() => deck.wybierzZestaw(deck.zestawy[0].id), 5000);
+      }
       // podgląd pliku z projektu pokazowego, np. SWARMDECK_DEMO_WIDOK=podglad:README.md
       if (start.widok_pokazowy?.startsWith("podglad:") && start.katalog_pokazowy) {
         const plik = `${start.katalog_pokazowy}/${start.widok_pokazowy.slice(8)}`;
@@ -112,7 +118,9 @@
     await deck.nowa({ nazwa: "sklep · backend", profil: "udawany", katalog: dom, kolor: k(0), argumenty: ["Dodaj kody rabatowe i testy.", "praca", "900"] });
     await deck.nowa({ nazwa: "sklep · frontend", profil: "udawany", katalog: dom, kolor: k(1), argumenty: ["Pole na kod rabatowy w koszyku.", "pytanie"] });
     await deck.nowa({ nazwa: "sklep · testy e2e", profil: "udawany", katalog: dom, kolor: k(2), argumenty: ["Napisz testy e2e koszyka.", "gotowe", "2"] });
-    await deck.nowa({ nazwa: "sklep · płatności", profil: "udawany", katalog: dom, kolor: k(4), argumenty: ["Dodaj płatność BLIK.", "pytanie"] });
+    // pokazana jako sesja SSH (agent na serwerze) - w nagłówku panelu adres serwera zamiast katalogu
+    await deck.nowa({ nazwa: "serwer · płatności", profil: "udawany", katalog: dom, kolor: k(4), argumenty: ["Dodaj płatność BLIK.", "pytanie"],
+      ssh: { polaczenie: "pokaz", katalog: "~/sklep", agent: "udawany", polecenie: "", adres: "cyryl@192.168.1.20" } });
     await deck.nowa({ nazwa: "sklep · API docs", profil: "udawany", katalog: dom, kolor: k(3), argumenty: ["Opisz API koszyka.", "praca", "900"] });
     // czat z lokalną Ollamą w osobnym zestawie (sama sesja, bez pytania - model nic nie liczy)
     const modele = await api.modele("ollama", "localhost:11434", "").catch(() => [] as string[]);

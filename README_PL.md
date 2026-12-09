@@ -46,6 +46,11 @@ Widzisz, który agent czeka na Twoją odpowiedź, i przechodzisz do niego jednym
   z klikalnymi polami wyboru, strona, obraz.
 
   ![SwarmDeck - podgląd pliku](screenshots/swarmdeck-podglad.png)
+- **Sesje SSH** - wybierz agenta „SSH (zdalny serwer)” i połączenie z listy (host lub IP, port, użytkownik,
+  opcjonalnie klucz; Ustawienia → Połączenia SSH) albo host z Twojego `~/.ssh/config`. Po połączeniu: zwykła
+  powłoka, agent na serwerze (np. Claude Code, z rozpoznawaniem stanu) albo własne polecenie, opcjonalnie
+  w katalogu na serwerze. **Haseł SwarmDeck nie zapisuje** - gdy serwer o nie zapyta, wpisujesz je w terminalu
+  panelu, a sesja pokazuje się jako „czeka”.
 - **Nowa sesja** - wybierasz katalog projektu (systemowe okno wyboru folderu albo jeden z ostatnich),
   agenta, kolor i zestaw.
 - **Zestawy** - zakładki nad panelami (`Ctrl+1..9`), np. jeden na projekt, każdy z własnym układem, panelami
@@ -57,7 +62,7 @@ Widzisz, który agent czeka na Twoją odpowiedź, i przechodzisz do niego jednym
   ![SwarmDeck - Pulpit](screenshots/swarmdeck-pulpit.png)
 - **Jedna sesja** - sesja na cały ekran, z paskiem pozostałych sesji i Zezwól / Odrzuć, gdy czeka.
 - **Powiadomienia na pulpicie**, gdy sesja zaczyna czekać albo kończy pracę (chyba że właśnie na nią patrzysz):
-  co się stało, pytanie agenta albo zadanie, zestaw i agent. Na Linuksie kliknięcie otwiera sesję.
+  co się stało, o co prosi agent albo zadanie, zestaw i agent. Na Linuksie kliknięcie otwiera sesję.
 - **Ikona w zasobniku** z kropką, gdy coś czeka; zamknięcie okna minimalizuje SwarmDeck do zasobnika, więc agenci
   pracują dalej (można wyłączyć). Zakończenie programu przy pracujących agentach pyta, czy na pewno.
 - **Zmiana rozmiaru paneli** - przeciągnij odstęp między panelami, podwójny klik = równe; zapamiętane w zestawie.
@@ -73,6 +78,16 @@ Widzisz, który agent czeka na Twoją odpowiedź, i przechodzisz do niego jednym
 - Claude Code na lokalnym modelu (przez Ollamę albo LiteLLM).
 
 ## Pobieranie
+
+### Instalacja z repozytorium (Debian, Ubuntu i pochodne)
+
+    curl -fsSLo /tmp/cyryllo-archive-keyring.deb https://deb.cyryllo.pl/cyryllo-archive-keyring.deb
+    sudo apt install /tmp/cyryllo-archive-keyring.deb
+    sudo apt update && sudo apt install swarmdeck
+
+Kolejne wersje przychodzą ze zwykłą aktualizacją systemu. Pozostałe programy: https://deb.cyryllo.pl
+
+### Paczki
 
 Paczki są na stronie [Wydania](../../releases): `.deb` dla Debiana 12, Ubuntu 22.04 i nowszych oraz instalator
 dla Windowsa (`.exe`, jeszcze mało sprawdzony). Ollamy i LiteLLM nie ma w paczce - SwarmDeck łączy się z nimi,

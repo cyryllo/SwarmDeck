@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { deck, KOLORY_STANU } from "./deck.svelte";
+  import { deck, KOLORY_STANU, miejsceSesji } from "./deck.svelte";
   import { wepnij } from "./terminale";
   import { t } from "./i18n.svelte";
 
@@ -17,9 +17,6 @@
     if (id && kontener) return wepnij(id, kontener);
   });
 
-  function katalogKrotko(k: string) {
-    return k.replace(/^\/home\/[^/]+/, "~").replace(/^C:\\Users\\[^\\]+/i, "~");
-  }
 
   function zamknij() {
     if (!s) return;
@@ -62,8 +59,12 @@
           {/each}
         </span>
       {/if}
-      <!-- jak w makiecie: gałąź git; bez gita - katalog (pełna ścieżka w dymku) -->
-      <span class="katalog" title={s.katalog}>{galaz ?? katalogKrotko(s.katalog)}</span>
+      <!-- jak w makiecie: gałąź git; bez gita - katalog (pełna ścieżka w dymku); SSH - użytkownik@host:katalog -->
+      {#if s.ssh}
+        <span class="katalog ssh" title={`ssh ${miejsceSesji(s)}`}>{miejsceSesji(s)}</span>
+      {:else}
+        <span class="katalog" title={s.katalog}>{galaz ?? miejsceSesji(s)}</span>
+      {/if}
       <span class="odstep"></span>
       <span class="stan" style:color={KOLORY_STANU[s.stan]} style:border-color={KOLORY_STANU[s.stan] + "55"}>
         {t(s.zakonczona ? "zakończona" : s.stan)}
@@ -135,6 +136,8 @@
     text-overflow: ellipsis;
     min-width: 0;
   }
+  /* SSH: adres serwera jako znaczek - od razu widać, że ten terminal jest zdalny */
+  .katalog.ssh { color: var(--tekst-2); padding: 1px 6px; border-radius: 4px; background: #ffffff10; }
   .model {
     font-family: var(--mono);
     font-size: 11px;

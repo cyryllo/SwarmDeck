@@ -1,6 +1,6 @@
 <script lang="ts">
   // Jedna sesja na cały ekran, bez podziału (przejście z Pulpitu). Pasek z innymi sesjami jest w nagłówku okna.
-  import { deck, KOLORY_STANU, pytanieAgenta } from "./deck.svelte";
+  import { deck, KOLORY_STANU, pytanieAgenta, miejsceSesji } from "./deck.svelte";
   import { wepnij } from "./terminale";
   import { t } from "./i18n.svelte";
 
@@ -13,9 +13,6 @@
     if (s && kontener) return wepnij(s.id, kontener);
   });
 
-  function krotko(k: string) {
-    return k.replace(/^\/home\/[^/]+/, "~");
-  }
 </script>
 
 {#if s}
@@ -23,7 +20,7 @@
     <div class="naglowek" style:--kolor={s.kolor}>
       <span class="kropka" class:pulsuje={s.stan === "pracuje"} style:background={KOLORY_STANU[s.stan]}></span>
       <b>{s.nazwa}</b>
-      <span class="meta">{krotko(s.katalog)}{p?.galaz ? ` · ${p.galaz}` : ""} · {s.model ?? t(profil?.nazwa ?? s.profil)}</span>
+      <span class="meta">{miejsceSesji(s)}{p?.galaz ? ` · ${p.galaz}` : ""} · {s.model ?? t(profil?.nazwa ?? s.profil)}</span>
       <span class="odstep"></span>
       <span class="stan" style:color={KOLORY_STANU[s.stan]} style:border-color={KOLORY_STANU[s.stan] + "55"}>{t(s.zakonczona ? "zakończona" : s.stan)}</span>
     </div>

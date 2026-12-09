@@ -128,6 +128,31 @@ export interface UstawieniaAgentow {
   wlasne: WlasnyAgent[];
 }
 
+/** Zapisane połączenie SSH (bez hasła - tego SwarmDeck nigdy nie zapisuje). Puste pola = domyślne ssh. */
+export interface Polaczenie {
+  id: string;
+  nazwa: string;
+  host: string;
+  port: string;
+  uzytkownik: string;
+  klucz: string;
+}
+
+/** Host z ~/.ssh/config (id „config:<alias>”) i jego adres (HostName). */
+export interface HostConfigu {
+  polaczenie: Polaczenie;
+  adres: string;
+}
+
+/** Co uruchomić na serwerze po połączeniu. */
+export interface SesjaSsh {
+  polaczenie: string;
+  katalog: string;
+  /** Agent na serwerze (id profilu) - jego wzorce rozpoznają stan; null = powłoka albo własne polecenie. */
+  agent: string | null;
+  polecenie: string;
+}
+
 export interface Start {
   katalog_domowy: string;
   tryb_pokazowy: boolean;
@@ -139,6 +164,8 @@ export const api = {
   start: () => invoke<Start>("start"),
   profile: () => invoke<ProfilAgenta[]>("profile"),
   zrodla: () => invoke<Zrodlo[]>("zrodla"),
+  polaczeniaSsh: () => invoke<{ zapisane: Polaczenie[]; z_configu: HostConfigu[] }>("polaczenia_ssh"),
+  zapiszPolaczeniaSsh: (lista: Polaczenie[]) => invoke<void>("zapisz_polaczenia_ssh", { lista }),
   ostatnieKatalogi: () => invoke<string[]>("ostatnie_katalogi"),
   wczytajStan: () => invoke<string | null>("wczytaj_stan"),
   zapiszStan: (stan: string) => invoke<void>("zapisz_stan", { stan }),
@@ -186,6 +213,7 @@ export const api = {
     sesjaAgenta?: string;
     wznow?: boolean;
     dostep?: Przelaczniki;
+    ssh?: SesjaSsh;
     naWyjscie: (dane: Uint8Array) => void;
   }) => {
     const wyjscie = new Channel<ArrayBuffer | Uint8Array | number[]>();
@@ -193,7 +221,7 @@ export const api = {
     return invoke<void>("uruchom_sesje", {
       id: a.id, profil: a.profil, argumenty: a.argumenty, katalog: a.katalog,
       kolumny: a.kolumny, wiersze: a.wiersze, czat: a.czat ?? null,
-      sesjaAgenta: a.sesjaAgenta ?? null, wznow: !!a.wznow, dostep: a.dostep ?? null, wyjscie,
+      sesjaAgenta: a.sesjaAgenta ?? null, wznow: !!a.wznow, dostep: a.dostep ?? null, ssh: a.ssh ?? null, wyjscie,
     });
   },
   pisz: (id: string, dane: string) => invoke<void>("pisz", { id, dane }),

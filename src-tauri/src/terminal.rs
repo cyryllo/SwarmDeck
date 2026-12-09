@@ -30,6 +30,8 @@ pub struct Terminal {
     zdarzenia: Mutex<Option<(PathBuf, u64)>>,
     /// Ostatni komunikat agenta (np. czego dotyczy prośba o zgodę) - do powiadomień i Pulpitu.
     komunikat: Mutex<Option<String>>,
+    /// Sesja SSH: katalog to tylko lokalny katalog startowy - bez gałęzi git i drzewa zmienionych plików.
+    zdalna: std::sync::atomic::AtomicBool,
 }
 
 /// Co użytkownik wpisuje - żeby Pulpit pokazał ostatnie zadanie sesji („Dodaj kody rabatowe...”).
@@ -116,6 +118,7 @@ impl Terminal {
             okresy_pracy: Mutex::new(vec![]),
             zdarzenia: Mutex::new(None),
             komunikat: Mutex::new(None),
+            zdalna: Default::default(),
         });
 
         let tt = t.clone();
@@ -174,6 +177,14 @@ impl Terminal {
     }
 
     /// Od teraz czytaj zdarzenia agenta z tego pliku (hooki).
+    pub fn ustaw_zdalna(&self) {
+        self.zdalna.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    pub fn zdalna(&self) -> bool {
+        self.zdalna.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
     pub fn ustaw_plik_zdarzen(&self, plik: PathBuf) {
         *self.zdarzenia.lock().unwrap() = Some((plik, 0));
     }
@@ -309,6 +320,35 @@ mod testy {
         // nowe polecenie od użytkownika - znów praca, tym razem z pytaniem (scenariusz pętli)
         t.pisz(b"jeszcze raz\r").unwrap();
         czekaj_na(&t, Stan::Czeka, s);
+        t.zabij();
+    }
+
+    /// Prawdziwe ssh do lokalnego serwera (jeśli działa): pytanie o klucz hosta i o hasło = czeka. Hasła nie wpisujemy.
+    /// `cargo test ssh_na_zywo -- --ignored`
+    #[test]
+    #[ignore]
+    fn ssh_na_zywo_pytanie_o_haslo_to_czeka() {
+        let ssh = wbudowane().into_iter().find(|p| p.id == "ssh").unwrap();
+        let polaczenie = crate::ssh::Polaczenie { host: "localhost".into(), ..Default::default() };
+        let mut arg = vec!["-o", "UserKnownHostsFile=/dev/null", "-o", "StrictHostKeyChecking=ask", "-o", "PubkeyAuthentication=no", "-o", "PreferredAuthentications=password"]
+            .into_iter().map(String::from).collect::<Vec<_>>();
+        arg.extend(crate::ssh::argumenty(&polaczenie, None, None));
+        let profil = crate::ssh::profil_zdalny(&ssh, None, arg);
+        let t = Terminal::uruchom(
+            Uruchomienie { profil: &profil, dodatkowe_argumenty: &[], katalog: Path::new("/tmp"), kolumny: 100, wiersze: 24, zmienne: &[] },
+            |_| {},
+            |_| {},
+        )
+        .unwrap();
+        let s = Duration::from_secs(10);
+        czekaj_na(&t, Stan::Czeka, s);
+        assert!(t.tekst_ekranu().contains("(yes/no"), "{}", t.tekst_ekranu());
+        t.pisz(b"yes\r").unwrap();
+        // po odpowiedzi pytanie o klucz zostaje wyżej - czeka gaśnie, potem serwer pyta o hasło: znowu czeka
+        std::thread::sleep(Duration::from_millis(300));
+        czekaj_na(&t, Stan::Czeka, s);
+        assert!(t.tekst_ekranu().to_lowercase().contains("password"), "{}", t.tekst_ekranu());
+        eprintln!("ekran:\n{}", t.tekst_ekranu().trim_end());
         t.zabij();
     }
 

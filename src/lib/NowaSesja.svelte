@@ -1,14 +1,15 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import { open } from "@tauri-apps/plugin-dialog";
-  import { api, type ProfilAgenta, type Zrodlo } from "./api";
-  import { deck, KOLORY_SESJI } from "./deck.svelte";
+  import { api, type HostConfigu, type Polaczenie, type ProfilAgenta, type Zrodlo } from "./api";
+  import { adresPolaczenia, deck, KOLORY_SESJI } from "./deck.svelte";
   import { t } from "./i18n.svelte";
 
   let { profile, katalogDomowy }: { profile: ProfilAgenta[]; katalogDomowy: string } = $props();
 
   // Wartości startowe formularza - świadomie tylko raz, przy otwarciu okna.
-  let profil = $state(untrack(() => profile.find((p) => p.dostepny)?.id ?? profile[0]?.id ?? ""));
+  let profil = $state(untrack(() => (deck.profilNowej && profile.some((p) => p.id === deck.profilNowej) ? deck.profilNowej : null) ?? profile.find((p) => p.dostepny)?.id ?? profile[0]?.id ?? ""));
+  deck.profilNowej = null;
   // Katalog projektu trzeba wybrać świadomie (prośba użytkownika) - nie podstawiamy domyślnego.
   let katalog = $state("");
   let ostatnie = $state<string[]>([]);
@@ -29,11 +30,35 @@
   let dostep = $state({ pliki: true, terminal: false, internet: false });
   let bezPiaskownicy = $state<string | null>(null);
 
+  // SSH: połączenie z listy (zapisane + hosty z ~/.ssh/config), co uruchomić na serwerze i gdzie. Haseł nie zapisujemy.
+  let zapisane = $state<Polaczenie[]>([]);
+  let zConfigu = $state<HostConfigu[]>([]);
+  let polaczenie = $state("");
+  let dodawanie = $state(false);
+  let polaczeniaWczytane = $state(false);
+  let nowe = $state<Polaczenie>({ id: "", nazwa: "", host: "", port: "22", uzytkownik: "", klucz: "" });
+  /** "" = zwykła powłoka, "agent:<id>" = agent na serwerze, "wlasne" = własne polecenie. */
+  let poPolaczeniu = $state("");
+  let polecenieZdalne = $state("");
+  let katalogZdalny = $state("");
+
   const wybrany = $derived(profile.find((p) => p.id === profil));
+  const ssh = $derived(profil === "ssh");
+  const wszystkiePolaczenia = $derived([
+    ...zapisane.map((p) => ({ p, adres: adresPolaczenia(p), configu: false })),
+    // host z configu już dodany do listy (ten sam alias) - nie dublujemy
+    ...zConfigu.filter((h) => !zapisane.some((z) => z.host === h.polaczenie.host)).map((h) => ({ p: h.polaczenie, adres: adresPolaczenia({ ...h.polaczenie, host: h.adres }), configu: true })),
+  ]);
+  const wybranePolaczenie = $derived(wszystkiePolaczenia.find((x) => x.p.id === polaczenie));
+  // agenci, których można uruchomić na serwerze (konsolowi; czat SwarmDecka działa tylko lokalnie)
+  const agenciZdalni = $derived(profile.filter((p) => !p.czat && !["powloka", "ssh", "udawany"].includes(p.id)));
+  const agentZdalny = $derived(poPolaczeniu.startsWith("agent:") ? poPolaczeniu.slice(6) : null);
   const rodzaj = $derived(wybrany?.czat ?? null);
   const znaneAdresy = $derived(zrodla.filter((z) => z.rodzaj === rodzaj));
   const domyslnaNazwa = $derived(
-    rodzaj
+    ssh
+      ? [wybranePolaczenie?.p.nazwa ?? "SSH", agentZdalny && t(profile.find((p) => p.id === agentZdalny)?.nazwa ?? "").split(" ")[0]].filter(Boolean).join(" · ")
+      : rodzaj
       ? `${model || t("model")} · ${rodzaj === "litellm" ? "LiteLLM" : "Ollama"}`
       : katalog.trim()
         ? `${katalog.replace(/[\\/]+$/, "").split(/[\\/]/).pop()} · ${t(wybrany?.nazwa ?? "").split(" ")[0]}`
@@ -41,11 +66,20 @@
   );
   // Czat bez plików i terminala nie potrzebuje projektu - bez wybranego katalogu startuje w katalogu domowym.
   const katalogPotrzebny = $derived(!rodzaj || dostep.pliki || dostep.terminal);
-  const mozna = $derived(!!wybrany?.dostepny && (!!katalog.trim() || !katalogPotrzebny) && (!rodzaj || (!!adres.trim() && !!model)));
+  const mozna = $derived(
+    !!wybrany?.dostepny &&
+      (ssh ? !!wybranePolaczenie && !dodawanie && (poPolaczeniu !== "wlasne" || !!polecenieZdalne.trim()) : (!!katalog.trim() || !katalogPotrzebny) && (!rodzaj || (!!adres.trim() && !!model))),
+  );
 
   onMount(async () => {
     api.ostatnieKatalogi().then((k) => (ostatnie = k)).catch(() => {});
     api.piaskownica().then((p) => (bezPiaskownicy = p)).catch(() => {});
+    api.polaczeniaSsh().then((l) => {
+      zapisane = l.zapisane;
+      zConfigu = l.z_configu;
+      polaczenie = wszystkiePolaczenia[0]?.p.id ?? "";
+      polaczeniaWczytane = true;
+    }).catch(() => {});
     zrodla = await api.zrodla().catch(() => []);
     if (rodzaj) wypelnijZeZrodla();
   });
@@ -89,12 +123,29 @@
     }
   }
 
+  // bez żadnego połączenia od razu formularz dodawania
+  $effect(() => {
+    if (ssh && polaczeniaWczytane && !wszystkiePolaczenia.length) untrack(() => (dodawanie = true));
+  });
+
+  async function zapiszPolaczenie() {
+    if (!nowe.host.trim()) return;
+    const p: Polaczenie = { ...nowe, id: `p${Date.now().toString(36)}`, nazwa: nowe.nazwa.trim() || nowe.host.trim(), host: nowe.host.trim(), port: nowe.port.trim(), uzytkownik: nowe.uzytkownik.trim(), klucz: nowe.klucz.trim() };
+    zapisane = [...zapisane, p];
+    await api.zapiszPolaczeniaSsh($state.snapshot(zapisane)).catch(() => {});
+    polaczenie = p.id;
+    dodawanie = false;
+    nowe = { id: "", nazwa: "", host: "", port: "22", uzytkownik: "", klucz: "" };
+  }
+
   async function wybierzKatalog() {
     const k = await open({ directory: true, title: t("Katalog projektu"), defaultPath: katalog.trim() || ostatnie[0] || katalogDomowy });
     if (typeof k === "string") katalog = k;
   }
 
   const nazwaKatalogu = $derived(katalog.trim().replace(/[\\/]+$/, "").split(/[\\/]/).pop() || "");
+  /** Nazwa nowego zestawu: katalog projektu albo (SSH) nazwa połączenia. */
+  const nazwaNowego = $derived(ssh ? (wybranePolaczenie?.p.nazwa ?? "") : nazwaKatalogu);
 
   function krotko(k: string) {
     return k.replace(/^\/home\/[^/]+/, "~");
@@ -109,9 +160,12 @@
       profil,
       katalog: katalog.trim() || katalogDomowy,
       kolor,
-      zestaw: zestaw === "+" ? `+${nazwaKatalogu || t("Nowy zestaw")}` : zestaw,
+      zestaw: zestaw === "+" ? `+${(ssh ? wybranePolaczenie?.p.nazwa : nazwaKatalogu) || t("Nowy zestaw")}` : zestaw,
       czat: rodzaj ? { adres: adres.trim(), klucz: rodzaj === "litellm" ? klucz.trim() : "", model } : undefined,
       dostep: rodzaj ? { ...dostep, terminal: dostep.terminal && !bezPiaskownicy } : undefined,
+      ssh: ssh && wybranePolaczenie
+        ? { polaczenie: wybranePolaczenie.p.id, katalog: katalogZdalny.trim(), agent: agentZdalny, polecenie: poPolaczeniu === "wlasne" ? polecenieZdalne.trim() : "", adres: wybranePolaczenie.adres }
+        : undefined,
     });
   }
 </script>
@@ -179,6 +233,63 @@
       </div>
     {/if}
 
+    {#if ssh}
+      <div class="pole">
+        <span>{t("Połączenie")}</span>
+        <div class="rzad">
+          <select class="rosnie" bind:value={polaczenie} disabled={!wszystkiePolaczenia.length}>
+            {#each wszystkiePolaczenia as x (x.p.id)}
+              <option value={x.p.id}>{x.p.nazwa}{x.configu ? t("  (z ~/.ssh/config)") : ""}</option>
+            {/each}
+          </select>
+          <button type="button" class="drugi wybierz" title={t("Dodaj nowe połączenie")} onclick={() => (dodawanie = !dodawanie)}>{t("+ Dodaj")}</button>
+        </div>
+        {#if wybranePolaczenie && !dodawanie}
+          <span class="adres-ssh">{wybranePolaczenie.adres}{wybranePolaczenie.p.klucz ? `  ·  ${t("klucz")} ${wybranePolaczenie.p.klucz.split(/[\\/]/).pop()}` : ""}</span>
+        {/if}
+        {#if dodawanie}
+          <div class="dodawanie">
+            <div class="siatka2">
+              <label><span>{t("Nazwa")}</span><input bind:value={nowe.nazwa} spellcheck="false" placeholder={nowe.host || t("np. Serwer domowy")} /></label>
+              <label><span>{t("Host lub IP")}</span><input bind:value={nowe.host} spellcheck="false" placeholder="192.168.1.20" /></label>
+            </div>
+            <div class="siatka3">
+              <label><span>{t("Port")}</span><input bind:value={nowe.port} spellcheck="false" placeholder="22" /></label>
+              <label><span>{t("Użytkownik")}</span><input bind:value={nowe.uzytkownik} spellcheck="false" /></label>
+              <label><span>{t("Klucz (opcjonalnie)")}</span><input bind:value={nowe.klucz} spellcheck="false" placeholder="~/.ssh/id_ed25519" /></label>
+            </div>
+            <div class="klodka">
+              <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
+              {t("Hasła SwarmDeck nie zapisuje. Jeśli serwer o nie zapyta, wpiszesz je w terminalu (np. z Bitwardena).")}
+            </div>
+            <div class="przyciski-male">
+              {#if wszystkiePolaczenia.length}<button type="button" class="drugi" onclick={() => (dodawanie = false)}>{t("Anuluj")}</button>{/if}
+              <button type="button" class="glowny" disabled={!nowe.host.trim()} onclick={zapiszPolaczenie}>{t("Zapisz połączenie")}</button>
+            </div>
+          </div>
+        {/if}
+      </div>
+      <div class="siatka2">
+        <label>
+          <span>{t("Po połączeniu")}</span>
+          <select bind:value={poPolaczeniu}>
+            <option value="">{t("Zwykła powłoka")}</option>
+            {#each agenciZdalni as a (a.id)}<option value="agent:{a.id}">{t("Uruchom agenta: {agent}", { agent: t(a.nazwa) })}</option>{/each}
+            <option value="wlasne">{t("Własne polecenie…")}</option>
+          </select>
+        </label>
+        <label>
+          <span>{t("Katalog na serwerze (opcjonalnie)")}</span>
+          <input bind:value={katalogZdalny} spellcheck="false" placeholder="~/projekty/sklep" />
+        </label>
+      </div>
+      {#if poPolaczeniu === "wlasne"}
+        <label>
+          <span>{t("Polecenie na serwerze")}</span>
+          <input bind:value={polecenieZdalne} spellcheck="false" placeholder="htop" />
+        </label>
+      {/if}
+    {:else}
     <div class="pole">
       <span>{t("Katalog projektu")}{katalogPotrzebny ? "" : t(" (niekonieczny dla czatu)")}</span>
       <div class="rzad">
@@ -193,6 +304,7 @@
         </div>
       {/if}
     </div>
+    {/if}
     <label>
       <span>{t("Nazwa")}</span>
       <input bind:value={nazwa} placeholder={domyslnaNazwa} spellcheck="false" />
@@ -201,7 +313,7 @@
       <span>{t("Zestaw (karta nad panelami)")}</span>
       <select bind:value={zestaw}>
         {#each deck.zestawy as z (z.id)}<option value={z.id}>{z.nazwa}</option>{/each}
-        <option value="+">{t("+ Nowy zestaw")}{nazwaKatalogu ? ` „${nazwaKatalogu}”` : ""}</option>
+        <option value="+">{t("+ Nowy zestaw")}{nazwaNowego ? ` „${nazwaNowego}”` : ""}</option>
       </select>
     </label>
     <div class="pole">
@@ -214,7 +326,7 @@
     </div>
     <div class="przyciski">
       <button type="button" class="drugi" onclick={() => (deck.oknoNowej = false)}>{t("Anuluj")}</button>
-      <button type="submit" class="glowny" disabled={!mozna}>{t("Uruchom")}</button>
+      <button type="submit" class="glowny" disabled={!mozna}>{ssh ? t("Połącz") : t("Uruchom")}</button>
     </div>
   </form>
 </div>
@@ -282,6 +394,15 @@
   .kolory { display: flex; gap: 6px; }
   .kolor { width: 22px; height: 22px; border-radius: 6px; border: 2px solid transparent; cursor: pointer; }
   .kolor.wybrany { border-color: var(--tekst); }
+  .adres-ssh { color: #a3abb5; font-family: var(--mono); font-size: 11.5px; }
+  .dodawanie { border: 1px solid var(--akcent); border-radius: 9px; padding: 12px; display: flex; flex-direction: column; gap: 10px; background: #1f2830; }
+  .siatka2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .siatka3 { display: grid; grid-template-columns: 70px 1fr 1.3fr; gap: 10px; }
+  .siatka2 > label, .siatka3 > label { min-width: 0; }
+  .klodka { display: flex; align-items: center; gap: 8px; color: #f0d29a; font-size: 11.5px; line-height: 1.4; }
+  .klodka svg { flex: none; fill: none; stroke: var(--bursztyn, #f0b453); stroke-width: 2; }
+  .przyciski-male { display: flex; justify-content: flex-end; gap: 8px; }
+  .przyciski-male button { height: 28px; padding: 0 12px; border-radius: 6px; font-size: 12px; cursor: pointer; }
   .przyciski { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
   .przyciski button { height: 32px; padding: 0 14px; border-radius: 7px; font-size: 12.5px; cursor: pointer; }
   .drugi { border: 1px solid var(--ramka-jasna); background: #2c3138; }

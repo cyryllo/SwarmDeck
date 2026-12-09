@@ -1,7 +1,7 @@
 <script lang="ts">
   // Pulpit: kafelki WSZYSTKICH sesji (ze wszystkich zestawów) - najpierw czekające.
   import type { StanSesji } from "./api";
-  import { deck, KOLEJNOSC_STANOW, KOLORY_STANU, opisCzasu } from "./deck.svelte";
+  import { deck, KOLEJNOSC_STANOW, KOLORY_STANU, opisCzasu, miejsceSesji } from "./deck.svelte";
   import { t } from "./i18n.svelte";
 
   let filtr = $state<StanSesji | null>(null);
@@ -18,9 +18,6 @@
       .sort((a, b) => KOLEJNOSC_STANOW.indexOf(a.stan) - KOLEJNOSC_STANOW.indexOf(b.stan) || a.odKiedy - b.odKiedy),
   );
 
-  function krotko(k: string) {
-    return k.replace(/^\/home\/[^/]+/, "~");
-  }
 </script>
 
 <main>
@@ -52,7 +49,7 @@
             <span class="stan" style:color={KOLORY_STANU[s.stan]} style:border-color={KOLORY_STANU[s.stan] + "55"}>{t(s.zakonczona ? "zakończona" : s.stan)}</span>
           </div>
           <div class="meta">
-            {krotko(s.katalog)}{p?.galaz ? ` · ${p.galaz}` : ""} · {s.model ?? t(profil?.nazwa ?? s.profil)} · {opisCzasu(s, teraz)}
+            {miejsceSesji(s)}{p?.galaz ? ` · ${p.galaz}` : ""} · {s.model ?? t(profil?.nazwa ?? s.profil)} · {opisCzasu(s, teraz)}
           </div>
           <div class="zadanie">{p?.polecenie || t("(brak zadania)")}</div>
           <!-- Ostatnie wiersze ekranu: kroki agenta albo (gdy czeka) jego pytanie. -->

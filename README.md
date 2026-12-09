@@ -49,6 +49,11 @@ You can see which agent is waiting for your answer and jump straight to it.
   editor, changes (git diff), Markdown with clickable checkboxes, web page, image.
 
   ![SwarmDeck - file preview](screenshots/swarmdeck-podglad.png)
+- **SSH sessions** - pick "SSH (remote server)" as the agent and choose a saved connection (host or IP, port,
+  user, optional key; Settings → SSH connections) or a host from your `~/.ssh/config`. After connecting:
+  a plain shell, an agent on the server (e.g. Claude Code, with its own state detection) or your own command,
+  optionally in a folder on the server. **Passwords are never saved** - when the server asks for one, you type
+  it in the panel's terminal and the session shows as waiting.
 - **New session** - pick the project folder (system folder dialog or one of the recent folders),
   the agent, a color and a set.
 - **Sets** - tabs above the panels (`Ctrl+1..9`), e.g. one per project, each with its own layout, panels
@@ -61,7 +66,7 @@ You can see which agent is waiting for your answer and jump straight to it.
 - **Single session view** - one session on the whole screen, with a bar of the other sessions and
   Allow / Deny when it is waiting.
 - **Desktop notifications** when a session starts waiting or finishes (unless you are looking at it):
-  what happened, the agent's question or task, the set and the agent. On Linux a click opens the session.
+  what happened, what the agent asks about or the task, the set and the agent. On Linux a click opens the session.
 - **Tray icon** with a dot when something is waiting; closing the window minimizes SwarmDeck to the tray
   so the agents keep working (can be turned off). Quitting while agents are working asks first.
 - **Resizable panels** - drag the gaps between panels, double-click for equal sizes; remembered per set.
@@ -77,6 +82,16 @@ You can see which agent is waiting for your answer and jump straight to it.
 - Claude Code on a local model (through Ollama or LiteLLM).
 
 ## Download
+
+### Install from the APT repository (Debian, Ubuntu and derivatives)
+
+    curl -fsSLo /tmp/cyryllo-archive-keyring.deb https://deb.cyryllo.pl/cyryllo-archive-keyring.deb
+    sudo apt install /tmp/cyryllo-archive-keyring.deb
+    sudo apt update && sudo apt install swarmdeck
+
+Updates arrive with regular system updates. Other programs: https://deb.cyryllo.pl
+
+### Packages
 
 Packages are on the [Releases](../../releases) page: a `.deb` for Debian 12, Ubuntu 22.04 and newer, and an
 installer for Windows (`.exe`, not tested much yet). Ollama and LiteLLM are not bundled - SwarmDeck connects

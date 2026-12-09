@@ -94,7 +94,15 @@ export function wepnij(id: string, kontener: HTMLElement): () => void {
   });
   obserwator.observe(kontener);
   dopasuj();
+  // Po ponownym wpięciu (powrót z innego zestawu / widoku) renderer WebGL ma pusty obraz i rysuje dopiero przy zmianie
+  // treści albo ruchu myszy - terminal bez ruchu (np. agent czekający na polecenie) byłby pusty. Wymuś przerysowanie.
+  const przerysuj = () => w.term.refresh(0, w.term.rows - 1);
+  const ramkaRysowania = requestAnimationFrame(() => {
+    dopasuj();
+    przerysuj();
+  });
   return () => {
+    cancelAnimationFrame(ramkaRysowania);
     obserwator.disconnect();
     cancelAnimationFrame(ramka);
     if (w.el.parentElement === kontener) kontener.removeChild(w.el);

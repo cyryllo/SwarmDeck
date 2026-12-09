@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>SwarmDeck - połączenia SSH</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#1b1e22}
+button{font-family:inherit}
+input{font-family:'JetBrains Mono',monospace}
+</style>
+</helmet>
+<div style="width: 1600px; height: 900px; box-sizing: border-box; display: flex; flex-direction: column; background: #1b1e22; color: #e8eaed; font-family: Inter, system-ui, sans-serif; font-size: 13px; overflow: hidden">
+
+<header style="height: 48px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 14px; border-bottom: 1px solid #2c3138; background: #202429">
+<div style="display: flex; align-items: center; gap: 8px; width: 160px">
+<div style="width: 28px; height: 28px; border-radius: 7px; background: #1d3a4f; display: grid; place-items: center; color: #7cc8f0">
+<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" style="fill: none; stroke: currentColor; stroke-width: 2"><rect x="3" y="4" width="8" height="16" rx="1.5"/><rect x="13" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="13" width="8" height="7" rx="1.5"/></svg></div>
+<b style="font-size: 14px">SwarmDeck</b>
+</div>
+<span style="display: flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 7px; border: 1px solid #3a4048; background: #2c3138; font-size: 12.5px">Pulpit</span>
+<span style="display: flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 7px; border: 1px solid #3a4048; background: #2c3138; font-size: 12.5px">Panele</span>
+<div style="flex: 1"></div>
+<span aria-label="Ustawienia" style="width: 32px; height: 32px; border-radius: 7px; background: #1d3a4f; color: #7cc8f0; display: grid; place-items: center"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" style="fill: none; stroke: currentColor; stroke-width: 2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></span>
+<span style="height: 32px; padding: 0 14px; border-radius: 7px; background: #3daee9; color: #0b1a24; font-weight: 700; font-size: 12.5px; display: flex; align-items: center">+ Nowa sesja</span>
+</header>
+
+<div style="flex: 1; min-height: 0; display: flex">
+<nav aria-label="Ustawienia" style="width: 200px; flex: none; padding: 16px 10px; background: #202429; border-right: 1px solid #2c3138; display: flex; flex-direction: column; gap: 2px; box-sizing: border-box">
+<b style="margin: 2px 8px 12px; font-size: 15px">Ustawienia</b>
+<sc-for list="{{sekcje}}" as="x" hint-placeholder-count="6">
+<span style="{{x.styl}}">{{x.nazwa}}</span>
+</sc-for>
+</nav>
+
+<main style="flex: 1; min-width: 0; padding: 24px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; max-width: 980px">
+<div style="display: flex; align-items: flex-end; gap: 12px">
+<div style="flex: 1">
+<h1 style="margin: 0; font-size: 22px">Połączenia SSH</h1>
+<p style="margin: 4px 0 0; color: #a3abb5">Serwery, z którymi łączysz się w panelach. Wybierasz je w „Nowej sesji” (SSH).</p>
+</div>
+<button type="button" onClick="{{dodaj}}" style="height: 32px; padding: 0 14px; border-radius: 7px; border: none; background: #3daee9; color: #0b1a24; font-weight: 700; font-size: 12.5px">+ Dodaj połączenie</button>
+</div>
+
+<div style="display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 8px; border: 1px solid #8a6a33; background: #2a2620; color: #f0d29a; font-size: 12px"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" style="flex: none; fill: none; stroke: #f0b453; stroke-width: 2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Hasła SwarmDeck nie zapisuje. Logowanie kluczem albo przez agenta SSH działa samo; o hasło zapyta serwer w terminalu panelu - sesja pokaże się wtedy jako „czeka”.</div>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<sc-for list="{{lista}}" as="p" hint-placeholder-count="3">
+<div style="{{p.styl}}">
+<span style="{{p.stylZnaku}}"></span>
+<span style="width: 170px; font-weight: 600">{{p.nazwa}}</span>
+<span style="flex: 1; min-width: 0; color: #a3abb5; font-family: 'JetBrains Mono', monospace; font-size: 12px">{{p.adres}}</span>
+<span style="width: 160px; color: #8a929c; font-size: 11.5px">{{p.uzycie}}</span>
+<button type="button" onClick="{{p.edytuj}}" style="height: 28px; padding: 0 12px; border-radius: 6px; border: 1px solid #3a4048; background: #2c3138; color: #e8eaed; font-size: 12px">Edytuj</button>
+<button type="button" onClick="{{p.usun}}" style="{{p.stylUsun}}">{{p.napisUsun}}</button>
+</div>
+<sc-if value="{{p.edytowane}}" hint-placeholder-val="{{ false }}">
+<div style="margin: -2px 0 4px 14px; padding: 12px; border-radius: 9px; border: 1px solid #3daee9; background: #1f2830; display: grid; grid-template-columns: 1.2fr 1.4fr 80px 1fr 1.4fr auto; gap: 10px; align-items: end">
+<label style="display: flex; flex-direction: column; gap: 5px"><span style="color: #8a929c; font-size: 11.5px">Nazwa</span><input value="{{p.nazwa}}" style="height: 30px; padding: 0 8px; border-radius: 6px; border: 1px solid #3a4048; background: #15181b; color: #e8eaed; font-size: 12px"></label>
+<label style="display: flex; flex-direction: column; gap: 5px"><span style="color: #8a929c; font-size: 11.5px">Host lub IP</span><input value="{{p.host}}" style="height: 30px; padding: 0 8px; border-radius: 6px; border: 1px solid #3a4048; background: #15181b; color: #e8eaed; font-size: 12px"></label>
+<label style="display: flex; flex-direction: column; gap: 5px"><span style="color: #8a929c; font-size: 11.5px">Port</span><input value="{{p.port}}" style="height: 30px; padding: 0 8px; border-radius: 6px; border: 1px solid #3a4048; background: #15181b; color: #e8eaed; font-size: 12px"></label>
+<label style="display: flex; flex-direction: column; gap: 5px"><span style="color: #8a929c; font-size: 11.5px">Użytkownik</span><input value="{{p.uzytkownik}}" style="height: 30px; padding: 0 8px; border-radius: 6px; border: 1px solid #3a4048; background: #15181b; color: #e8eaed; font-size: 12px"></label>
+<label style="display: flex; flex-direction: column; gap: 5px"><span style="color: #8a929c; font-size: 11.5px">Klucz (opcjonalnie)</span><input value="{{p.klucz}}" placeholder="~/.ssh/id_ed25519" style="height: 30px; padding: 0 8px; border-radius: 6px; border: 1px solid #3a4048; background: #15181b; color: #e8eaed; font-size: 12px"></label>
+<button type="button" onClick="{{zamknijEdycje}}" style="height: 30px; padding: 0 12px; border-radius: 6px; border: none; background: #3daee9; color: #0b1a24; font-weight: 700; font-size: 12px">Zapisz</button>
+</div>
+</sc-if>
+</sc-for>
+</div>
+
+<div style="color: #8a929c; font-size: 11px; font-weight: 600; letter-spacing: .04em; margin-top: 10px">Z PLIKU ~/.ssh/config</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<sc-for list="{{zConfigu}}" as="c" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; gap: 12px; padding: 9px 12px; border-radius: 9px; background: #22262b; border: 1px dashed #3a4048">
+<span style="width: 170px; color: #c9cfd6">{{c.nazwa}}</span>
+<span style="flex: 1; color: #8a929c; font-family: 'JetBrains Mono', monospace; font-size: 12px">{{c.adres}}</span>
+<span style="color: #6b737d; font-size: 11.5px">widać w „Nowej sesji” - ustawienia z ~/.ssh/config</span>
+<button type="button" onClick="{{c.dodaj}}" style="height: 28px; padding: 0 12px; border-radius: 6px; border: 1px solid #3a4048; background: #2c3138; color: #e8eaed; font-size: 12px">Dodaj do listy</button>
+</div>
+</sc-for>
+</div>
+<p style="margin: 4px 0 0; color: #6b737d; font-size: 11.5px">Dane przykładowe. Połączenie = `ssh -p PORT użytkownik@host` w terminalu panelu; ~/.ssh/config SwarmDeck tylko czyta.</p>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1600,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { edytowane: -1, usuwane: -1, dodatkowe: [] };
+  }
+  renderVals() {
+    const s = this.state;
+    const L = [
+      { nazwa: "Serwer domowy", host: "192.168.1.20", port: "22", uzytkownik: "cyryl", klucz: "", uzycie: "2 sesje teraz", kolor: "#60a5fa" },
+      { nazwa: "GPU (Ollama)", host: "10.0.0.7", port: "2222", uzytkownik: "cyryl", klucz: "~/.ssh/id_ed25519", uzycie: "nieużywane", kolor: "#a3e635" },
+    ].concat(s.dodatkowe);
+    return {
+      sekcje: ["Ogólne", "Agenci", "Połączenia SSH", "Internet", "O programie", "Wesprzyj"].map((n) => ({ nazwa: n,
+        styl: "display: block; height: 30px; line-height: 30px; padding: 0 10px; border-radius: 6px; font-size: 12.5px; " + (n === "Połączenia SSH" ? "background: #1d3a4f; color: #7cc8f0; font-weight: 600" : "color: #c9cfd6") })),
+      lista: L.map((p, i) => ({
+        nazwa: p.nazwa, host: p.host, port: p.port, uzytkownik: p.uzytkownik, klucz: p.klucz, uzycie: p.uzycie,
+        adres: p.uzytkownik + "@" + p.host + "  ·  port " + p.port + (p.klucz ? "  ·  klucz " + p.klucz.split("/").pop() : ""),
+        edytowane: s.edytowane === i,
+        stylZnaku: "width: 4px; height: 26px; border-radius: 2px; flex: none; background: " + p.kolor,
+        styl: "display: flex; align-items: center; gap: 12px; padding: 9px 12px; border-radius: 9px; background: #262a30; border: 1px solid " + (s.edytowane === i ? "#3daee9" : "#353b43"),
+        napisUsun: s.usuwane === i ? "Na pewno?" : "Usuń",
+        stylUsun: "height: 28px; padding: 0 12px; border-radius: 6px; font-size: 12px; color: #f47c84; border: 1px solid #6b3a3f; background: " + (s.usuwane === i ? "#3a1d21" : "transparent"),
+        edytuj: () => this.setState({ edytowane: s.edytowane === i ? -1 : i, usuwane: -1 }),
+        usun: () => this.setState({ usuwane: s.usuwane === i ? -1 : i }),
+      })),
+      zConfigu: [{ nazwa: "vps", adres: "root@vps.example.pl" }, { nazwa: "github.com", adres: "git@github.com  ·  klucz id_ed25519_github" }].map((c) => ({ nazwa: c.nazwa, adres: c.adres,
+        dodaj: () => this.setState({ dodatkowe: s.dodatkowe.concat([{ nazwa: c.nazwa, host: c.adres.split("@").pop().split(" ")[0], port: "22", uzytkownik: c.adres.split("@")[0], klucz: "", uzycie: "nieużywane", kolor: "#8a929c" }]) }) })),
+      dodaj: () => this.setState({ dodatkowe: s.dodatkowe.concat([{ nazwa: "Nowe połączenie", host: "", port: "22", uzytkownik: "", klucz: "", uzycie: "nieużywane", kolor: "#facc15" }]), edytowane: L.length }),
+      zamknijEdycje: () => this.setState({ edytowane: -1 }),
+    };
+  }
+}
+</script>
+</body>
+</html>

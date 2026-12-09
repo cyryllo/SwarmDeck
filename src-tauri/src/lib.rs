@@ -5,6 +5,7 @@ mod git;
 mod jezyk;
 mod pliki;
 mod profil;
+mod ssh;
 mod stan;
 mod terminal;
 mod zrodla;
@@ -372,6 +373,10 @@ struct OtworzSesje {
 /// „otworz-sesje” dla interfejsu). Gdzie indziej zwykłe powiadomienie wtyczki.
 #[tauri::command]
 fn powiadom(app: AppHandle, id: String, tytul: String, tresc: String) {
+    // tryb pokazowy (zrzuty, testy) nie wysyła powiadomień na prawdziwy pulpit użytkownika
+    if tryb_pokazowy() {
+        return;
+    }
     #[cfg(target_os = "linux")]
     {
         std::thread::spawn(move || {
@@ -586,6 +591,39 @@ fn zapamietaj_katalog(app: &AppHandle, katalog: &str) {
     let _ = std::fs::write(plik, serde_json::to_string_pretty(&lista).unwrap_or_default());
 }
 
+fn plik_ssh(app: &AppHandle) -> Option<PathBuf> {
+    app.path().app_config_dir().ok().map(|k| k.join("ssh.json"))
+}
+
+/// Hosty z ~/.ssh/config (SwarmDeck go tylko czyta).
+fn hosty_configu(app: &AppHandle) -> Vec<ssh::HostConfigu> {
+    app.path().home_dir().ok().and_then(|d| std::fs::read_to_string(d.join(".ssh").join("config")).ok()).map(|t| ssh::z_configu(&t)).unwrap_or_default()
+}
+
+#[derive(Serialize)]
+struct PolaczeniaSsh {
+    zapisane: Vec<ssh::Polaczenie>,
+    z_configu: Vec<ssh::HostConfigu>,
+}
+
+#[tauri::command]
+fn polaczenia_ssh(app: AppHandle) -> PolaczeniaSsh {
+    PolaczeniaSsh { zapisane: plik_ssh(&app).map(|p| ssh::wczytaj(&p)).unwrap_or_default(), z_configu: hosty_configu(&app) }
+}
+
+/// Zapis listy połączeń (bez haseł - tych SwarmDeck nigdy nie dostaje).
+#[tauri::command]
+fn zapisz_polaczenia_ssh(app: AppHandle, lista: Vec<ssh::Polaczenie>) -> Result<(), String> {
+    let plik = plik_ssh(&app).ok_or("brak katalogu ustawień")?;
+    zapisz_prywatnie(&plik, &serde_json::to_string_pretty(&lista).map_err(|e| e.to_string())?)
+}
+
+/// Połączenie po id: zapisane albo „config:<alias>” z ~/.ssh/config.
+fn znajdz_polaczenie(app: &AppHandle, id: &str) -> Option<ssh::Polaczenie> {
+    let zapisane = plik_ssh(app).map(|p| ssh::wczytaj(&p)).unwrap_or_default();
+    zapisane.into_iter().find(|p| p.id == id).or_else(|| hosty_configu(app).into_iter().map(|h| h.polaczenie).find(|p| p.id == id))
+}
+
 #[derive(serde::Deserialize)]
 struct UstawieniaCzatu {
     adres: String,
@@ -608,10 +646,28 @@ fn uruchom_sesje(
     sesja_agenta: Option<String>,
     wznow: bool,
     dostep: Option<Przelaczniki>,
+    ssh: Option<ssh::SesjaSsh>,
     wyjscie: Channel<InvokeResponseBody>,
 ) -> Result<(), String> {
-    let p = wszystkie_profile(&app).into_iter().find(|x| x.id == profil).ok_or_else(|| format!("{}: {profil}", tr("nieznany agent", "unknown agent")))?;
-    let katalog = PathBuf::from(&katalog);
+    let profile = wszystkie_profile(&app);
+    let mut p = profile.iter().find(|x| x.id == profil).cloned().ok_or_else(|| format!("{}: {profil}", tr("nieznany agent", "unknown agent")))?;
+    // SSH: lokalnie tylko `ssh` w katalogu domowym; katalog projektu i agent są na serwerze
+    let zdalna = p.id == "ssh";
+    let katalog = if zdalna { app.path().home_dir().map_err(|e| e.to_string())? } else { PathBuf::from(&katalog) };
+    if zdalna {
+        let s = ssh.ok_or(tr("nie wybrano połączenia SSH", "no SSH connection chosen"))?;
+        let polaczenie = znajdz_polaczenie(&app, &s.polaczenie).ok_or(tr("nie ma takiego połączenia SSH", "no such SSH connection"))?;
+        let agent = match s.agent.as_deref().filter(|a| !a.is_empty()) {
+            Some(a) => Some(profile.iter().find(|x| x.id == a).cloned().ok_or_else(|| format!("{}: {a}", tr("nieznany agent", "unknown agent")))?),
+            None => None,
+        };
+        let polecenie = match &agent {
+            Some(a) => ssh::linia_polecenia(&a.polecenie, &a.argumenty),
+            None => s.polecenie.clone(),
+        };
+        let argumenty_ssh = ssh::argumenty(&polaczenie, ssh::polecenie_zdalne(&s.katalog, &polecenie), Some(&katalog));
+        p = ssh::profil_zdalny(&p, agent.as_ref(), argumenty_ssh);
+    }
     if !katalog.is_dir() {
         return Err(format!("{}: {}", tr("nie ma katalogu", "no such folder"), katalog.display()));
     }
@@ -620,7 +676,7 @@ fn uruchom_sesje(
     let zapamietuj = !tryb_pokazowy();
     // zmienne z profilu (ekran Agenci)
     zmienne.extend(p.zmienne.iter().filter_map(|z| z.split_once('=')).map(|(k, v)| (k.trim().to_string(), v.to_string())));
-    if p.czat.is_none() && zapamietuj {
+    if p.czat.is_none() && zapamietuj && !zdalna {
         zapamietaj_katalog(&app, &katalog.to_string_lossy());
     }
     if let Some(rodzaj) = p.czat {
@@ -680,6 +736,9 @@ fn uruchom_sesje(
     )?;
     if let Some(plik) = plik_zdarzen {
         t.ustaw_plik_zdarzen(plik);
+    }
+    if zdalna {
+        t.ustaw_zdalna();
     }
     sesje.0.lock().unwrap().insert(id, t);
     Ok(())
@@ -801,7 +860,7 @@ fn podsumowanie(sesje: State<Sesje>) -> Vec<Podsumowanie> {
     let lista: Vec<(String, Arc<Terminal>)> = sesje.0.lock().unwrap().iter().map(|(k, v)| (k.clone(), v.clone())).collect();
     lista
         .into_iter()
-        .map(|(id, t)| Podsumowanie { linie: t.dolne_linie(6), polecenie: t.ostatnie_polecenie(), komunikat: t.komunikat(), galaz: git::galaz(&t.katalog), id })
+        .map(|(id, t)| Podsumowanie { linie: t.dolne_linie(6), polecenie: t.ostatnie_polecenie(), komunikat: t.komunikat(), galaz: if t.zdalna() { None } else { git::galaz(&t.katalog) }, id })
         .collect()
 }
 
@@ -883,7 +942,7 @@ async fn zmienione_pliki(app: AppHandle) -> Vec<ZmienionyPlik> {
             app.state::<Sesje>().0.lock().unwrap().iter().map(|(k, v)| (k.clone(), v.clone())).collect();
         // sesje pogrupowane wg repozytorium (kilka sesji w jednym projekcie = jedno `git status`)
         let mut repo: HashMap<PathBuf, Vec<(String, Vec<pliki::Okres>)>> = HashMap::new();
-        for (id, t) in lista {
+        for (id, t) in lista.into_iter().filter(|(_, t)| !t.zdalna()) {
             if let Some(k) = pliki::korzen_repo(&t.katalog) {
                 repo.entry(k).or_default().push((id, t.okresy_pracy()));
             }
@@ -958,7 +1017,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![zakoncz_program, ustawienia_programu, zapisz_ustawienia_programu, agenci_stan, najnowsze_wersje, akcja_agenta, ustawienia_agentow, zapisz_ustawienia_agentow, stan_zasobnika, powiadom, zmien_nazwe_pliku, plik_do_kosza, ustaw_dostep, piaskownica, ustawienia_internetu, zapisz_ustawienia_internetu, sprawdz_wyszukiwarke, lista_plikow, czytaj_plik, zapisz_plik, czas_pliku, zmiany_pliku, zmienione_pliki, ustaw_jezyk, wczytaj_stan, zapisz_stan, profile, start, zrodla, modele, ostatnie_katalogi, podsumowanie, uruchom_sesje, pisz, zmien_rozmiar, zamknij_sesje, oznacz_widziana])
+        .invoke_handler(tauri::generate_handler![zakoncz_program, ustawienia_programu, zapisz_ustawienia_programu, agenci_stan, najnowsze_wersje, akcja_agenta, ustawienia_agentow, zapisz_ustawienia_agentow, stan_zasobnika, powiadom, zmien_nazwe_pliku, plik_do_kosza, ustaw_dostep, piaskownica, ustawienia_internetu, zapisz_ustawienia_internetu, sprawdz_wyszukiwarke, lista_plikow, czytaj_plik, zapisz_plik, czas_pliku, zmiany_pliku, zmienione_pliki, ustaw_jezyk, wczytaj_stan, zapisz_stan, profile, start, zrodla, modele, ostatnie_katalogi, polaczenia_ssh, zapisz_polaczenia_ssh, podsumowanie, uruchom_sesje, pisz, zmien_rozmiar, zamknij_sesje, oznacz_widziana])
         .on_window_event(|okno, zdarzenie| {
             // ✕ chowa okno do zasobnika (jeśli włączone i zasobnik jest) - agenci pracują dalej
             if let tauri::WindowEvent::CloseRequested { api, .. } = zdarzenie {

@@ -1,10 +1,11 @@
 <script lang="ts">
   // Ekran Ustawień (zębatka w nagłówku), pełny, z sekcjami po lewej: Ogólne (język, później inne ustawienia programu),
-  // Agenci (instalacja i profile), Internet (wyszukiwarka lokalnych modeli), O programie, Wesprzyj.
+  // Agenci (instalacja i profile), Połączenia SSH, Internet (wyszukiwarka lokalnych modeli), O programie, Wesprzyj.
   import { getVersion } from "@tauri-apps/api/app";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import { onMount } from "svelte";
   import Agenci from "./Agenci.svelte";
+  import PolaczeniaSsh from "./PolaczeniaSsh.svelte";
   import { deck, type SekcjaUstawien } from "./deck.svelte";
   import { i18n, JEZYKI, t, ustawJezyk, type Jezyk } from "./i18n.svelte";
   import { api, type UstawieniaInternetu } from "./api";
@@ -15,6 +16,7 @@
   const SEKCJE: { k: SekcjaUstawien; nazwa: string }[] = [
     { k: "ogolne", nazwa: "Ogólne" },
     { k: "agenci", nazwa: "Agenci" },
+    { k: "ssh", nazwa: "Połączenia SSH" },
     { k: "internet", nazwa: "Internet" },
     { k: "o-programie", nazwa: "O programie" },
     { k: "wesprzyj", nazwa: "Wesprzyj" },
@@ -65,6 +67,8 @@
     </nav>
     {#if sekcja === "agenci"}
       <Agenci />
+    {:else if sekcja === "ssh"}
+      <PolaczeniaSsh />
     {:else}
     <div class="tresc">
       {#if sekcja === "ogolne"}

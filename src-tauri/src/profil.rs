@@ -371,6 +371,26 @@ pub fn wbudowane() -> Vec<Profil> {
             zmienne: vec![],
             wlasny: false,
         },
+        // SSH: połączenie z listy (Ustawienia → Połączenia SSH); argumenty `ssh` dokłada uruchom_sesje. Pytanie
+        // o hasło = czeka. Z agentem na serwerze sesja bierze wzorce tego agenta (ssh::profil_zdalny).
+        Profil {
+            id: "ssh".into(),
+            nazwa: "SSH (zdalny serwer)".into(),
+            polecenie: "ssh".into(),
+            argumenty: vec![],
+            czat: None,
+            zgoda: None,
+            odmowa: None,
+            hooki: false,
+            nowa_sesja: vec![],
+            wznowienie: vec![],
+            wzorce_czeka: crate::ssh::wzorce_czeka(),
+            wzorce_pracuje: vec![],
+            cisza_ms: 1200,
+            dolne_wiersze: 10,
+            zmienne: vec![],
+            wlasny: false,
+        },
     ];
     // Ollama i LiteLLM: czat SwarmDecka (program `swarmdeck-czat` obok głównego), nic nie trzeba instalować.
     // Pytanie o zgodę (zapis pliku, polecenie) = czeka; „model myśli…” / „polecenie działa…” = pracuje.

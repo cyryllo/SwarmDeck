@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>SwarmDeck - nowa sesja (agent / SSH)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#1b1e22}
+button{font-family:inherit}
+input,select{font-family:'JetBrains Mono',monospace}
+</style>
+</helmet>
+<div style="width: 1600px; height: 900px; box-sizing: border-box; position: relative; background: #1b1e22; color: #e8eaed; font-family: Inter, system-ui, sans-serif; font-size: 13px; overflow: hidden">
+
+<div style="position: absolute; inset: 0; display: flex; flex-direction: column; opacity: .35">
+<div style="height: 48px; border-bottom: 1px solid #2c3138; background: #202429"></div>
+<div style="flex: 1; display: grid; grid-template-columns: 250px 1fr 1fr; gap: 8px; padding: 8px 8px 8px 0">
+<div style="background: #202429"></div>
+<div style="border: 1px solid #2c3138; border-radius: 8px; background: #0f1114"><div style="height: 32px; border-left: 4px solid #c792ea; background: #2a2533"></div></div>
+<div style="border: 1px solid #2c3138; border-radius: 8px; background: #0f1114"><div style="height: 32px; border-left: 4px solid #60a5fa; background: #222b36; display: flex; align-items: center; gap: 8px; padding: 0 10px; font-size: 12.5px"><b>Serwer domowy</b><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 0 6px; border-radius: 4px; background: #ffffff10">cyryl@192.168.1.20</span></div></div>
+</div>
+</div>
+<div style="position: absolute; inset: 0; background: #0009"></div>
+
+<form aria-label="Nowa sesja" style="position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 560px; padding: 18px 20px; box-sizing: border-box; border-radius: 12px; background: #262a30; border: 1px solid #353b43; box-shadow: 0 20px 60px #000a; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 15px">Nowa sesja</h2>
+<label style="display: flex; flex-direction: column; gap: 5px"><span style="color: #8a929c; font-size: 11.5px">Agent</span>
+<select value="{{agentWybrany}}" onChange="{{wybierzAgenta}}" style="height: 32px; padding: 0 10px; border-radius: 7px; border: 1px solid #3a4048; background: #15181b; color: #e8eaed; font-size: 12.5px; font-family: Inter, sans-serif">
+<sc-for list="{{agenci}}" as="a" hint-placeholder-count="4"><option value="{{a.k}}">{{a.nazwa}}</option></sc-for>
+</select></label>
+
+<sc-if value="{{ssh}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="color: #8a929c; font-size: 11.5px">Połączenie</span>
+<div style="display: flex; gap: 8px">
+<select value="{{wybraneI}}" onChange="{{wybierzPolaczenie}}" style="flex: 1; height: 32px; padding: 0 10px; border-radius: 7px; border: 1px solid #3a4048; background: #15181b; color: #e8eaed; font-size: 12.5px; font-family: Inter, sans-serif">
+<sc-for list="{{polaczenia}}" as="p" hint-placeholder-count="3"><option value="{{p.i}}">{{p.etykieta}}</option></sc-for>
+</select>
+<button type="button" onClick="{{dodaj}}" title="Dodaj nowe połączenie" style="height: 32px; padding: 0 12px; border-radius: 7px; border: 1px solid #3a4048; background: #2c3138; color: #e8eaed; font-size: 12.5px">+ Dodaj</button>
+</div>
+<span style="color: #a3abb5; font-family: 'JetBrains Mono', monospace; font-size: 11.5px">{{adresWybranego}}</span>
+<sc-if value="{{dodawanie}}" hint-placeholder-val="{{ false }}">
+<div style="border: 1px solid #3daee9; border-radius: 9px; padding: 12px; display: flex; flex-direction: column; gap: 10px; background: #1f2830">
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+<label style="display: flex; flex-direction: column; gap: 5px"><span style="color: #8a929c; font-size: 11.5px">Nazwa</span><input value="Raspberry Pi" style="height: 32px; padding: 0 10px; border-radius: 7px; border: 1px solid #3a4048; background: #15181b; color: #e8eaed; font-size: 12px"></label>
+<label style="display: flex; flex-direction: column; gap: 5px"><span style="color: #8a929c; font-size: 11.5px">Host lub IP</span><input value="192.168.1.50" style="height: 32px; padding: 0 10px; border-radius: 7px; border: 1px solid #3a4048; background: #15181b; color: #e8eaed; font-size: 12px"></label>
+</div>
+<div style="display: grid; grid-template-columns: 90px 1fr 1fr; gap: 10px">
+<label style="display: flex; flex-direction: column; gap: 5px"><span style="color: #8a929c; font-size: 11.5px">Port</span><input value="22" style="height: 32px; padding: 0 10px; border-radius: 7px; border: 1px solid #3a4048; background: #15181b; color: #e8eaed; font-size: 12px"></label>
+<label style="display: flex; flex-direction: column; gap: 5px"><span style="color: #8a929c; font-size: 11.5px">Użytkownik</span><input value="pi" style="height: 32px; padding: 0 10px; border-radius: 7px; border: 1px solid #3a4048; background: #15181b; color: #e8eaed; font-size: 12px"></label>
+<label style="display: flex; flex-direction: column; gap: 5px"><span style="color: #8a929c; font-size: 11.5px">Klucz (opcjonalnie)</span><input placeholder="~/.ssh/id_ed25519" style="height: 32px; padding: 0 10px; border-radius: 7px; border: 1px solid #3a4048; background: #15181b; color: #e8eaed; font-size: 12px"></label>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; color: #f0d29a; font-size: 11.5px; line-height: 1.4"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" style="flex: none; fill: none; stroke: #f0b453; stroke-width: 2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Hasła SwarmDeck nie zapisuje. Jeśli serwer o nie zapyta, wpiszesz je w terminalu (np. z Bitwardena).</div>
+<div style="display: flex; justify-content: flex-end; gap: 8px">
+<button type="button" onClick="{{anulujDodawanie}}" style="height: 28px; padding: 0 12px; border-radius: 6px; border: 1px solid #3a4048; background: #2c3138; color: #e8eaed; font-size: 12px">Anuluj</button>
+<button type="button" onClick="{{zapiszPolaczenie}}" style="height: 28px; padding: 0 12px; border-radius: 6px; border: none; background: #3daee9; color: #0b1a24; font-weight: 700; font-size: 12px">Zapisz połączenie</button>
+</div>
+</div>
+</sc-if>
+
+</div>
+
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+<label style="display: flex; flex-direction: column; gap: 5px"><span style="color: #8a929c; font-size: 11.5px">Po połączeniu</span>
+<select style="height: 32px; padding: 0 10px; border-radius: 7px; border: 1px solid #3a4048; background: #15181b; color: #e8eaed; font-size: 12px; font-family: Inter, sans-serif"><option>Zwykła powłoka</option><option>Uruchom agenta: Claude Code</option><option>Własne polecenie…</option></select></label>
+<label style="display: flex; flex-direction: column; gap: 5px"><span style="color: #8a929c; font-size: 11.5px">Katalog na serwerze (opcjonalnie)</span><input placeholder="~/projekty/sklep" style="height: 32px; padding: 0 10px; border-radius: 7px; border: 1px solid #3a4048; background: #15181b; color: #e8eaed; font-size: 12px"></label>
+</div>
+</sc-if>
+
+<sc-if value="{{agent}}" hint-placeholder-val="{{ false }}">
+<label style="display: flex; flex-direction: column; gap: 5px"><span style="color: #8a929c; font-size: 11.5px">Katalog projektu</span>
+<span style="display: flex; gap: 8px"><input placeholder="wybierz katalog projektu" style="flex: 1; height: 32px; padding: 0 10px; border-radius: 7px; border: 1px solid #3a4048; background: #15181b; color: #e8eaed; font-size: 12px"><button type="button" style="height: 32px; padding: 0 12px; border-radius: 7px; border: 1px solid #3a4048; background: #2c3138; color: #e8eaed; font-size: 12.5px">Wybierz…</button></span></label>
+</sc-if>
+
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+<label style="display: flex; flex-direction: column; gap: 5px"><span style="color: #8a929c; font-size: 11.5px">Nazwa</span><input placeholder="{{nazwaDomyslna}}" style="height: 32px; padding: 0 10px; border-radius: 7px; border: 1px solid #3a4048; background: #15181b; color: #e8eaed; font-size: 12px"></label>
+<label style="display: flex; flex-direction: column; gap: 5px"><span style="color: #8a929c; font-size: 11.5px">Zestaw</span><select style="height: 32px; padding: 0 10px; border-radius: 7px; border: 1px solid #3a4048; background: #15181b; color: #e8eaed; font-size: 12px; font-family: Inter, sans-serif"><option>Serwery</option><option>Sklep</option><option>+ Nowy zestaw</option></select></label>
+</div>
+<div style="display: flex; flex-direction: column; gap: 5px"><span style="color: #8a929c; font-size: 11.5px">Kolor</span>
+<div style="display: flex; gap: 6px"><sc-for list="{{kolory}}" as="k" hint-placeholder-count="9"><span style="{{k}}"></span></sc-for></div></div>
+
+<div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px">
+<button type="button" style="height: 32px; padding: 0 14px; border-radius: 7px; border: 1px solid #3a4048; background: #2c3138; color: #e8eaed; font-size: 12.5px">Anuluj</button>
+<button type="button" style="height: 32px; padding: 0 14px; border-radius: 7px; border: none; background: #3daee9; color: #0b1a24; font-weight: 700; font-size: 12.5px">{{napisPrzycisku}}</button>
+</div>
+</form>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1600,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { agent: "ssh", wybrane: 0, dodawanie: false, dodane: false };
+  }
+  renderVals() {
+    const s = this.state;
+    const P = [
+      { nazwa: "Serwer domowy", adres: "cyryl@192.168.1.20  ·  port 22", dopisek: "", kolor: "#60a5fa" },
+      { nazwa: "GPU (Ollama)", adres: "cyryl@10.0.0.7  ·  port 2222  ·  klucz id_ed25519", dopisek: "", kolor: "#a3e635" },
+      { nazwa: "vps", adres: "root@vps.example.pl", dopisek: "z ~/.ssh/config", kolor: "#8a929c" },
+    ].concat(s.dodane ? [{ nazwa: "Raspberry Pi", adres: "pi@192.168.1.50  ·  port 22", dopisek: "", kolor: "#facc15" }] : []);
+    const KOLORY = ["#c792ea", "#4fd1c5", "#fb7185", "#facc15", "#60a5fa", "#f6a35b", "#e879a8", "#a3e635", "#8fb8ff"];
+    const ssh = s.agent === "ssh";
+    return {
+      ssh: ssh,
+      agent: !ssh,
+      // SSH to jedna z pozycji listy „Agent” (jak Ollama / LiteLLM) - po wyborze pojawiają się pola połączenia
+      agentWybrany: s.agent,
+      agenci: [["claude", "Claude Code"], ["codex", "OpenAI Codex CLI"], ["ollama", "Ollama (model lokalny)"], ["powloka", "Powłoka (terminal)"], ["ssh", "SSH (zdalny serwer)"]].map(([k, n]) => ({ k: k, nazwa: n })),
+      wybierzAgenta: (e) => this.setState({ agent: e.target.value }),
+      dodawanie: s.dodawanie,
+      // lista rozwijana (nie kafelki) - przy wielu połączeniach nie zajmuje okna
+      wybraneI: String(s.wybrane),
+      polaczenia: P.map((p, i) => ({ i: String(i), etykieta: p.nazwa + (p.dopisek ? "  (" + p.dopisek + ")" : "") })),
+      wybierzPolaczenie: (e) => this.setState({ wybrane: Number(e.target.value) }),
+      adresWybranego: (P[s.wybrane] || P[0]).adres,
+      dodaj: () => this.setState({ dodawanie: true }),
+      anulujDodawanie: () => this.setState({ dodawanie: false }),
+      zapiszPolaczenie: () => this.setState({ dodawanie: false, dodane: true, wybrane: 3 }),
+      nazwaDomyslna: ssh ? (P[s.wybrane] || P[0]).nazwa : "katalog · Claude",
+      napisPrzycisku: ssh ? "Połącz" : "Uruchom",
+      kolory: KOLORY.map((k, i) => "width: 22px; height: 22px; border-radius: 6px; box-sizing: border-box; background: " + k + "; border: 2px solid " + (i === 4 ? "#e8eaed" : "transparent")),
+    };
+  }
+}
+</script>
+</body>
+</html>

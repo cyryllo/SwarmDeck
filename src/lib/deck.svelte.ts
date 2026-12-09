@@ -1,6 +1,6 @@
 // Stan programu: zestawy, sesje, układy paneli, pinezki, widoki. Zasada: panele NIGDY nie zmieniają się same -
 // tylko po kliknięciu użytkownika (inaczej znowu myliłby okna).
-import { api, type StanAgenta, type Przelaczniki, type ZmienionyPlik, type Podsumowanie, type ProfilAgenta, type StanSesji, type UstawieniaCzatu } from "./api";
+import { api, type StanAgenta, type Przelaczniki, type ZmienionyPlik, type Podsumowanie, type Polaczenie, type ProfilAgenta, type SesjaSsh, type StanSesji, type UstawieniaCzatu } from "./api";
 import { t } from "./i18n.svelte";
 import { KOLUMNY_STARTOWE, WIERSZE_STARTOWE, terminal, usunTerminal, utworzTerminal } from "./terminale";
 
@@ -19,6 +19,8 @@ export interface Sesja {
   sesjaAgenta?: string;
   /** Czat z lokalnym modelem: dostęp do plików / terminala / internetu (przełączniki w nagłówku panelu). */
   dostep?: Przelaczniki;
+  /** Sesja SSH: połączenie i co działa na serwerze; `adres` (użytkownik@host) do nagłówka panelu. */
+  ssh?: SesjaSsh & { adres: string };
   stan: StanSesji;
   /** Od kiedy sesja jest w obecnym stanie (ms) - „czeka 2 min” na Pulpicie. */
   odKiedy: number;
@@ -45,7 +47,7 @@ export function siatka(k: string): { kol: number; wier: number } {
 }
 
 export type Widok = "panele" | "pulpit" | "sesja" | "ustawienia";
-export type SekcjaUstawien = "ogolne" | "agenci" | "internet" | "o-programie" | "wesprzyj";
+export type SekcjaUstawien = "ogolne" | "agenci" | "ssh" | "internet" | "o-programie" | "wesprzyj";
 
 /** Czy wersja b jest nowsza od a (liczby po kolei; dopiski typu „-beta” pomijane). */
 export function nowszaWersja(a: string | null | undefined, b: string | null | undefined) {
@@ -61,7 +63,7 @@ interface ZapisanyStan {
   wersja: 1;
   zestawId: string;
   zestawy: Zestaw[];
-  sesje: Pick<Sesja, "id" | "nazwa" | "kolor" | "profil" | "katalog" | "zestaw" | "model" | "adresCzatu" | "sesjaAgenta" | "dostep">[];
+  sesje: Pick<Sesja, "id" | "nazwa" | "kolor" | "profil" | "katalog" | "zestaw" | "model" | "adresCzatu" | "sesjaAgenta" | "dostep" | "ssh">[];
 }
 
 export const KOLORY_SESJI = ["#c792ea", "#4fd1c5", "#fb7185", "#facc15", "#60a5fa", "#f6a35b", "#e879a8", "#a3e635", "#8fb8ff"];
@@ -104,6 +106,19 @@ export interface NowaSesja {
   argumenty?: string[];
   czat?: UstawieniaCzatu;
   dostep?: Przelaczniki;
+  ssh?: SesjaSsh & { adres: string };
+}
+
+/** użytkownik@host (port, jeśli inny niż 22) - nagłówek panelu, listy połączeń. */
+export function adresPolaczenia(p: Pick<Polaczenie, "host" | "port" | "uzytkownik">) {
+  const port = p.port.trim();
+  return (p.uzytkownik.trim() ? `${p.uzytkownik.trim()}@` : "") + p.host.trim() + (port && port !== "22" ? `:${port}` : "");
+}
+
+/** Gdzie działa sesja: katalog projektu albo (SSH) użytkownik@host i katalog na serwerze. */
+export function miejsceSesji(s: Sesja) {
+  if (s.ssh) return s.ssh.adres + (s.ssh.katalog ? `:${s.ssh.katalog}` : "");
+  return s.katalog.replace(/^\/home\/[^/]+/, "~").replace(/^C:\\Users\\[^\\]+/i, "~");
 }
 
 let licznikId = 0;
@@ -140,6 +155,8 @@ class Deck {
   aktywna = $state<string | null>(null);
   komunikat = $state("");
   oknoNowej = $state(false);
+  /** Agent wybrany na start w „Nowej sesji” (np. SSH z Ustawień → Połączenia SSH). */
+  profilNowej = $state<string | null>(null);
   profile = $state<ProfilAgenta[]>([]);
   /** Ekran Agenci: katalog (zainstalowany, wersja) i najnowsze wersje z sieci. */
   agenci = $state<StanAgenta[]>([]);
@@ -242,8 +259,10 @@ class Deck {
   get czekajace() {
     return this.sesje.filter((s) => s.stan === "czeka");
   }
+  /** Profil sesji; w sesji SSH z agentem na serwerze - profil tego agenta (klawisze Zezwól / Odrzuć). */
   profilSesji(id: string) {
-    return this.profile.find((p) => p.id === this.sesja(id)?.profil);
+    const s = this.sesja(id);
+    return this.profile.find((p) => p.id === (s?.ssh?.agent || s?.profil));
   }
   nastepnyKolor() {
     const zajete = new Set(this.sesje.map((s) => s.kolor));
@@ -350,7 +369,7 @@ class Deck {
     this.sesje.push({
       id, nazwa: d.nazwa, kolor: d.kolor, profil: d.profil, katalog: d.katalog, zestaw, model: d.czat?.model,
       adresCzatu: d.czat?.adres, sesjaAgenta: wznawia ? crypto.randomUUID() : undefined, dostep: d.czat ? d.dostep : undefined,
-      stan: "bezczynna", odKiedy: Date.now(), zakonczona: false,
+      ssh: d.ssh, stan: "bezczynna", odKiedy: Date.now(), zakonczona: false,
     });
     this.terminalSesji(id);
     this.otworz(id);
@@ -371,6 +390,7 @@ class Deck {
         kolumny: w.term.cols || KOLUMNY_STARTOWE, wiersze: w.term.rows || WIERSZE_STARTOWE,
         czat: s.adresCzatu ? { adres: s.adresCzatu, klucz: o.klucz, model: s.model ?? "" } : undefined,
         sesjaAgenta: s.sesjaAgenta, wznow: o.wznow, dostep: s.dostep ? { ...s.dostep } : undefined,
+        ssh: s.ssh ? { polaczenie: s.ssh.polaczenie, katalog: s.ssh.katalog, agent: s.ssh.agent, polecenie: s.ssh.polecenie } : undefined,
         naWyjscie: (bajty) => w.term.write(bajty),
       });
       // Panel mógł zmienić rozmiar terminala, zanim proces wystartował.
@@ -397,8 +417,8 @@ class Deck {
       wersja: 1,
       zestawId: this.zestawId,
       zestawy: this.zestawy,
-      sesje: this.sesje.map(({ id, nazwa, kolor, profil, katalog, zestaw, model, adresCzatu, sesjaAgenta, dostep }) =>
-        ({ id, nazwa, kolor, profil, katalog, zestaw, model, adresCzatu, sesjaAgenta, dostep })),
+      sesje: this.sesje.map(({ id, nazwa, kolor, profil, katalog, zestaw, model, adresCzatu, sesjaAgenta, dostep, ssh }) =>
+        ({ id, nazwa, kolor, profil, katalog, zestaw, model, adresCzatu, sesjaAgenta, dostep, ssh })),
     };
     return JSON.stringify(stan);
   }
@@ -436,7 +456,8 @@ class Deck {
     s.stan = stan;
     s.odKiedy = Date.now();
     if (stan === "czeka" || (stan === "gotowe" && poprzedni === "pracuje")) {
-      const kontekst = { zestaw: this.zestaw(s.zestaw)?.nazwa ?? "", agent: s.model ?? t(this.profilSesji(id)?.nazwa ?? s.profil) };
+      const agent = s.model ?? t(this.profilSesji(id)?.nazwa ?? s.profil);
+      const kontekst = { zestaw: this.zestaw(s.zestaw)?.nazwa ?? "", agent: s.ssh ? `${agent} · ${s.ssh.adres}` : agent };
       powiadom(s, kontekst, this.widoczna(id));
     }
   }
@@ -504,9 +525,10 @@ class Deck {
 
   /** Katalog projektu dla drzewa plików: aktywnej sesji, a gdy jej nie ma - pierwszej sesji zestawu. */
   get katalogDrzewa(): string | null {
+    // sesje SSH nie mają lokalnego projektu (pliki są na serwerze)
     const a = this.sesja(this.aktywna);
-    if (a && a.zestaw === this.zestawId) return a.katalog;
-    return this.sesjeZestawu(this.zestawId)[0]?.katalog ?? null;
+    if (a && a.zestaw === this.zestawId) return a.ssh ? null : a.katalog;
+    return this.sesjeZestawu(this.zestawId).find((s) => !s.ssh)?.katalog ?? null;
   }
 
   /** Przełącznik dostępu lokalnego modelu (działa od następnego kroku modelu). */
@@ -547,8 +569,8 @@ export function pytanieAgenta(linie: string[] | undefined) {
 }
 
 /** Powiadomienie na pulpicie systemu, gdy sesja zaczyna czekać albo kończy pracę - chyba że użytkownik
- *  właśnie na nią patrzy (okno aktywne i sesja na ekranie). Tytuł mówi, co się stało; treść - pytanie
- *  agenta albo ostatnie zadanie, a pod spodem zestaw i agent (żeby było wiadomo, skąd to). */
+ *  właśnie na nią patrzy (okno aktywne i sesja na ekranie). Tytuł mówi, co się stało; treść - czego dotyczy prośba
+ *  (opis z hooka, po polsku) albo ostatnie zadanie, a pod spodem zestaw i agent (żeby było wiadomo, skąd to). */
 async function powiadom(s: Sesja, kontekst: { zestaw: string; agent: string }, widoczna: boolean) {
   if (widoczna && document.hasFocus()) return;
   try {
@@ -556,7 +578,8 @@ async function powiadom(s: Sesja, kontekst: { zestaw: string; agent: string }, w
     const p = (await api.podsumowanie().catch(() => [])).find((x) => x.id === s.id);
     const czeka = s.stan === "czeka";
     const glowna = czeka
-      ? p?.komunikat || pytanieAgenta(p?.linie) || t("Sesja czeka na Twoją odpowiedź.")
+      ? // tylko nasz opis po polsku (hook: „Polecenie: npm test”) - nie tekst z ekranu agenta, ten bywa po angielsku
+        p?.komunikat || t("Sesja czeka na Twoją odpowiedź.")
       : p?.polecenie ? t("Zadanie: {zadanie}", { zadanie: p.polecenie }) : t("Sesja skończyła pracę.");
     // klik w powiadomienie (Linux) = okno na wierzch i ta sesja w panelu (zdarzenie „otworz-sesje”)
     await api.powiadom(
