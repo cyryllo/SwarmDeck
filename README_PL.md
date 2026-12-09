@@ -53,6 +53,8 @@ Widzisz, który agent czeka na Twoją odpowiedź, i przechodzisz do niego jednym
   panelu, a sesja pokazuje się jako „czeka”.
 - **Nowa sesja** - wybierasz katalog projektu (systemowe okno wyboru folderu albo jeden z ostatnich),
   agenta, kolor i zestaw.
+- **Szablony zestawów** - „+” obok kart otwiera cały zestaw z szablonu w katalogu projektu (układ, sesje,
+  pinezki); prawy klik na karcie zapisuje zestaw jako szablon; edycja w Ustawieniach → Szablony.
 - **Zestawy** - zakładki nad panelami (`Ctrl+1..9`), np. jeden na projekt, każdy z własnym układem, panelami
   i sesjami. Kropka na zakładce = sesja w tym zestawie czeka.
 - **Pulpit** (`Ctrl+Shift+D`) - kafelki wszystkich sesji ze wszystkich zestawów: liczniki, które filtrują,

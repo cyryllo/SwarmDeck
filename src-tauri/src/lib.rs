@@ -24,6 +24,18 @@ use jezyk::tr;
 use terminal::{Terminal, Uruchomienie};
 use zrodla::{Rodzaj, Zrodlo};
 
+/// Proces pomocniczy bez okna konsoli. Na Windowsie każdy program konsolowy (git, `claude --version`, PowerShell)
+/// uruchomiony z programu okienkowego dostaje własne okno - migałoby co chwilę (np. `git status` dla drzewa plików).
+pub(crate) fn bez_okna(c: &mut std::process::Command) -> &mut std::process::Command {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        c.creation_flags(CREATE_NO_WINDOW);
+    }
+    c
+}
+
 #[derive(Default)]
 struct Sesje(Mutex<HashMap<String, Arc<Terminal>>>);
 
@@ -502,6 +514,40 @@ async fn agenci_stan() -> Vec<StanAgenta> {
 }
 
 /// Najnowsze wersje z rejestru npm / PyPI (id -> wersja; brak sieci = pusto).
+#[derive(Serialize)]
+struct WydanieProgramu {
+    wersja: String,
+    adres: String,
+}
+
+/// Najnowsze wydanie SwarmDecka z GitHuba - tylko na Windowsie (na Linuksie aktualizacje daje apt z deb.cyryllo.pl).
+/// SWARMDECK_SPRAWDZ_WYDANIE=1 wymusza sprawdzenie (testy, zrzuty). Porównanie z bieżącą wersją robi interfejs.
+#[tauri::command]
+async fn najnowsze_wydanie() -> Option<WydanieProgramu> {
+    if !cfg!(windows) && std::env::var("SWARMDECK_SPRAWDZ_WYDANIE").is_err() {
+        return None;
+    }
+    tauri::async_runtime::spawn_blocking(|| {
+        let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(10))).build().into();
+        // GitHub wymaga nagłówka User-Agent - ogólna nazwa programu, bez danych użytkownika
+        let json: serde_json::Value = agent
+            .get("https://api.github.com/repos/cyryllo/SwarmDeck/releases/latest")
+            .header("User-Agent", "SwarmDeck")
+            .header("Accept", "application/vnd.github+json")
+            .call()
+            .ok()?
+            .body_mut()
+            .read_json()
+            .ok()?;
+        let wersja = json["tag_name"].as_str()?.trim_start_matches('v').to_string();
+        let adres = json["html_url"].as_str().unwrap_or("https://github.com/cyryllo/SwarmDeck/releases/latest").to_string();
+        Some(WydanieProgramu { wersja, adres })
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
 #[tauri::command]
 async fn najnowsze_wersje() -> HashMap<String, String> {
     tauri::async_runtime::spawn_blocking(|| {
@@ -918,6 +964,33 @@ fn zapisz_stan(app: AppHandle, stan: String) -> Result<(), String> {
     std::fs::rename(&tymczasowy, &plik).map_err(|e| e.to_string())
 }
 
+fn plik_szablonow(app: &AppHandle) -> Option<PathBuf> {
+    app.path().app_config_dir().ok().map(|k| k.join("szablony.json"))
+}
+
+/// Szablony zestawów (JSON zapisany przez interfejs). Brak pliku = interfejs podstawia gotowe szablony.
+#[tauri::command]
+fn wczytaj_szablony(app: AppHandle) -> Option<String> {
+    if tryb_pokazowy() {
+        return None;
+    }
+    std::fs::read_to_string(plik_szablonow(&app)?).ok()
+}
+
+#[tauri::command]
+fn zapisz_szablony(app: AppHandle, szablony: String) -> Result<(), String> {
+    if tryb_pokazowy() {
+        return Ok(()); // pokaz nie nadpisuje szablonów użytkownika
+    }
+    let plik = plik_szablonow(&app).ok_or("brak katalogu ustawień")?;
+    if let Some(k) = plik.parent() {
+        std::fs::create_dir_all(k).map_err(|e| e.to_string())?;
+    }
+    let tymczasowy = plik.with_extension("json.tmp");
+    std::fs::write(&tymczasowy, szablony).map_err(|e| e.to_string())?;
+    std::fs::rename(&tymczasowy, &plik).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 fn lista_plikow(katalog: String) -> Result<Vec<pliki::Wpis>, String> {
     pliki::lista(Path::new(&katalog))
@@ -1043,7 +1116,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![zakoncz_program, ustawienia_programu, zapisz_ustawienia_programu, agenci_stan, najnowsze_wersje, akcja_agenta, ustawienia_agentow, zapisz_ustawienia_agentow, stan_zasobnika, powiadom, zmien_nazwe_pliku, plik_do_kosza, ustaw_dostep, piaskownica, ustawienia_internetu, zapisz_ustawienia_internetu, sprawdz_wyszukiwarke, lista_plikow, czytaj_plik, zapisz_plik, czas_pliku, zmiany_pliku, zmienione_pliki, ustaw_jezyk, wczytaj_stan, zapisz_stan, profile, start, zrodla, modele, ostatnie_katalogi, polaczenia_ssh, zapisz_polaczenia_ssh, podsumowanie, uruchom_sesje, pisz, zmien_rozmiar, zamknij_sesje, oznacz_widziana])
+        .invoke_handler(tauri::generate_handler![zakoncz_program, ustawienia_programu, zapisz_ustawienia_programu, agenci_stan, najnowsze_wersje, najnowsze_wydanie, akcja_agenta, ustawienia_agentow, zapisz_ustawienia_agentow, stan_zasobnika, powiadom, zmien_nazwe_pliku, plik_do_kosza, ustaw_dostep, piaskownica, ustawienia_internetu, zapisz_ustawienia_internetu, sprawdz_wyszukiwarke, lista_plikow, czytaj_plik, zapisz_plik, czas_pliku, zmiany_pliku, zmienione_pliki, ustaw_jezyk, wczytaj_stan, zapisz_stan, wczytaj_szablony, zapisz_szablony, profile, start, zrodla, modele, ostatnie_katalogi, polaczenia_ssh, zapisz_polaczenia_ssh, podsumowanie, uruchom_sesje, pisz, zmien_rozmiar, zamknij_sesje, oznacz_widziana])
         .on_window_event(|okno, zdarzenie| {
             // ✕ chowa okno do zasobnika (jeśli włączone i zasobnik jest) - agenci pracują dalej
             if let tauri::WindowEvent::CloseRequested { api, .. } = zdarzenie {

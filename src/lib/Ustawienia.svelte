@@ -5,7 +5,10 @@
   import { openUrl } from "@tauri-apps/plugin-opener";
   import { onMount } from "svelte";
   import Agenci from "./Agenci.svelte";
+  // ta sama ikona co w menu systemu i na pasku zadań
+  import logo from "../../packaging/ikona.svg";
   import PolaczeniaSsh from "./PolaczeniaSsh.svelte";
+  import SzablonyUstawienia from "./SzablonyUstawienia.svelte";
   import { deck, type SekcjaUstawien } from "./deck.svelte";
   import { i18n, JEZYKI, t, ustawJezyk, type Jezyk } from "./i18n.svelte";
   import { api, type UstawieniaInternetu } from "./api";
@@ -16,6 +19,7 @@
   const SEKCJE: { k: SekcjaUstawien; nazwa: string }[] = [
     { k: "ogolne", nazwa: "Ogólne" },
     { k: "agenci", nazwa: "Agenci" },
+    { k: "szablony", nazwa: "Szablony" },
     { k: "ssh", nazwa: "Połączenia SSH" },
     { k: "internet", nazwa: "Internet" },
     { k: "o-programie", nazwa: "O programie" },
@@ -62,11 +66,14 @@
         <button type="button" class:wybrana={sekcja === s.k} onclick={() => (deck.sekcjaUstawien = s.k)}>
           {t(s.nazwa)}
           {#if s.k === "agenci" && deck.aktualizacje}<span class="licznik" title={t("Dostępne aktualizacje")}>{deck.aktualizacje}</span>{/if}
+          {#if s.k === "o-programie" && deck.nowyProgram}<span class="kropka" title={t("Nowa wersja SwarmDecka: {wersja}", { wersja: deck.nowyProgram.wersja })}></span>{/if}
         </button>
       {/each}
     </nav>
     {#if sekcja === "agenci"}
       <Agenci />
+    {:else if sekcja === "szablony"}
+      <SzablonyUstawienia />
     {:else if sekcja === "ssh"}
       <PolaczeniaSsh />
     {:else}
@@ -111,7 +118,18 @@
           {#if wynikSprawdzenia}<span class="wynik" class:blad={wynikSprawdzenia.startsWith("✗")}>{wynikSprawdzenia}</span>{/if}
         </div>
       {:else if sekcja === "o-programie"}
-        <h3>SwarmDeck {wersja}</h3>
+        <div class="o-programie">
+          <img src={logo} alt="" width="72" height="72" />
+          <h3>SwarmDeck <span class="wersja">{wersja}</span></h3>
+        </div>
+        {#if deck.nowyProgram}
+          <!-- nowa wersja na GitHubie (Windows) - instalator nadpisuje starą wersję, sesje i ustawienia zostają -->
+          <div class="nowa-wersja">
+            <span><b>{t("Dostępna nowa wersja: {wersja}", { wersja: deck.nowyProgram.wersja })}</b>
+              <span>{t("Pobierz instalator (.exe) i uruchom go - zainstaluje się na starą wersję, ustawienia zostaną.")}</span></span>
+            <button type="button" class="pobierz" onclick={() => deck.nowyProgram && otworz(deck.nowyProgram.adres)}>{t("Pobierz")}</button>
+          </div>
+        {/if}
         <p>{t("Praca z wieloma agentami AI naraz, bez mylenia okien: każda sesja ma swój kolor i widać, która pracuje, która czeka, a która skończyła.")}</p>
         <p class="szary">{t("Licencja GPL-3.0. Niezależny projekt, niezwiązany z Anthropic, OpenAI, Ollamą ani LiteLLM.")}</p>
         <div class="linki">
@@ -171,5 +189,14 @@
   .wynik { font-size: 12px; color: var(--zielony); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .wynik.blad { color: #f47c84; }
   .drugi { height: 30px; padding: 0 12px; border-radius: 7px; border: 1px solid var(--ramka-jasna); background: #2c3138; font-size: 12.5px; cursor: pointer; }
+  .o-programie { display: flex; align-items: center; gap: 16px; margin-bottom: 4px; }
+  .o-programie h3 { margin: 0; }
+  .wersja { color: var(--szary); font-weight: 500; font-size: 16px; }
+  .kropka { margin-left: auto; width: 8px; height: 8px; border-radius: 4px; background: var(--bursztyn); }
+  .nowa-wersja { display: flex; align-items: center; gap: 14px; max-width: 620px; padding: 10px 12px; border-radius: 8px; border: 1px solid #8a6a33; background: #2a2620; }
+  .nowa-wersja > span { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+  .nowa-wersja b { color: #f0d29a; font-weight: 600; }
+  .nowa-wersja span span { color: var(--szary); font-size: 12px; }
+  .pobierz { height: 30px; padding: 0 14px; border: none; border-radius: 7px; background: var(--bursztyn); color: #241a08; font-weight: 700; font-size: 12.5px; cursor: pointer; }
   .kawa { align-self: flex-start; height: 34px; padding: 0 16px; border: none; border-radius: 8px; background: #f2a33a; color: #241a08; font-weight: 700; font-size: 13px; cursor: pointer; }
 </style>

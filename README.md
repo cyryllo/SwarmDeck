@@ -56,6 +56,8 @@ You can see which agent is waiting for your answer and jump straight to it.
   it in the panel's terminal and the session shows as waiting.
 - **New session** - pick the project folder (system folder dialog or one of the recent folders),
   the agent, a color and a set.
+- **Set templates** - "+" next to the set tabs opens a whole set from a template in a project folder (layout,
+  sessions, pins); right-click a tab to save it as a template; edit them in Settings → Templates.
 - **Sets** - tabs above the panels (`Ctrl+1..9`), e.g. one per project, each with its own layout, panels
   and sessions. A dot on the tab shows that a session in that set is waiting.
 - **Dashboard** (`Ctrl+Shift+D`) - tiles of all sessions from all sets: counters that filter, waiting ones

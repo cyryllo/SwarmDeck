@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>SwarmDeck - szablony zestawów</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#1b1e22}
+button{font-family:inherit}
+input,select{font-family:'JetBrains Mono',monospace}
+</style>
+</helmet>
+<div style="width: 1600px; height: 900px; box-sizing: border-box; position: relative; display: flex; flex-direction: column; background: #1b1e22; color: #e8eaed; font-family: Inter, system-ui, sans-serif; font-size: 13px; overflow: hidden">
+
+<header style="height: 48px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 14px; border-bottom: 1px solid #2c3138; background: #202429">
+<div style="display: flex; align-items: center; gap: 8px; width: 160px">
+<div style="width: 28px; height: 28px; border-radius: 7px; background: #1d3a4f; display: grid; place-items: center; color: #7cc8f0"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" style="fill: none; stroke: currentColor; stroke-width: 2"><rect x="3" y="4" width="8" height="16" rx="1.5"/><rect x="13" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="13" width="8" height="7" rx="1.5"/></svg></div>
+<b style="font-size: 14px">SwarmDeck</b>
+</div>
+<span style="display: flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 7px; border: 1px solid #3a4048; background: #2c3138; font-size: 12.5px">Pulpit</span>
+<span style="display: flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 7px; border: 1px solid #3daee9; background: #1d3a4f; color: #7cc8f0; font-size: 12.5px">Panele</span>
+<div style="flex: 1"></div>
+<span style="height: 32px; padding: 0 14px; border-radius: 7px; background: #3daee9; color: #0b1a24; font-weight: 700; font-size: 12.5px; display: flex; align-items: center">+ Nowa sesja</span>
+</header>
+
+<div style="height: 38px; flex: none; display: flex; align-items: flex-end; gap: 4px; padding: 0 14px; border-bottom: 1px solid #2c3138; background: #1d2024; position: relative">
+<button type="button" onClick="{{pokazMenuKarty}}" title="Prawy klik na karcie = menu zestawu" style="{{stylKarty}}"><span style="width: 8px; height: 8px; border-radius: 2px; background: #60a5fa"></span><b>Sklep</b><span style="color: #8a929c; font-size: 11px">3</span><span style="color: #6b737d; font-size: 10.5px">Ctrl+1</span></button>
+<span style="display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; border-radius: 7px 7px 0 0; color: #a3abb5; font-size: 12.5px"><span style="width: 8px; height: 8px; border-radius: 2px; background: #c792ea"></span>Lokalne<span style="color: #6b737d; font-size: 10.5px">Ctrl+2</span></span>
+<button type="button" onClick="{{pokazMenuPlus}}" title="Nowy zestaw - pusty albo z szablonu" style="{{stylPlusa}}">+</button>
+
+<sc-if value="{{menuPlus}}" hint-placeholder-val="{{ true }}">
+<div role="menu" style="position: absolute; left: 236px; top: 36px; z-index: 5; width: 300px; padding: 6px; border-radius: 9px; border: 1px solid #4a525c; background: #262a30; box-shadow: 0 12px 30px #000a; display: flex; flex-direction: column; gap: 2px">
+<button type="button" style="display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border: none; border-radius: 6px; background: transparent; color: #e8eaed; font-size: 12.5px; text-align: left">Pusty zestaw</button>
+<div style="height: 1px; background: #353b43; margin: 4px 2px"></div>
+<div style="padding: 2px 10px 4px; color: #8a929c; font-size: 10.5px; font-weight: 600; letter-spacing: .04em">Z SZABLONU</div>
+<sc-for list="{{szablony}}" as="s" hint-placeholder-count="3">
+<button type="button" onClick="{{s.wybierz}}" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 10px; border: none; border-radius: 6px; background: transparent; color: #e8eaed; text-align: left">
+<span style="display: flex; gap: 2px; flex: none"><sc-for list="{{s.kolory}}" as="k" hint-placeholder-count="3"><span style="{{k}}"></span></sc-for></span>
+<span style="display: flex; flex-direction: column; gap: 1px; min-width: 0"><span style="font-size: 12.5px">{{s.nazwa}}</span><span style="color: #8a929c; font-size: 11px">{{s.opis}}</span></span>
+</button>
+</sc-for>
+<div style="height: 1px; background: #353b43; margin: 4px 2px"></div>
+<button type="button" style="display: flex; align-items: center; height: 30px; padding: 0 10px; border: none; border-radius: 6px; background: transparent; color: #7cc8f0; font-size: 12px; text-align: left">Zarządzaj szablonami… (Ustawienia)</button>
+</div>
+</sc-if>
+
+<sc-if value="{{menuKarty}}" hint-placeholder-val="{{ false }}">
+<div role="menu" style="position: absolute; left: 14px; top: 36px; z-index: 5; width: 230px; padding: 6px; border-radius: 9px; border: 1px solid #4a525c; background: #262a30; box-shadow: 0 12px 30px #000a; display: flex; flex-direction: column; gap: 2px">
+<span style="height: 30px; padding: 0 10px; display: flex; align-items: center; color: #e8eaed; font-size: 12.5px">Zmień nazwę</span>
+<button type="button" onClick="{{zapiszJakoSzablon}}" style="height: 30px; padding: 0 10px; border: none; border-radius: 6px; background: #1d3a4f; color: #7cc8f0; font-size: 12.5px; text-align: left">Zapisz jako szablon…</button>
+<span style="height: 30px; padding: 0 10px; display: flex; align-items: center; color: #6b737d; font-size: 12.5px">Usuń (tylko pusty zestaw)</span>
+</div>
+</sc-if>
+</div>
+
+<div style="flex: 1; min-height: 0; display: grid; grid-template-columns: 250px 1fr 1fr 1fr; gap: 8px; padding: 8px 8px 8px 0; opacity: .5">
+<div style="background: #202429"></div>
+<sc-for list="{{panele}}" as="p" hint-placeholder-count="3">
+<div style="border: 1px solid #2c3138; border-radius: 8px; background: #0f1114; overflow: hidden"><div style="{{p.styl}}"><b>{{p.nazwa}}</b></div></div>
+</sc-for>
+</div>
+
+<sc-if value="{{okno}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; background: #0009; z-index: 10"></div>
+<form aria-label="Otwórz z szablonu" style="position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 11; width: 520px; padding: 18px 20px; box-sizing: border-box; border-radius: 12px; background: #262a30; border: 1px solid #353b43; box-shadow: 0 20px 60px #000a; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 15px">Nowy zestaw z szablonu</h2>
+<div style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; background: #1f2328; border: 1px solid #353b43">
+<span style="display: flex; gap: 2px"><sc-for list="{{wybranyKolory}}" as="k" hint-placeholder-count="3"><span style="{{k}}"></span></sc-for></span>
+<span style="display: flex; flex-direction: column; gap: 2px; flex: 1"><b style="font-size: 13px">{{wybranyNazwa}}</b><span style="color: #a3abb5; font-size: 11.5px">{{wybranyOpis}}</span></span>
+</div>
+<label style="display: flex; flex-direction: column; gap: 5px"><span style="color: #8a929c; font-size: 11.5px">Katalog projektu - wszystkie sesje zestawu startują w nim</span>
+<span style="display: flex; gap: 8px"><input value="~/Projekty/blog" style="flex: 1; height: 32px; padding: 0 10px; border-radius: 7px; border: 1px solid #3a4048; background: #15181b; color: #e8eaed; font-size: 12px"><button type="button" style="height: 32px; padding: 0 12px; border-radius: 7px; border: 1px solid #3a4048; background: #2c3138; color: #e8eaed; font-size: 12.5px">Wybierz…</button></span></label>
+<div style="display: flex; flex-wrap: wrap; gap: 5px"><sc-for list="{{ostatnie}}" as="o" hint-placeholder-count="4"><span style="height: 24px; padding: 0 8px; border-radius: 6px; border: 1px solid #353b43; background: #1d2125; color: #c9cfd6; font-family: 'JetBrains Mono', monospace; font-size: 11px; display: flex; align-items: center">{{o}}</span></sc-for></div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<span style="color: #8a929c; font-size: 11.5px">Powstanie zestaw „blog” z sesjami:</span>
+<sc-for list="{{sesjeWybranego}}" as="x" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 8px; height: 26px; font-size: 12.5px"><span style="{{x.znak}}"></span><span style="flex: 1">{{x.nazwa}}</span><span style="{{x.stylUwagi}}">{{x.uwaga}}</span></div>
+</sc-for>
+</div>
+<div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px">
+<button type="button" onClick="{{zamknij}}" style="height: 32px; padding: 0 14px; border-radius: 7px; border: 1px solid #3a4048; background: #2c3138; color: #e8eaed; font-size: 12.5px">Anuluj</button>
+<button type="button" onClick="{{zamknij}}" style="height: 32px; padding: 0 14px; border-radius: 7px; border: none; background: #3daee9; color: #0b1a24; font-weight: 700; font-size: 12.5px">Otwórz</button>
+</div>
+</form>
+</sc-if>
+
+<sc-if value="{{zapis}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; background: #0009; z-index: 10"></div>
+<form aria-label="Zapisz jako szablon" style="position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 11; width: 480px; padding: 18px 20px; box-sizing: border-box; border-radius: 12px; background: #262a30; border: 1px solid #353b43; box-shadow: 0 20px 60px #000a; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 15px">Zapisz zestaw „Sklep” jako szablon</h2>
+<label style="display: flex; flex-direction: column; gap: 5px"><span style="color: #8a929c; font-size: 11.5px">Nazwa szablonu</span><input value="Web: Claude + Codex + terminal" style="height: 32px; padding: 0 10px; border-radius: 7px; border: 1px solid #3a4048; background: #15181b; color: #e8eaed; font-size: 12px"></label>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<span style="color: #8a929c; font-size: 11.5px">Zapisze się: układ 3 kolumny, pinezki i sesje (bez katalogu - ten wybierasz przy otwieraniu):</span>
+<sc-for list="{{sesjeSklepu}}" as="x" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 8px; height: 26px; font-size: 12.5px"><span style="{{x.znak}}"></span><span style="flex: 1">{{x.nazwa}}</span><span style="color: #8a929c; font-size: 11.5px">{{x.miejsce}}</span></div>
+</sc-for>
+</div>
+<div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px">
+<button type="button" onClick="{{zamknij}}" style="height: 32px; padding: 0 14px; border-radius: 7px; border: 1px solid #3a4048; background: #2c3138; color: #e8eaed; font-size: 12.5px">Anuluj</button>
+<button type="button" onClick="{{zamknij}}" style="height: 32px; padding: 0 14px; border-radius: 7px; border: none; background: #3daee9; color: #0b1a24; font-weight: 700; font-size: 12.5px">Zapisz szablon</button>
+</div>
+</form>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1600,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    // etap: menu pod „+” / okno otwierania / menu karty / okno zapisu
+    this.state = { etap: "menu", wybrany: 0 };
+  }
+  renderVals() {
+    const s = this.state;
+    const znak = (k) => "width: 6px; height: 18px; border-radius: 2px; background: " + k;
+    const SZ = [
+      { nazwa: "Web: Claude + Codex + terminal", opis: "3 kolumny · Claude przypięty", sesje: [["Claude Code", "#d97757", ""], ["OpenAI Codex CLI", "#e8eaed", ""], ["Powłoka (terminal)", "#8a929c", ""]] },
+      { nazwa: "Claude + terminal", opis: "2 kolumny", sesje: [["Claude Code", "#d97757", ""], ["Powłoka (terminal)", "#8a929c", ""]] },
+      { nazwa: "Ollama + terminal", opis: "2 kolumny · qwen3:14b na 192.168.1.30", sesje: [["Ollama · qwen3:14b", "#f6a35b", ""], ["Powłoka (terminal)", "#8a929c", ""]] },
+    ];
+    const w = SZ[s.wybrany];
+    const opisSesji = s.wybrany === 0
+      ? [["blog · Claude", "#d97757", "", ""], ["blog · Codex", "#e8eaed", "niezainstalowany - pominięta", "#f0b453"], ["blog · terminal", "#8a929c", "", ""]]
+      : w.sesje.map(([n, k]) => ["blog · " + n.split(" ")[0], k, "", ""]);
+    const zakladka = (aktywna) => "display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; border: 1px solid " + (aktywna ? "#353b43" : "transparent") + "; border-bottom: none; border-radius: 7px 7px 0 0; background: " + (aktywna ? "#262a30" : "transparent") + "; color: #e8eaed; font-size: 12.5px; cursor: pointer";
+    return {
+      menuPlus: s.etap === "menu",
+      menuKarty: s.etap === "karta",
+      okno: s.etap === "okno",
+      zapis: s.etap === "zapis",
+      stylKarty: zakladka(true) + (s.etap === "karta" ? "; outline: 1px solid #3daee9" : ""),
+      stylPlusa: "width: 30px; height: 28px; margin-bottom: 1px; border-radius: 6px; border: 1px solid " + (s.etap === "menu" ? "#3daee9" : "transparent") + "; background: " + (s.etap === "menu" ? "#1d3a4f" : "transparent") + "; color: " + (s.etap === "menu" ? "#7cc8f0" : "#a3abb5") + "; font-size: 16px; cursor: pointer",
+      pokazMenuPlus: () => this.setState({ etap: s.etap === "menu" ? "" : "menu" }),
+      pokazMenuKarty: () => this.setState({ etap: s.etap === "karta" ? "" : "karta" }),
+      zapiszJakoSzablon: () => this.setState({ etap: "zapis" }),
+      zamknij: () => this.setState({ etap: "" }),
+      szablony: SZ.map((x, i) => ({ nazwa: x.nazwa, opis: x.opis, kolory: x.sesje.map((y) => znak(y[1])), wybierz: () => this.setState({ etap: "okno", wybrany: i }) })),
+      wybranyNazwa: w.nazwa, wybranyOpis: w.opis, wybranyKolory: w.sesje.map((y) => znak(y[1])),
+      ostatnie: ["~/Projekty/blog", "~/Projekty/sklep", "~/Projekty/Kerfly", "~/Projekty/LamaDeck"],
+      sesjeWybranego: opisSesji.map(([n, k, u, ku]) => ({ nazwa: n, znak: "width: 4px; height: 16px; border-radius: 2px; background: " + k, uwaga: u, stylUwagi: "font-size: 11.5px; color: " + (ku || "#8a929c") })),
+      sesjeSklepu: [["sklep · Claude", "#d97757", "1. kolumna · przypięta"], ["sklep · Codex", "#e8eaed", "2. kolumna"], ["sklep · terminal", "#8a929c", "3. kolumna"]].map(([n, k, m]) => ({ nazwa: n, miejsce: m, znak: "width: 4px; height: 16px; border-radius: 2px; background: " + k })),
+      panele: [["sklep · Claude", "#d97757"], ["sklep · Codex", "#e8eaed"], ["sklep · terminal", "#8a929c"]].map(([n, k]) => ({ nazwa: n, styl: "height: 32px; display: flex; align-items: center; padding: 0 10px; border-left: 4px solid " + k + "; background: #22262b; font-size: 12.5px" })),
+    };
+  }
+}
+</script>
+</body>
+</html>

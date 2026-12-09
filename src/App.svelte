@@ -1,11 +1,13 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { getVersion } from "@tauri-apps/api/app";
   import { api } from "./lib/api";
   import { deck, KOLORY_STANU, UKLADY, czySkrotProgramu, type SekcjaUstawien } from "./lib/deck.svelte";
   import { t, zsynchronizujJezyk } from "./lib/i18n.svelte";
   import { ostatniTerminal, szukaj } from "./lib/terminale";
   import Ustawienia from "./lib/Ustawienia.svelte";
   import NowaSesja from "./lib/NowaSesja.svelte";
+  import OknoSzablonu from "./lib/OknoSzablonu.svelte";
   import Panel from "./lib/Panel.svelte";
   import Pulpit from "./lib/Pulpit.svelte";
   import WidokSesji from "./lib/WidokSesji.svelte";
@@ -66,7 +68,13 @@
       const start = await api.start();
       katalogDomowy = start.katalog_domowy;
       deck.profile = await api.profile();
+      deck.wczytajSzablony();
       deck.odswiezAgentow(true); // w tle: wersje agentów i najnowsze z sieci (licznik aktualizacji)
+      // nowa wersja SwarmDecka (Windows - na Linuksie apt): przy starcie i co 6 godzin
+      getVersion().then((v) => {
+        deck.sprawdzWydanie(v);
+        setInterval(() => deck.sprawdzWydanie(v), 6 * 3600 * 1000);
+      }).catch(() => {});
       if (start.tryb_pokazowy) await pokaz(start.katalog_pokazowy ?? start.katalog_domowy);
       else {
         const zapis = await api.wczytajStan().catch(() => null);
@@ -85,6 +93,19 @@
         deck.pokazUstawienia((start.widok_pokazowy.split(":")[1] ?? "ogolne") as SekcjaUstawien);
       }
       if (start.widok_pokazowy === "agenci") deck.pokazUstawienia("agenci");
+      // szablony: okno otwierania / zapis zestawu / otwarcie szablonu z udawanymi agentami (bez prawdziwego Claude)
+      if (start.widok_pokazowy === "szablon-okno") setTimeout(() => (deck.oknoSzablonu = { tryb: "otworz", id: deck.szablony[1].id }), 3000);
+      if (start.widok_pokazowy === "szablon-zapis") setTimeout(() => (deck.oknoSzablonu = { tryb: "zapisz", zestaw: deck.zestawId }), 3000);
+      if (start.widok_pokazowy === "szablon-otworz" && start.katalog_pokazowy) {
+        const katalog = start.katalog_pokazowy;
+        setTimeout(() => {
+          deck.szablony = [...deck.szablony, { id: "pokaz", nazwa: "Pokaz", uklad: "3", sesje: [
+            { profil: "udawany", kolor: "#c792ea", przypieta: true }, { profil: "powloka", kolor: "#8fb8ff", przypieta: false },
+            { profil: "udawany", kolor: "#4fd1c5", przypieta: false }, { profil: "codex", kolor: "#e8eaed", przypieta: false }] }];
+          deck.otworzSzablon("pokaz", katalog);
+        }, 3000);
+      }
+      if (start.widok_pokazowy === "nowa-wersja") setTimeout(() => ((deck.nowyProgram = { wersja: "9.9.9", adres: "https://github.com/cyryllo/SwarmDeck/releases/latest" }), deck.pokazUstawienia("o-programie")), 3000);
       if (start.widok_pokazowy === "zakoncz")
         setTimeout(() => (pytanieKonca = deck.sesje.filter((s) => s.stan === "pracuje" || s.stan === "czeka").map((s) => s.id)), 5000);
       if (start.widok_pokazowy === "lokalne") deck.wybierzZestaw(deck.zestawy[1].id);
@@ -226,8 +247,8 @@
       {/if}
     {/if}
     <div class="odstep"></div>
-    <button type="button" class="ustawienia" class:wybrany={deck.widok === "ustawienia"} title={deck.aktualizacje ? `${t("Ustawienia")} · ${t("Dostępne aktualizacje")}: ${deck.aktualizacje}` : t("Ustawienia")} aria-label={t("Ustawienia")} onclick={() => (deck.widok === "ustawienia" ? (deck.widok = "panele") : deck.pokazUstawienia())}>
-      {#if deck.aktualizacje}<span class="kropka-aktualizacji"></span>{/if}
+    <button type="button" class="ustawienia" class:wybrany={deck.widok === "ustawienia"} title={[t("Ustawienia"), deck.aktualizacje ? `${t("Dostępne aktualizacje")}: ${deck.aktualizacje}` : "", deck.nowyProgram ? t("Nowa wersja SwarmDecka: {wersja}", { wersja: deck.nowyProgram.wersja }) : ""].filter(Boolean).join(" · ")} aria-label={t("Ustawienia")} onclick={() => (deck.widok === "ustawienia" ? (deck.widok = "panele") : deck.pokazUstawienia())}>
+      {#if deck.aktualizacje || deck.nowyProgram}<span class="kropka-aktualizacji"></span>{/if}
       <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
     </button>
     <button type="button" class="nowa" title={t("Nowa sesja (Ctrl+Shift+N)")} onclick={() => (deck.oknoNowej = true)}>{t("+ Nowa sesja")}</button>
@@ -312,6 +333,10 @@
       </div>
     </div>
   </div>
+{/if}
+
+{#if deck.oknoSzablonu}
+  <OknoSzablonu {katalogDomowy} />
 {/if}
 
 {#if deck.oknoNowej && deck.profile.length}

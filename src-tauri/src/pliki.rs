@@ -97,7 +97,7 @@ pub fn do_kosza(sciezka: &Path) -> Result<(), String> {
 }
 
 fn git(katalog: &Path, argumenty: &[&str]) -> Option<std::process::Output> {
-    Command::new("git").arg("-C").arg(katalog).args(argumenty).output().ok()
+    crate::bez_okna(Command::new("git").arg("-C").arg(katalog).args(argumenty)).output().ok()
 }
 
 /// Korzeń repozytorium git, w którym leży `sciezka` (plik albo katalog).

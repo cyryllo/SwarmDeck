@@ -11,7 +11,7 @@ const DYNAMICZNE = [
   // opisy układów (UKLADY w deck.svelte.ts)
   "Jedna sesja", "Dwie kolumny", "Trzy kolumny", "Cztery kolumny - na szeroki ekran", "Siatka 2 na 2", "Duża po lewej, dwie po prawej",
   // sekcje okna Ustawienia (SEKCJE w Ustawienia.svelte)
-  "Ogólne", "Agenci", "Internet", "O programie", "Wesprzyj",
+  "Ogólne", "Agenci", "Szablony", "Połączenia SSH", "Internet", "O programie", "Wesprzyj",
   // widoki podglądu (NAZWY i OPISY w Podglad.svelte)
   "Kod", "Zmiany", "Strona", "Obraz", "Markdown",
   "Kod z numerami linii - też edytor", "Co zmieniło się od ostatniego commita", "Strona jak w przeglądarce",

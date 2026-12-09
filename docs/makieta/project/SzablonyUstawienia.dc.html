@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>SwarmDeck - ustawienia: szablony</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#1b1e22}
+button{font-family:inherit}
+input{font-family:'JetBrains Mono',monospace}
+</style>
+</helmet>
+<div style="width: 1600px; height: 900px; box-sizing: border-box; display: flex; flex-direction: column; background: #1b1e22; color: #e8eaed; font-family: Inter, system-ui, sans-serif; font-size: 13px; overflow: hidden">
+
+<header style="height: 48px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 14px; border-bottom: 1px solid #2c3138; background: #202429">
+<div style="display: flex; align-items: center; gap: 8px; width: 160px">
+<div style="width: 28px; height: 28px; border-radius: 7px; background: #1d3a4f; display: grid; place-items: center; color: #7cc8f0">
+<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" style="fill: none; stroke: currentColor; stroke-width: 2"><rect x="3" y="4" width="8" height="16" rx="1.5"/><rect x="13" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="13" width="8" height="7" rx="1.5"/></svg></div>
+<b style="font-size: 14px">SwarmDeck</b>
+</div>
+<span style="display: flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 7px; border: 1px solid #3a4048; background: #2c3138; font-size: 12.5px">Pulpit</span>
+<span style="display: flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 7px; border: 1px solid #3a4048; background: #2c3138; font-size: 12.5px">Panele</span>
+<div style="flex: 1"></div>
+<span aria-label="Ustawienia" style="width: 32px; height: 32px; border-radius: 7px; background: #1d3a4f; color: #7cc8f0; display: grid; place-items: center"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" style="fill: none; stroke: currentColor; stroke-width: 2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></span>
+<span style="height: 32px; padding: 0 14px; border-radius: 7px; background: #3daee9; color: #0b1a24; font-weight: 700; font-size: 12.5px; display: flex; align-items: center">+ Nowa sesja</span>
+</header>
+
+<div style="flex: 1; min-height: 0; display: flex">
+<nav aria-label="Ustawienia" style="width: 200px; flex: none; padding: 16px 10px; background: #202429; border-right: 1px solid #2c3138; display: flex; flex-direction: column; gap: 2px; box-sizing: border-box">
+<b style="margin: 2px 8px 12px; font-size: 15px">Ustawienia</b>
+<sc-for list="{{sekcje}}" as="x" hint-placeholder-count="6">
+<span style="{{x.styl}}">{{x.nazwa}}</span>
+</sc-for>
+</nav>
+
+<main style="flex: 1; min-width: 0; padding: 24px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; max-width: 980px">
+<div style="display: flex; align-items: flex-end; gap: 12px">
+<div style="flex: 1">
+<h1 style="margin: 0; font-size: 22px">Szablony zestawów</h1>
+<p style="margin: 4px 0 0; color: #a3abb5">Gotowe komplety sesji. Otwierasz je przez „+” obok kart zestawów - katalog projektu wybierasz wtedy.</p>
+</div>
+<button type="button" onClick="{{dodaj}}" style="height: 32px; padding: 0 14px; border-radius: 7px; border: none; background: #3daee9; color: #0b1a24; font-weight: 700; font-size: 12.5px">+ Nowy szablon</button>
+</div>
+<p style="margin: 0; color: #8a929c; font-size: 12px">Najszybciej: ułóż zestaw tak, jak lubisz, i na jego karcie wybierz prawym klikiem „Zapisz jako szablon…”.</p>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<sc-for list="{{lista}}" as="p" hint-placeholder-count="3">
+<div style="{{p.styl}}">
+<span style="display: flex; gap: 2px; flex: none"><sc-for list="{{p.kolory}}" as="k" hint-placeholder-count="3"><span style="{{k}}"></span></sc-for></span>
+<span style="width: 260px; font-weight: 600">{{p.nazwa}}</span>
+<span style="flex: 1; min-width: 0; color: #a3abb5; font-size: 12px">{{p.opis}}</span>
+<button type="button" onClick="{{p.edytuj}}" style="height: 28px; padding: 0 12px; border-radius: 6px; border: 1px solid #3a4048; background: #2c3138; color: #e8eaed; font-size: 12px">Edytuj</button>
+<button type="button" onClick="{{p.usun}}" style="{{p.stylUsun}}">{{p.napisUsun}}</button>
+</div>
+<sc-if value="{{p.edytowane}}" hint-placeholder-val="{{ false }}">
+<div style="margin: -2px 0 4px 14px; padding: 12px 14px; border-radius: 9px; border: 1px solid #3daee9; background: #1f2830; display: flex; flex-direction: column; gap: 10px">
+<div style="display: grid; grid-template-columns: 1fr 160px; gap: 10px">
+<label style="display: flex; flex-direction: column; gap: 5px"><span style="color: #8a929c; font-size: 11.5px">Nazwa</span><input value="{{p.nazwa}}" style="height: 30px; padding: 0 8px; border-radius: 6px; border: 1px solid #3a4048; background: #15181b; color: #e8eaed; font-size: 12px"></label>
+<label style="display: flex; flex-direction: column; gap: 5px"><span style="color: #8a929c; font-size: 11.5px">Układ</span><select style="height: 30px; padding: 0 8px; border-radius: 6px; border: 1px solid #3a4048; background: #15181b; color: #e8eaed; font-size: 12px; font-family: Inter, sans-serif"><option>3 kolumny</option><option>2 kolumny</option><option>2×2</option><option>1+2</option><option>4 kolumny</option></select></label>
+</div>
+<span style="color: #8a929c; font-size: 11.5px">Sesje (kolejność = miejsca na panelach)</span>
+<sc-for list="{{p.sesje}}" as="x" hint-placeholder-count="3">
+<div style="display: grid; grid-template-columns: 24px 1fr 210px 130px 28px; gap: 8px; align-items: center">
+<span style="color: #8a929c; font-size: 12px; text-align: right">{{x.nr}}</span>
+<select style="height: 30px; padding: 0 8px; border-radius: 6px; border: 1px solid #3a4048; background: #15181b; color: #e8eaed; font-size: 12px; font-family: Inter, sans-serif"><option>{{x.agent}}</option><option>Claude Code</option><option>OpenAI Codex CLI</option><option>Gemini CLI</option><option>Ollama (model lokalny)</option><option>Powłoka (terminal)</option><option>SSH (zdalny serwer)</option></select>
+<span style="display: flex; gap: 4px"><sc-for list="{{x.kolory}}" as="k" hint-placeholder-count="9"><span style="{{k}}"></span></sc-for></span>
+<label style="display: flex; align-items: center; gap: 6px; color: #c9cfd6; font-size: 12px"><input type="checkbox" checked="{{x.przypieta}}" style="accent-color: #3daee9; margin: 0"> przypięta</label>
+<button type="button" aria-label="Usuń sesję z szablonu" style="width: 28px; height: 28px; border: none; border-radius: 6px; background: transparent; color: #a3abb5">✕</button>
+</div>
+</sc-for>
+<div style="display: flex; gap: 8px; align-items: center">
+<button type="button" style="height: 28px; padding: 0 12px; border-radius: 6px; border: 1px solid #3a4048; background: #2c3138; color: #e8eaed; font-size: 12px">+ Dodaj sesję</button>
+<span style="flex: 1; color: #6b737d; font-size: 11.5px">Ollama / LiteLLM: adres i model jak w „Nowej sesji”. Nazwy sesji: „katalog · agent”.</span>
+<button type="button" onClick="{{zamknijEdycje}}" style="height: 30px; padding: 0 14px; border-radius: 6px; border: none; background: #3daee9; color: #0b1a24; font-weight: 700; font-size: 12px">Zapisz</button>
+</div>
+</div>
+</sc-if>
+</sc-for>
+</div>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1600,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { edytowane: 0, usuwane: -1, dodatkowe: [] };
+  }
+  renderVals() {
+    const s = this.state;
+    const KOLORY = ["#c792ea", "#4fd1c5", "#fb7185", "#facc15", "#60a5fa", "#f6a35b", "#e879a8", "#a3e635", "#8fb8ff"];
+    const L = [
+      { nazwa: "Web: Claude + Codex + terminal", opis: "3 kolumny · 3 sesje · Claude przypięty", sesje: [["Claude Code", "#c792ea", true], ["OpenAI Codex CLI", "#4fd1c5", false], ["Powłoka (terminal)", "#8fb8ff", false]] },
+      { nazwa: "Claude + terminal", opis: "2 kolumny · 2 sesje", sesje: [["Claude Code", "#fb7185", false], ["Powłoka (terminal)", "#8fb8ff", false]] },
+      { nazwa: "Ollama + terminal", opis: "2 kolumny · qwen3:14b na 192.168.1.30", sesje: [["Ollama (model lokalny)", "#f6a35b", false], ["Powłoka (terminal)", "#8fb8ff", false]] },
+    ].concat(s.dodatkowe);
+    return {
+      sekcje: ["Ogólne", "Agenci", "Szablony", "Połączenia SSH", "Internet", "O programie", "Wesprzyj"].map((n) => ({ nazwa: n,
+        styl: "display: block; height: 30px; line-height: 30px; padding: 0 10px; border-radius: 6px; font-size: 12.5px; " + (n === "Szablony" ? "background: #1d3a4f; color: #7cc8f0; font-weight: 600" : "color: #c9cfd6") })),
+      lista: L.map((p, i) => ({
+        nazwa: p.nazwa, opis: p.opis, edytowane: s.edytowane === i,
+        kolory: p.sesje.map((x) => "width: 6px; height: 22px; border-radius: 2px; background: " + x[1]),
+        styl: "display: flex; align-items: center; gap: 12px; padding: 9px 12px; border-radius: 9px; background: #262a30; border: 1px solid " + (s.edytowane === i ? "#3daee9" : "#353b43"),
+        napisUsun: s.usuwane === i ? "Na pewno?" : "Usuń",
+        stylUsun: "height: 28px; padding: 0 12px; border-radius: 6px; font-size: 12px; color: #f47c84; border: 1px solid #6b3a3f; background: " + (s.usuwane === i ? "#3a1d21" : "transparent"),
+        edytuj: () => this.setState({ edytowane: s.edytowane === i ? -1 : i, usuwane: -1 }),
+        usun: () => this.setState({ usuwane: s.usuwane === i ? -1 : i }),
+        sesje: p.sesje.map(([agent, kolor, przypieta], j) => ({
+          nr: (j + 1) + ".", agent: agent, przypieta: przypieta,
+          kolory: KOLORY.map((k) => "width: 18px; height: 18px; border-radius: 5px; box-sizing: border-box; background: " + k + "; border: 2px solid " + (k === kolor ? "#e8eaed" : "transparent")),
+        })),
+      })),
+      dodaj: () => this.setState({ dodatkowe: s.dodatkowe.concat([{ nazwa: "Nowy szablon", opis: "1 kolumna · 1 sesja", sesje: [["Claude Code", "#c792ea", false]] }]), edytowane: L.length }),
+      zamknijEdycje: () => this.setState({ edytowane: -1 }),
+    };
+  }
+}
+</script>
+</body>
+</html>

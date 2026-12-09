@@ -93,7 +93,7 @@ pub fn numer_wersji(t: &str) -> Option<String> {
 
 /// Wersja zainstalowanego programu (`program --version`, z limitem czasu).
 pub fn wersja(sciezka_programu: &std::path::Path, path: &str) -> Option<String> {
-    let mut proces = Command::new(sciezka_programu)
+    let mut proces = crate::bez_okna(&mut Command::new(sciezka_programu))
         .arg("--version")
         .env("PATH", path)
         .env("NO_COLOR", "1")
@@ -138,7 +138,7 @@ pub fn wykonaj(polecenie: &str, path: &str, mut linia: impl FnMut(String)) -> Re
         c.args(["-c", &format!("exec 2>&1\n{polecenie}")]);
         c
     };
-    let mut proces = cmd
+    let mut proces = crate::bez_okna(&mut cmd)
         .env("PATH", path)
         .env("NO_COLOR", "1")
         .env("CI", "1") // bez pytań i animacji w instalatorach

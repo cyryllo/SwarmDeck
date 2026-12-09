@@ -46,7 +46,7 @@ export function siatka(k: string): { kol: number; wier: number } {
 }
 
 export type Widok = "panele" | "pulpit" | "sesja" | "ustawienia";
-export type SekcjaUstawien = "ogolne" | "agenci" | "ssh" | "internet" | "o-programie" | "wesprzyj";
+export type SekcjaUstawien = "ogolne" | "agenci" | "szablony" | "ssh" | "internet" | "o-programie" | "wesprzyj";
 
 /** Czy wersja b jest nowsza od a (liczby po kolei; dopiski typu „-beta” pomijane). */
 export function nowszaWersja(a: string | null | undefined, b: string | null | undefined) {
@@ -106,6 +106,36 @@ export interface NowaSesja {
   czat?: UstawieniaCzatu;
   dostep?: Przelaczniki;
   ssh?: SesjaSsh & { adres: string };
+  /** Nie wstawiaj w panel (sesja z szablonu, dla której zabrakło paneli) - działa w tle. */
+  wTle?: boolean;
+}
+
+/** Sesja w szablonie zestawu: agent i wygląd, bez katalogu (ten wybiera się przy otwieraniu szablonu). */
+export interface SesjaSzablonu {
+  profil: string;
+  kolor: string;
+  przypieta: boolean;
+  model?: string;
+  adresCzatu?: string;
+  dostep?: Przelaczniki;
+  ssh?: SesjaSsh & { adres: string };
+}
+
+/** Szablon zestawu: układ + sesje po kolei (kolejność = miejsca na panelach). */
+export interface Szablon {
+  id: string;
+  nazwa: string;
+  uklad: string;
+  sesje: SesjaSzablonu[];
+}
+
+/** Gotowe szablony na start (gdy użytkownik jeszcze żadnych nie zapisał) - można je zmienić albo usunąć. */
+function szablonyStartowe(): Szablon[] {
+  const s = (profil: string, kolor: string): SesjaSzablonu => ({ profil, kolor, przypieta: false });
+  return [
+    { id: "s-claude-terminal", nazwa: t("Claude + terminal"), uklad: "2", sesje: [s("claude", KOLORY_SESJI[0]), s("powloka", KOLORY_SESJI[8])] },
+    { id: "s-claude2-terminal", nazwa: t("Claude ×2 + terminal"), uklad: "3", sesje: [s("claude", KOLORY_SESJI[0]), s("claude", KOLORY_SESJI[1]), s("powloka", KOLORY_SESJI[8])] },
+  ];
 }
 
 /** użytkownik@host (port, jeśli inny niż 22) - nagłówek panelu, listy połączeń. */
@@ -176,6 +206,9 @@ class Deck {
   szukanie = $state<string | null>(null);
   /** Wysokość dolnego terminala (część wysokości panelu / widoku sesji) - przeciągana, zapamiętana w oknie. */
   wysokoscDolnego = $state<{ panel: number; sesja: number }>(wczytajWysokoscDolnego());
+  /** Szablony zestawów (szablony.json) i otwarte okno szablonu: otwieranie z katalogiem albo zapis zestawu. */
+  szablony = $state<Szablon[]>([]);
+  oknoSzablonu = $state<{ tryb: "otworz"; id: string } | { tryb: "zapisz"; zestaw: string } | null>(null);
   /** Agent wybrany na start w „Nowej sesji” (np. SSH z Ustawień → Połączenia SSH). */
   profilNowej = $state<string | null>(null);
   profile = $state<ProfilAgenta[]>([]);
@@ -184,6 +217,8 @@ class Deck {
   /** Sekcja ekranu Ustawień (zębatka); Agenci są jedną z nich. */
   sekcjaUstawien = $state<SekcjaUstawien>("ogolne");
   najnowsze = $state<Record<string, string>>({});
+  /** Nowsze wydanie SwarmDecka na GitHubie (Windows) - kropka na zębatce i w „O programie”. */
+  nowyProgram = $state<{ wersja: string; adres: string } | null>(null);
   /** Z backendu co chwilę: ostatnie linie ekranu, ostatnie polecenie, gałąź git. */
   podsumowania = $state<Record<string, Podsumowanie>>({});
   /** Zmienione pliki (ścieżka -> kto zmienił) - kropki w drzewie i ostrzeżenie w podglądzie. */
@@ -396,7 +431,7 @@ class Deck {
       ssh: d.ssh, stan: "bezczynna", odKiedy: Date.now(), zakonczona: false,
     });
     this.terminalSesji(id);
-    this.otworz(id);
+    if (!d.wTle) this.otworz(id);
     await this.uruchom(id, { argumenty: d.argumenty, klucz: d.czat?.klucz ?? "", wznow: false });
     return id;
   }
@@ -510,6 +545,87 @@ class Deck {
     terminal(id)?.term.write(`\r\n\x1b[90m${opis}\x1b[0m\r\n`);
   }
 
+  // --- szablony zestawów ---
+  async wczytajSzablony() {
+    const json = await api.wczytajSzablony().catch(() => null);
+    try {
+      const lista = json ? JSON.parse(json) : null;
+      this.szablony = Array.isArray(lista) ? lista : szablonyStartowe();
+    } catch {
+      this.szablony = szablonyStartowe();
+    }
+  }
+
+  zapiszSzablony() {
+    api.zapiszSzablony(JSON.stringify(this.szablony)).catch(() => {});
+  }
+
+  /** „3 kolumny · Claude, Codex, terminal” - do menu i listy szablonów. */
+  opisSzablonu(sz: Szablon) {
+    const u = UKLADY.find((x) => x.k === sz.uklad);
+    return `${u ? t(u.opis).split(" - ")[0] : sz.uklad} · ${sz.sesje.map((s) => this.nazwaAgenta(s)).join(", ")}`;
+  }
+
+  /** Krótka nazwa agenta sesji: model (Ollama / LiteLLM), adres serwera (SSH) albo pierwsze słowo nazwy agenta. */
+  nazwaAgenta(s: Pick<SesjaSzablonu, "profil" | "model" | "ssh">) {
+    if (s.model) return s.model;
+    if (s.ssh) return s.ssh.adres;
+    const nazwa = this.profile.find((p) => p.id === s.profil)?.nazwa;
+    return nazwa ? t(nazwa).split(" ")[0] : s.profil;
+  }
+
+  /** Zapisuje zestaw jako szablon: układ, pinezki i sesje (najpierw te z paneli, po kolei, potem pozostałe). */
+  zapiszJakoSzablon(zestawId: string, nazwa: string) {
+    const z = this.zestaw(zestawId);
+    if (!z) return;
+    const naPanelach = z.panele.slice(0, uklad(z).n).filter((id): id is string => !!id);
+    const kolejnosc = [...naPanelach, ...this.sesjeZestawu(z.id).map((s) => s.id).filter((id) => !naPanelach.includes(id))];
+    const sesje = kolejnosc.map((id) => this.sesja(id)).filter((s): s is Sesja => !!s).map((s): SesjaSzablonu => ({
+      profil: s.profil, kolor: s.kolor, przypieta: z.przypiete.includes(s.id),
+      model: s.model, adresCzatu: s.adresCzatu, dostep: s.dostep ? { ...s.dostep } : undefined,
+      ssh: s.ssh ? { ...s.ssh } : undefined,
+    }));
+    this.szablony = [...this.szablony, { id: noweId("sz"), nazwa: nazwa.trim() || z.nazwa, uklad: z.uklad, sesje }];
+    this.zapiszSzablony();
+  }
+
+  /** Otwiera szablon w katalogu projektu: nowy zestaw nazwany jak katalog, sesje na swoich miejscach. Agent
+   *  niezainstalowany = sesja pominięta (zwraca nazwy pominiętych). */
+  async otworzSzablon(id: string, katalog: string) {
+    const sz = this.szablony.find((x) => x.id === id);
+    if (!sz) return [];
+    const nazwaKatalogu = katalog.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || sz.nazwa;
+    const zid = this.dodajZestaw(nazwaKatalogu);
+    const z = this.zestaw(zid)!;
+    z.uklad = sz.uklad;
+    const paneli = uklad(z).n;
+    const zrodla = sz.sesje.some((s) => s.adresCzatu) ? await api.zrodla().catch(() => []) : [];
+    const pominiete: string[] = [];
+    const uzyte: Record<string, number> = {};
+    let miejsce = 0;
+    for (const s of sz.sesje) {
+      const profil = this.profile.find((p) => p.id === s.profil);
+      if (!profil?.dostepny) {
+        pominiete.push(profil ? t(profil.nazwa) : s.profil);
+        continue;
+      }
+      // dwie sesje tego samego agenta: „blog · Claude”, „blog · Claude 2”
+      const agent = this.nazwaAgenta(s);
+      uzyte[agent] = (uzyte[agent] ?? 0) + 1;
+      const nazwa = `${nazwaKatalogu} · ${agent}${uzyte[agent] > 1 ? ` ${uzyte[agent]}` : ""}`;
+      const sid = await this.nowa({
+        nazwa, profil: s.profil, katalog, kolor: s.kolor, zestaw: zid, wTle: miejsce >= paneli,
+        czat: s.adresCzatu ? { adres: s.adresCzatu, klucz: zrodla.find((x) => x.adres === s.adresCzatu)?.klucz ?? "", model: s.model ?? "" } : undefined,
+        dostep: s.dostep ? { ...s.dostep } : undefined,
+        ssh: s.ssh ? { ...s.ssh } : undefined,
+      });
+      miejsce++;
+      if (s.przypieta && this.naPanelu(sid)) this.przypnij(sid);
+    }
+    if (pominiete.length) this.komunikat = t("Pominięte (agent niezainstalowany): {agenci}", { agenci: pominiete.join(", ") });
+    return pominiete;
+  }
+
   /** Zakończona sesja (agent zamknięty, zerwane SSH) - start od nowa z tymi samymi ustawieniami; agent, który umie,
    *  wznawia swoją rozmowę. Stary ekran zostaje w historii terminala (przewijanie w górę). */
   async uruchomPonownie(id: string) {
@@ -586,6 +702,12 @@ class Deck {
     this.agenci = stan;
     this.najnowsze = najnowsze;
     this.profile = await api.profile().catch(() => this.profile);
+  }
+
+  /** Sprawdza, czy na GitHubie jest nowsze wydanie SwarmDecka niż uruchomione (tylko Windows - backend). */
+  async sprawdzWydanie(biezaca: string) {
+    const w = await api.najnowszeWydanie().catch(() => null);
+    this.nowyProgram = w && nowszaWersja(biezaca, w.wersja) ? w : null;
   }
 
   pokazUstawienia(sekcja: SekcjaUstawien = this.sekcjaUstawien) {

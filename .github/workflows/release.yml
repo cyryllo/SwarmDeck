@@ -103,8 +103,14 @@ jobs:
           for obraz in debian:12 debian:13 ubuntu:22.04; do
             echo "::group::$obraz"
             docker run --rm -v "$PWD/$(dirname "$DEB")":/d:ro "$obraz" bash -ec '
-              apt-get update -qq
-              DEBIAN_FRONTEND=noninteractive apt-get install -y -qq /d/*.deb >/dev/null
+              # WHY: security.ubuntu.com sometimes lists packages its CDN no longer serves (404) - use the main
+              # archive for the security pocket and retry a few times before failing the release
+              sed -i "s|http://security.ubuntu.com|http://archive.ubuntu.com|g" /etc/apt/sources.list /etc/apt/sources.list.d/* 2>/dev/null || true
+              for proba in 1 2 3; do
+                apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq -o Acquire::Retries=3 /d/*.deb >/dev/null && break
+                [ $proba -eq 3 ] && exit 1
+                sleep 20
+              done
               ! ldd /usr/bin/swarmdeck /usr/bin/swarmdeck-czat | grep "not found"
               swarmdeck-czat || [ $? -eq 2 ]   # no address = exit code 2, the program itself runs
               test -f /usr/share/applications/swarmdeck.desktop

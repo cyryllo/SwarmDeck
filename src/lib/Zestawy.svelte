@@ -1,10 +1,32 @@
 <script lang="ts">
   // Karty zestawów nad panelami (Ctrl+1..9). Podwójny klik = zmiana nazwy; × na pustym zestawie = usuń.
+  // Prawy klik na karcie = menu (zmień nazwę, zapisz jako szablon, usuń); „+” = pusty zestaw albo z szablonu.
   import { deck } from "./deck.svelte";
   import { t } from "./i18n.svelte";
 
   let edytowany = $state<string | null>(null);
   let nowaNazwa = $state("");
+  let menuPlus = $state<{ x: number; y: number } | null>(null);
+  let menuKarty = $state<{ x: number; y: number; id: string } | null>(null);
+
+  function zamknijMenu() {
+    menuPlus = null;
+    menuKarty = null;
+  }
+
+  function pokazMenuPlus(e: MouseEvent) {
+    e.stopPropagation();
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    menuKarty = null;
+    menuPlus = menuPlus ? null : { x: Math.min(r.left, window.innerWidth - 320), y: r.bottom + 2 };
+  }
+
+  function pokazMenuKarty(e: MouseEvent, id: string) {
+    e.preventDefault();
+    e.stopPropagation();
+    menuPlus = null;
+    menuKarty = { x: Math.min(e.clientX, window.innerWidth - 250), y: e.clientY, id };
+  }
 
   function edytuj(id: string, nazwa: string) {
     edytowany = id;
@@ -43,6 +65,7 @@
           title={t("Zestaw „{nazwa}” - własny układ i sesje. Podwójny klik zmienia nazwę.", { nazwa: z.nazwa })}
           onclick={() => deck.wybierzZestaw(z.id)}
           ondblclick={() => edytuj(z.id, z.nazwa)}
+          oncontextmenu={(e) => pokazMenuKarty(e, z.id)}
         >
           <span class="kolor" style:background={z.kolor}></span>
           {z.nazwa}
@@ -56,8 +79,39 @@
       {/if}
     </div>
   {/each}
-  <button type="button" class="dodaj" title={t("Nowy zestaw")} aria-label={t("Nowy zestaw")} onclick={() => deck.dodajZestaw()}>+</button>
+  <button type="button" class="dodaj" class:otwarte={!!menuPlus} title={t("Nowy zestaw - pusty albo z szablonu")} aria-label={t("Nowy zestaw")} onclick={pokazMenuPlus}>+</button>
 </nav>
+
+<svelte:window onclick={zamknijMenu} onkeydown={(e) => e.key === "Escape" && zamknijMenu()} onblur={zamknijMenu} />
+
+{#if menuPlus}
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+  <div class="menu szerokie" role="menu" tabindex="-1" style:left="{menuPlus.x}px" style:top="{menuPlus.y}px" onclick={(e) => e.stopPropagation()}>
+    <button type="button" role="menuitem" onclick={() => (deck.dodajZestaw(), zamknijMenu())}>{t("Pusty zestaw")}</button>
+    {#if deck.szablony.length}
+      <div class="kreska"></div>
+      <div class="naglowek-menu">{t("Z SZABLONU")}</div>
+      {#each deck.szablony as sz (sz.id)}
+        <button type="button" role="menuitem" class="szablon" onclick={() => ((deck.oknoSzablonu = { tryb: "otworz", id: sz.id }), zamknijMenu())}>
+          <span class="paski">{#each sz.sesje as s, i (i)}<span style:background={s.kolor}></span>{/each}</span>
+          <span class="opis-szablonu"><span>{sz.nazwa}</span><small>{deck.opisSzablonu(sz)}</small></span>
+        </button>
+      {/each}
+    {/if}
+    <div class="kreska"></div>
+    <button type="button" role="menuitem" class="link" onclick={() => (deck.pokazUstawienia("szablony"), zamknijMenu())}>{t("Zarządzaj szablonami… (Ustawienia)")}</button>
+  </div>
+{/if}
+
+{#if menuKarty}
+  {@const id = menuKarty.id}
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+  <div class="menu" role="menu" tabindex="-1" style:left="{menuKarty.x}px" style:top="{menuKarty.y}px" onclick={(e) => e.stopPropagation()}>
+    <button type="button" role="menuitem" onclick={() => (edytuj(id, deck.zestaw(id)?.nazwa ?? ""), zamknijMenu())}>{t("Zmień nazwę")}</button>
+    <button type="button" role="menuitem" disabled={!deck.sesjeZestawu(id).length} onclick={() => ((deck.oknoSzablonu = { tryb: "zapisz", zestaw: id }), zamknijMenu())}>{t("Zapisz jako szablon…")}</button>
+    <button type="button" role="menuitem" class="usun-menu" disabled={!!deck.sesjeZestawu(id).length || deck.zestawy.length < 2} title={deck.sesjeZestawu(id).length ? t("Tylko pusty zestaw") : ""} onclick={() => (deck.usunZestaw(id), zamknijMenu())}>{t("Usuń zestaw")}</button>
+  </div>
+{/if}
 
 <style>
   nav {
@@ -112,5 +166,19 @@
   }
   .karta:has(input) { padding-left: 12px; }
   .dodaj { height: 30px; width: 30px; border: none; background: transparent; color: #a3abb5; font-size: 16px; cursor: pointer; }
-  .dodaj:hover { color: var(--tekst); }
+  .dodaj:hover, .dodaj.otwarte { color: var(--akcent-jasny); }
+  .menu { position: fixed; z-index: 30; width: 230px; padding: 6px; border-radius: 9px; border: 1px solid #4a525c; background: var(--karta); box-shadow: 0 12px 30px #000a; display: flex; flex-direction: column; gap: 2px; }
+  .menu.szerokie { width: 310px; }
+  .menu button { display: flex; align-items: center; gap: 10px; min-height: 30px; padding: 0 10px; border: none; border-radius: 6px; background: transparent; color: var(--tekst); font-size: 12.5px; text-align: left; cursor: pointer; }
+  .menu button:hover:not(:disabled) { background: #ffffff10; }
+  .menu button:disabled { color: var(--szary-2); cursor: default; }
+  .menu .szablon { min-height: 40px; padding: 4px 10px; }
+  .menu .link { color: var(--akcent-jasny); font-size: 12px; }
+  .menu .usun-menu:not(:disabled) { color: #f47c84; }
+  .kreska { height: 1px; background: #353b43; margin: 4px 2px; }
+  .naglowek-menu { padding: 2px 10px 4px; color: var(--szary); font-size: 10.5px; font-weight: 600; letter-spacing: 0.04em; }
+  .paski { display: flex; gap: 2px; flex: none; }
+  .paski span { width: 6px; height: 18px; border-radius: 2px; }
+  .opis-szablonu { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .opis-szablonu small { color: var(--szary); font-size: 11px; }
 </style>

@@ -167,6 +167,8 @@ export const api = {
   polaczeniaSsh: () => invoke<{ zapisane: Polaczenie[]; z_configu: HostConfigu[] }>("polaczenia_ssh"),
   zapiszPolaczeniaSsh: (lista: Polaczenie[]) => invoke<void>("zapisz_polaczenia_ssh", { lista }),
   ostatnieKatalogi: () => invoke<string[]>("ostatnie_katalogi"),
+  wczytajSzablony: () => invoke<string | null>("wczytaj_szablony"),
+  zapiszSzablony: (szablony: string) => invoke<void>("zapisz_szablony", { szablony }),
   wczytajStan: () => invoke<string | null>("wczytaj_stan"),
   zapiszStan: (stan: string) => invoke<void>("zapisz_stan", { stan }),
   ustawDostep: (id: string, dostep: Przelaczniki) => invoke<void>("ustaw_dostep", { id, dostep }),
@@ -182,6 +184,8 @@ export const api = {
   ustawieniaProgramu: () => invoke<{ do_zasobnika: boolean }>("ustawienia_programu"),
   zapiszUstawieniaProgramu: (ustawienia: { do_zasobnika: boolean }) => invoke<void>("zapisz_ustawienia_programu", { ustawienia }),
   agenciStan: () => invoke<StanAgenta[]>("agenci_stan"),
+  /** Najnowsze wydanie SwarmDecka (tylko Windows; null = nie sprawdzano / brak sieci). */
+  najnowszeWydanie: () => invoke<{ wersja: string; adres: string } | null>("najnowsze_wydanie"),
   najnowszeWersje: () => invoke<Record<string, string>>("najnowsze_wersje"),
   akcjaAgenta: (id: string, akcja: "instaluj" | "aktualizuj" | "odinstaluj", naLinie: (l: string) => void) => {
     const wyjscie = new Channel<string>();

@@ -3644,7 +3644,7 @@ checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 
 [[package]]
 name = "swarmdeck"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "ignore",
  "notify-rust",
@@ -3666,7 +3666,7 @@ dependencies = [
 
 [[package]]
 name = "swarmdeck-czat"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "ctrlc",
  "ignore",
