@@ -21,7 +21,7 @@ const DYNAMICZNE = [
   "Wszyscy", "Zainstalowani", "Do instalacji",
   "{nazwa} odinstalowany.", "{nazwa} gotowy - wybierz go w „Nowej sesji”.",
   // nazwy agentów z backendu (src-tauri/src/profil.rs)
-  "Claude Code", "OpenAI Codex CLI", "Gemini CLI", "Qwen Code", "GitHub Copilot CLI", "Aider", "OpenCode", "Powłoka (terminal)", "SSH (zdalny serwer)", "Ollama (model lokalny)", "LiteLLM (router modeli)", "Udawany agent (test)",
+  "Claude Code", "OpenAI Codex CLI", "Gemini CLI", "Qwen Code", "GitHub Copilot CLI", "OpenCode", "Powłoka (terminal)", "SSH (zdalny serwer)", "Ollama (model lokalny)", "LiteLLM (router modeli)", "Udawany agent (test)",
 ];
 
 function pliki(katalog) {

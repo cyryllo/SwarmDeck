@@ -261,7 +261,7 @@ pub fn wbudowane() -> Vec<Profil> {
             zmienne: vec![],
             wlasny: false,
         },
-        // Pozostali agenci z ekranu Agenci (2026-12-08): wzorce WSTĘPNE z dokumentacji i makiety - do sprawdzenia
+        // Pozostali agenci z ekranu Agenci (2026-12-08; Aider usunięty 2026-12-09): wzorce WSTĘPNE z dokumentacji i makiety - do sprawdzenia
         // na żywo (za zgodą użytkownika); bez nich i tak działa ogólna reguła: pisze po Enterze = pracuje, cisza = gotowe.
         Profil {
             id: "gemini".into(),
@@ -312,24 +312,6 @@ pub fn wbudowane() -> Vec<Profil> {
             wznowienie: vec![],
             wzorce_czeka: s(&[r"(?i)do you want to", r"(?i)allow .* to run"]),
             wzorce_pracuje: s(&[r"(?i)esc to (cancel|interrupt)"]),
-            cisza_ms: 1500,
-            dolne_wiersze: 14,
-            zmienne: vec![],
-            wlasny: false,
-        },
-        Profil {
-            id: "aider".into(),
-            nazwa: "Aider".into(),
-            polecenie: "aider".into(),
-            argumenty: vec![],
-            czat: None,
-            zgoda: Some("y\r".into()),
-            odmowa: Some("n\r".into()),
-            hooki: false,
-            nowa_sesja: vec![],
-            wznowienie: vec![],
-            wzorce_czeka: s(&[r"\(Y\)es/\(N\)o"]),
-            wzorce_pracuje: s(&[]),
             cisza_ms: 1500,
             dolne_wiersze: 14,
             zmienne: vec![],

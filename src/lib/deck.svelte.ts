@@ -172,6 +172,8 @@ class Deck {
   oknoNowej = $state(false);
   /** Widok jednej sesji: czy dolny terminal (lokalna powłoka w katalogu projektu) jest pokazany - per sesja. */
   terminalDolny = $state<Record<string, boolean>>({});
+  /** Terminal z otwartym paskiem szukania (Ctrl+Shift+F) - id sesji albo jej dolnego terminala. */
+  szukanie = $state<string | null>(null);
   /** Wysokość dolnego terminala (część wysokości panelu / widoku sesji) - przeciągana, zapamiętana w oknie. */
   wysokoscDolnego = $state<{ panel: number; sesja: number }>(wczytajWysokoscDolnego());
   /** Agent wybrany na start w „Nowej sesji” (np. SSH z Ustawień → Połączenia SSH). */
@@ -508,6 +510,19 @@ class Deck {
     terminal(id)?.term.write(`\r\n\x1b[90m${opis}\x1b[0m\r\n`);
   }
 
+  /** Zakończona sesja (agent zamknięty, zerwane SSH) - start od nowa z tymi samymi ustawieniami; agent, który umie,
+   *  wznawia swoją rozmowę. Stary ekran zostaje w historii terminala (przewijanie w górę). */
+  async uruchomPonownie(id: string) {
+    const s = this.sesja(id);
+    if (!s?.zakonczona) return;
+    const klucz = s.adresCzatu ? ((await api.zrodla().catch(() => [])).find((z) => z.adres === s.adresCzatu)?.klucz ?? "") : "";
+    const w = terminal(id);
+    if (w) w.term.write(`\x1b[90m${t("[uruchamiam ponownie]")}\x1b[0m` + "\r\n".repeat(w.term.rows) + "\x1b[H");
+    s.odKiedy = Date.now();
+    await this.uruchom(id, { klucz, wznow: !!s.sesjaAgenta });
+    requestAnimationFrame(() => terminal(id)?.term.focus());
+  }
+
   /** Pokaż / schowaj dolny terminal sesji. Powłoka startuje przy pierwszym pokazaniu i działa dalej po schowaniu. */
   async przelaczTerminalDolny(id: string) {
     const s = this.sesja(id);
@@ -615,23 +630,7 @@ class Deck {
   }
 }
 
-/** Linia ekranu agenta bez ramek, kręciołków i znaczków interfejsu (╭─│ ⠋ ❯ ● ⏺ ✻...) - do czytania przez człowieka. */
-export function czyscLinie(l: string) {
-  return l
-    .replace(/[\u2500-\u259F\u2800-\u28FF\u25A0-\u25FF\u2700-\u27BF❯›»⏺⎿↳]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
 
-/** Pytanie agenta z dolnych linii ekranu: ostatnia linia ze znakiem zapytania i (jeśli jest) linia nad nią,
- *  np. „Chcę uruchomić: npm test · Do you want to proceed?”. Bez pytajnika - pusto. */
-export function pytanieAgenta(linie: string[] | undefined) {
-  const l = (linie ?? []).map(czyscLinie).filter((x) => x.length > 2);
-  let i = l.length - 1;
-  while (i >= 0 && !l[i].includes("?")) i--;
-  if (i < 0) return "";
-  return (i > 0 && !l[i - 1].includes("?") ? [l[i - 1], l[i]] : [l[i]]).join(" · ");
-}
 
 /** Powiadomienie na pulpicie systemu, gdy sesja zaczyna czekać albo kończy pracę - chyba że użytkownik
  *  właśnie na nią patrzy (okno aktywne i sesja na ekranie). Tytuł mówi, co się stało; treść - czego dotyczy prośba
@@ -662,7 +661,7 @@ export function czySkrotProgramu(e: KeyboardEvent) {
   if (!e.ctrlKey || e.altKey) return false;
   if (e.key === "Tab") return true;
   if (!e.shiftKey && /^[1-9]$/.test(e.key)) return true; // Ctrl+1..9 - zestawy
-  return e.shiftKey && ["n", "d"].includes(e.key.toLowerCase());
+  return e.shiftKey && ["n", "d", "f"].includes(e.key.toLowerCase());
 }
 
 export const deck = new Deck();

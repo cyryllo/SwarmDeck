@@ -17,7 +17,7 @@
   let blad = $state("");
 
   const KOLORY: Record<string, string> = {
-    claude: "#d97757", codex: "#e8eaed", gemini: "#60a5fa", qwen: "#a78bfa", copilot: "#4fd1c5", aider: "#5fd38d",
+    claude: "#d97757", codex: "#e8eaed", gemini: "#60a5fa", qwen: "#a78bfa", copilot: "#4fd1c5",
     opencode: "#facc15", ollama: "#f6a35b", litellm: "#e879a8", powloka: "#8a929c",
   };
   const kolor = (id: string) => KOLORY[id] ?? "#7cc8f0";

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { deck, KOLORY_STANU, miejsceSesji } from "./deck.svelte";
   import TerminalDolny from "./TerminalDolny.svelte";
+  import Szukaj from "./Szukaj.svelte";
   import { wepnij } from "./terminale";
   import { t } from "./i18n.svelte";
 
@@ -100,6 +101,11 @@
       >
         <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3z" /><path d="M12 14v6" /></svg>
       </button>
+      {#if s.zakonczona}
+        <button type="button" class="ikona" aria-label={t("Uruchom ponownie")} title={s.ssh ? t("Połącz ponownie") : t("Uruchom ponownie")} onclick={() => deck.uruchomPonownie(s.id)}>
+          <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 4v7h-7" /></svg>
+        </button>
+      {/if}
       <button
         type="button"
         class="ikona"
@@ -110,6 +116,7 @@
       >{potwierdz ? t("Zakończyć?") : "✕"}</button>
     </div>
     <div class="terminal" bind:this={kontener}></div>
+    {#if deck.szukanie === s.id}<Szukaj id={s.id} />{/if}
     {#if deck.terminalDolny[s.id]}<TerminalDolny {s} maly />{/if}
   </section>
 {:else}
@@ -123,6 +130,7 @@
 
 <style>
   .panel {
+    position: relative;
     min-width: 0;
     min-height: 0;
     display: flex;

@@ -3,17 +3,21 @@
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { WebglAddon } from "@xterm/addon-webgl";
+import { SearchAddon } from "@xterm/addon-search";
 import "@xterm/xterm/css/xterm.css";
 
 export interface WpisTerminala {
   term: Terminal;
   fit: FitAddon;
+  szukanie: SearchAddon;
   el: HTMLDivElement;
   otwarty: boolean;
   renderer: "webgl" | "dom";
 }
 
 const mapa = new Map<string, WpisTerminala>();
+/** Terminal, który ostatnio miał fokus - do niego trafia szukanie (Ctrl+Shift+F). */
+let ostatni: string | null = null;
 
 export const KOLUMNY_STARTOWE = 120;
 export const WIERSZE_STARTOWE = 32;
@@ -47,14 +51,19 @@ export function utworzTerminal(
   });
   const fit = new FitAddon();
   term.loadAddon(fit);
+  const szukanie = new SearchAddon();
+  term.loadAddon(szukanie);
   term.onData(zdarzenia.naDane);
   term.onResize(({ cols, rows }) => zdarzenia.naRozmiar(cols, rows));
   // Skróty programu (Ctrl+Tab itd.) nie idą do agenta.
   term.attachCustomKeyEventHandler((e) => !zdarzenia.czyNasz(e));
   const el = document.createElement("div");
   el.style.cssText = "width:100%;height:100%";
-  el.addEventListener("focusin", zdarzenia.naFokus);
-  const wpis: WpisTerminala = { term, fit, el, otwarty: false, renderer: "dom" };
+  el.addEventListener("focusin", () => {
+    ostatni = id;
+    zdarzenia.naFokus();
+  });
+  const wpis: WpisTerminala = { term, fit, szukanie, el, otwarty: false, renderer: "dom" };
   mapa.set(id, wpis);
   return wpis;
 }
@@ -107,6 +116,25 @@ export function wepnij(id: string, kontener: HTMLElement): () => void {
     cancelAnimationFrame(ramka);
     if (w.el.parentElement === kontener) kontener.removeChild(w.el);
   };
+}
+
+/** Id terminala z ostatnim fokusem (jeśli dalej istnieje). */
+export function ostatniTerminal() {
+  return ostatni && mapa.has(ostatni) ? ostatni : null;
+}
+
+/** Szuka w terminalu (z przewijaniem historii) - zaznacza znalezione; false = nie ma. */
+export function szukaj(id: string, tekst: string, wstecz = false) {
+  const w = mapa.get(id);
+  if (!w || !tekst) return false;
+  return wstecz ? w.szukanie.findPrevious(tekst) : w.szukanie.findNext(tekst);
+}
+
+export function koniecSzukania(id: string) {
+  const w = mapa.get(id);
+  w?.szukanie.clearDecorations();
+  w?.term.clearSelection();
+  w?.term.focus();
 }
 
 export function usunTerminal(id: string) {

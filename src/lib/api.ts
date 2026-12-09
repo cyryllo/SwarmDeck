@@ -90,7 +90,7 @@ export interface StanAgenta {
   id: string;
   nazwa: string;
   opis: string;
-  metoda: "skrypt" | "npm" | "uv";
+  metoda: "skrypt" | "npm";
   instalacja: string;
   aktualizacja: string;
   odinstalowanie: string;

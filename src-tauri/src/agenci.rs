@@ -1,8 +1,8 @@
 //! Ekran „Agenci”: katalog agentów konsolowych - czy są zainstalowani, w jakiej wersji, jaka jest najnowsza -
 //! oraz instalacja / aktualizacja / odinstalowanie bez terminala.
 //! Polecenia z oficjalnej dokumentacji agentów (sprawdzone 2026-12-08; zmieniają się - sprawdzać przy zmianach).
-//! Wszystko BEZ sudo: Claude Code - jego instalator (~/.local/bin), paczki npm - `--prefix ~/.local`, Aider - uv.
-//! Niczego poza agentami nie instalujemy: brak npm albo uv = komunikat, co trzeba mieć.
+//! Wszystko BEZ sudo: Claude Code - jego instalator (~/.local/bin), paczki npm - `--prefix ~/.local`.
+//! Niczego poza agentami nie instalujemy: brak npm = komunikat, co trzeba mieć. (Aider usunięty 2026-12-09 - decyzja użytkownika.)
 
 use crate::jezyk::tr;
 use serde::Serialize;
@@ -16,7 +16,6 @@ pub enum Metoda {
     /// oficjalny skrypt instalacyjny (Claude Code)
     Skrypt,
     Npm,
-    Uv,
 }
 
 pub struct Agent {
@@ -36,7 +35,6 @@ pub const KATALOG: &[Agent] = &[
     Agent { id: "gemini", nazwa: "Gemini CLI", opis_pl: "Agent Google - dla Gemini Code Assist (konta prywatne: Antigravity CLI)", opis_en: "Google's agent - for Gemini Code Assist (personal accounts: Antigravity CLI)", program: "gemini", metoda: Metoda::Npm, paczka: "@google/gemini-cli" },
     Agent { id: "qwen", nazwa: "Qwen Code", opis_pl: "Agent Qwen, działa też na modelach lokalnych", opis_en: "Qwen's agent, also works with local models", program: "qwen", metoda: Metoda::Npm, paczka: "@qwen-code/qwen-code" },
     Agent { id: "copilot", nazwa: "GitHub Copilot CLI", opis_pl: "Agent GitHub - wymaga konta z Copilotem", opis_en: "GitHub's agent - needs an account with Copilot", program: "copilot", metoda: Metoda::Npm, paczka: "@github/copilot" },
-    Agent { id: "aider", nazwa: "Aider", opis_pl: "Programowanie w parze, dowolny model (też Ollama)", opis_en: "Pair programming, any model (Ollama too)", program: "aider", metoda: Metoda::Uv, paczka: "aider-chat" },
     Agent { id: "opencode", nazwa: "OpenCode", opis_pl: "Otwarty agent, wielu dostawców modeli", opis_en: "Open agent, many model providers", program: "opencode", metoda: Metoda::Npm, paczka: "@opencode/cli" },
 ];
 
@@ -64,8 +62,6 @@ pub fn polecenie(a: &Agent, akcja: Akcja) -> String {
         // npm bez sudo: wszystko do ~/.local (program w ~/.local/bin)
         (Metoda::Npm, Akcja::Instaluj | Akcja::Aktualizuj) => format!("npm install -g --prefix ~/.local {}@latest", a.paczka),
         (Metoda::Npm, Akcja::Odinstaluj) => format!("npm uninstall -g --prefix ~/.local {}", a.paczka),
-        (Metoda::Uv, Akcja::Instaluj | Akcja::Aktualizuj) => format!("uv tool install --force --python python3.12 --with pip {}@latest", a.paczka),
-        (Metoda::Uv, Akcja::Odinstaluj) => format!("uv tool uninstall {}", a.paczka),
     }
 }
 
@@ -77,8 +73,6 @@ fn polecenie_windows(a: &Agent, akcja: Akcja) -> String {
         // na Windowsie globalne paczki npm są i tak w profilu użytkownika - bez uprawnień administratora
         (Metoda::Npm, Akcja::Instaluj | Akcja::Aktualizuj) => format!("npm install -g {}@latest", a.paczka),
         (Metoda::Npm, Akcja::Odinstaluj) => format!("npm uninstall -g {}", a.paczka),
-        (Metoda::Uv, Akcja::Instaluj | Akcja::Aktualizuj) => format!("uv tool install --force --python python3.12 --with pip {}@latest", a.paczka),
-        (Metoda::Uv, Akcja::Odinstaluj) => format!("uv tool uninstall {}", a.paczka),
     }
 }
 
@@ -86,7 +80,6 @@ fn polecenie_windows(a: &Agent, akcja: Akcja) -> String {
 pub fn brakuje(a: &Agent, znajdz: impl Fn(&str) -> bool) -> Option<String> {
     match a.metoda {
         Metoda::Npm if !znajdz("npm") => Some(tr("wymaga Node.js (npm)", "needs Node.js (npm)").into()),
-        Metoda::Uv if !znajdz("uv") => Some(tr("wymaga uv (np. z LamaDecka albo astral.sh/uv)", "needs uv (e.g. from LamaDeck or astral.sh/uv)").into()),
         Metoda::Skrypt if !cfg!(windows) && !znajdz("curl") => Some(tr("wymaga curl", "needs curl").into()),
         _ => None,
     }
@@ -127,10 +120,7 @@ pub fn wersja(sciezka_programu: &std::path::Path, path: &str) -> Option<String> 
 /// Najnowsza wersja z rejestru npm albo PyPI.
 pub fn najnowsza(a: &Agent) -> Option<String> {
     let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(8))).build().into();
-    let (url, wskaznik) = match a.metoda {
-        Metoda::Uv => (format!("https://pypi.org/pypi/{}/json", a.paczka), "/info/version"),
-        _ => (format!("https://registry.npmjs.org/{}/latest", a.paczka), "/version"),
-    };
+    let (url, wskaznik) = (format!("https://registry.npmjs.org/{}/latest", a.paczka), "/version");
     let json: serde_json::Value = agent.get(&url).call().ok()?.body_mut().read_json().ok()?;
     json.pointer(wskaznik)?.as_str().map(String::from)
 }
@@ -140,7 +130,8 @@ pub fn najnowsza(a: &Agent) -> Option<String> {
 pub fn wykonaj(polecenie: &str, path: &str, mut linia: impl FnMut(String)) -> Result<i32, String> {
     let mut cmd = if cfg!(windows) {
         let mut c = Command::new("powershell");
-        c.args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", polecenie]);
+        // błędy PowerShella też do wyjścia (jak `exec 2>&1` w bashu) - inaczej okno instalacji nie pokaże, co poszło źle
+        c.args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", &format!("& {{ {polecenie} }} 2>&1 | Out-String -Stream")]);
         c
     } else {
         let mut c = Command::new("bash");
@@ -176,7 +167,7 @@ mod testy {
     fn numery_wersji() {
         assert_eq!(numer_wersji("2.1.340 (Claude Code)").as_deref(), Some("2.1.340"));
         assert_eq!(numer_wersji("codex-cli 0.98.0").as_deref(), Some("0.98.0"));
-        assert_eq!(numer_wersji("aider 0.86.2.dev").as_deref(), Some("0.86.2.dev"));
+        assert_eq!(numer_wersji("qwen 0.86.2.dev").as_deref(), Some("0.86.2.dev"));
         assert_eq!(numer_wersji("brak"), None);
     }
 

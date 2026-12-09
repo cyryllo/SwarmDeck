@@ -23,10 +23,10 @@ Widzisz, który agent czeka na Twoją odpowiedź, i przechodzisz do niego jednym
   `Ctrl+Tab` przechodzi do następnej czekającej sesji.
 - **Panele nigdy nie zmieniają się same.** Sesja z listy wchodzi w panel używany najdawniej i tylko po
   kliknięciu. Przypięty panel nigdy nie jest wymieniany.
-- **Dowolny agent** - Claude Code, OpenAI Codex CLI, Gemini CLI, Qwen Code, GitHub Copilot CLI, Aider,
+- **Dowolny agent** - Claude Code, OpenAI Codex CLI, Gemini CLI, Qwen Code, GitHub Copilot CLI,
   OpenCode, zwykła powłoka albo własne polecenie.
 - **Agenci** (Ustawienia → Agenci) - instalowanie, aktualizacja i odinstalowanie agentów bez terminala i bez sudo
-  (Claude Code własnym instalatorem, agenci z npm do `~/.local`, Aider przez uv), z najnowszymi wersjami i kropką
+  (Claude Code własnym instalatorem, agenci z npm do `~/.local`), z najnowszymi wersjami i kropką
   aktualizacji na zębatce. Każdy agent ma edytowalny profil: polecenie, argumenty, zmienne, wzorce stanu,
   klawisze Zezwól / Odrzuć.
 
@@ -60,6 +60,8 @@ Widzisz, który agent czeka na Twoją odpowiedź, i przechodzisz do niego jednym
   i **Zezwól / Odrzuć** prosto z kafelka.
 
   ![SwarmDeck - Pulpit](screenshots/swarmdeck-pulpit.png)
+- **Ponowne uruchomienie i szukanie** - zakończona sesja startuje jednym kliknięciem (↻, przy SSH „Połącz
+  ponownie”); Ctrl+Shift+F szuka w terminalu, także w przewiniętej historii.
 - **Jedna sesja** (z Pulpitu albo ikoną □| w nagłówku panelu) - sesja na cały ekran: pliki projektu po lewej,
   podgląd pliku jako kolumna po prawej (szerokość do przeciągnięcia), pasek pozostałych sesji i Zezwól / Odrzuć,
   gdy czeka.
@@ -78,7 +80,6 @@ Widzisz, który agent czeka na Twoją odpowiedź, i przechodzisz do niego jednym
 
 ## Plan
 
-- Sprawdzenie na żywo wzorców stanu Gemini CLI, Qwen Code, Copilot CLI, Aidera i OpenCode.
 - Więcej testów na Windowsie.
 - Claude Code na lokalnym modelu (przez Ollamę albo LiteLLM).
 

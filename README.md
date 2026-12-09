@@ -25,10 +25,10 @@ You can see which agent is waiting for your answer and jump straight to it.
   `Ctrl+Tab` jumps to the next waiting session.
 - **Panels never change on their own.** A session from the list goes into the least recently used
   panel, and only when you click it. A pinned panel is never replaced.
-- **Any agent** - Claude Code, OpenAI Codex CLI, Gemini CLI, Qwen Code, GitHub Copilot CLI, Aider,
+- **Any agent** - Claude Code, OpenAI Codex CLI, Gemini CLI, Qwen Code, GitHub Copilot CLI,
   OpenCode, a plain shell or your own command.
 - **Agents** (Settings → Agents) - install, update and uninstall agents without a terminal and without sudo
-  (Claude Code with its own installer, npm agents into `~/.local`, Aider with uv), with the latest versions
+  (Claude Code with its own installer, npm agents into `~/.local`), with the latest versions
   and an update dot on the gear icon. Each agent has an editable profile: command, arguments, environment,
   state patterns, the keys for Allow / Deny.
 
@@ -63,6 +63,8 @@ You can see which agent is waiting for your answer and jump straight to it.
   **Allow / Deny** right from the tile.
 
   ![SwarmDeck - dashboard](screenshots/swarmdeck-pulpit.png)
+- **Restart and search** - a finished session restarts with one click (↻, Reconnect for SSH);
+  Ctrl+Shift+F searches in the terminal, also in the scrollback.
 - **Single session view** (from the dashboard or the □| icon in a panel header) - one session on the whole screen:
   the project's files on the left, a file preview as a column on the right (resizable), a bar of the other
   sessions and Allow / Deny when it is waiting.
@@ -81,7 +83,6 @@ You can see which agent is waiting for your answer and jump straight to it.
 
 ## Roadmap
 
-- Checking the state patterns of Gemini CLI, Qwen Code, Copilot CLI, Aider and OpenCode live.
 - More testing on Windows.
 - Claude Code on a local model (through Ollama or LiteLLM).
 

@@ -5,7 +5,8 @@
   import DrzewoPlikow from "./DrzewoPlikow.svelte";
   import Podglad from "./Podglad.svelte";
   import TerminalDolny from "./TerminalDolny.svelte";
-  import { deck, KOLORY_STANU, pytanieAgenta, miejsceSesji } from "./deck.svelte";
+  import Szukaj from "./Szukaj.svelte";
+  import { deck, KOLORY_STANU, miejsceSesji } from "./deck.svelte";
   import { wepnij } from "./terminale";
   import { t } from "./i18n.svelte";
 
@@ -41,13 +42,20 @@
         title={dolny ? t("Schowaj terminal (powłoka działa dalej)") : t("Terminal w katalogu projektu - zwykła lokalna powłoka, na dole")}
         onclick={() => deck.przelaczTerminalDolny(s.id)}
       ><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M7 9l3 3-3 3M12 15h5" /></svg></button>
+      {#if s.zakonczona}
+        <button type="button" class="przelacznik" aria-label={t("Uruchom ponownie")} title={s.ssh ? t("Połącz ponownie") : t("Uruchom ponownie")} onclick={() => deck.uruchomPonownie(s.id)}>
+          <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 4v7h-7" /></svg>
+        </button>
+      {/if}
       <span class="stan" style:color={KOLORY_STANU[s.stan]} style:border-color={KOLORY_STANU[s.stan] + "55"}>{t(s.zakonczona ? "zakończona" : s.stan)}</span>
     </div>
     <div class="terminal" bind:this={kontener}></div>
+    {#if deck.szukanie === s.id}<Szukaj id={s.id} />{/if}
     {#if dolny}<TerminalDolny {s} />{/if}
     {#if s.stan === "czeka"}
       <div class="pytanie">
-        <span>{p?.komunikat || pytanieAgenta(p?.linie) ? t("Sesja czeka: {pytanie}", { pytanie: p?.komunikat || pytanieAgenta(p?.linie) }) : t("Sesja czeka.")} {t("Odpowiedz w terminalu albo tutaj.")}</span>
+        <!-- tylko nasz tekst po polsku (opis z hooka) - nie pytanie z ekranu agenta, to bywa po angielsku -->
+        <span>{p?.komunikat ? t("Sesja czeka: {pytanie}", { pytanie: p.komunikat }) : t("Sesja czeka na Twoją odpowiedź.")} {t("Odpowiedz w terminalu albo tutaj.")}</span>
         {#if profil?.zgoda}
           <button type="button" class="zezwol" onclick={() => deck.odpowiedz(s.id, true)}>{t("Zezwól")}</button>
           <button type="button" class="odrzuc" onclick={() => deck.odpowiedz(s.id, false)}>{t("Odrzuć")}</button>
@@ -63,6 +71,7 @@
   .widok { flex: 1; min-height: 0; display: flex; }
   aside { width: 250px; flex: none; display: flex; flex-direction: column; min-height: 0; padding: 12px 10px; background: var(--pasek); border-right: 1px solid var(--ramka); }
   section {
+    position: relative;
     flex: 1;
     min-width: 0;
     min-height: 0;

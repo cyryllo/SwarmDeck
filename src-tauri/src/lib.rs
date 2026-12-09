@@ -168,9 +168,29 @@ struct ProfilInfo {
     wznawia: bool,
 }
 
+/// PATH dla agentów: PATH z powłoki logowania (liczony raz) + katalogi, do których instalują się agenci, jeśli
+/// istnieją - sprawdzane przy każdym wywołaniu. Windows nie odświeża PATH działającego programu: instalator Claude Code
+/// dopisuje %USERPROFILE%\.local\bin do PATH w rejestrze, a SwarmDeck by go nie widział aż do ponownego uruchomienia.
+fn sciezka() -> String {
+    let baza = sciezka_startowa();
+    let mut katalogi: Vec<PathBuf> = std::env::split_paths(baza).collect();
+    let dom = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from);
+    let mut dodatkowe: Vec<PathBuf> = dom.iter().map(|d| d.join(".local").join("bin")).collect();
+    if cfg!(windows) {
+        // globalne paczki npm na Windowsie (codex.cmd, gemini.cmd...)
+        dodatkowe.extend(std::env::var_os("APPDATA").map(|a| PathBuf::from(a).join("npm")));
+    }
+    for k in dodatkowe {
+        if k.is_dir() && !katalogi.contains(&k) {
+            katalogi.push(k);
+        }
+    }
+    std::env::join_paths(katalogi).map(|p| p.to_string_lossy().into_owned()).unwrap_or_else(|_| baza.to_string())
+}
+
 /// PATH z powłoki logowania. Program uruchomiony z menu KDE nie zawsze ma np. ~/.local/bin w PATH,
-/// a tam instalują się agenci (claude, codex...). Na Windowsie zwykły PATH wystarcza.
-fn sciezka() -> &'static str {
+/// a tam instalują się agenci (claude, codex...). Na Windowsie zwykły PATH programu.
+fn sciezka_startowa() -> &'static str {
     static P: OnceLock<String> = OnceLock::new();
     P.get_or_init(|| {
         let zwykla = std::env::var("PATH").unwrap_or_default();
@@ -200,7 +220,7 @@ fn znajdz_polecenie(polecenie: &str) -> Option<PathBuf> {
         return p.exists().then(|| p.to_path_buf());
     }
     let rozszerzenia: &[&str] = if cfg!(windows) { &["", ".exe", ".cmd", ".bat"] } else { &[""] };
-    std::env::split_paths(sciezka()).find_map(|k| {
+    std::env::split_paths(&sciezka()).find_map(|k| {
         rozszerzenia.iter().map(|r| k.join(format!("{polecenie}{r}"))).find(|f| f.is_file())
     })
 }
@@ -460,7 +480,7 @@ async fn agenci_stan() -> Vec<StanAgenta> {
             .iter()
             .map(|a| {
                 let program = znajdz_polecenie(a.program).filter(|p| prawdziwy_program(p));
-                let wersja = program.as_ref().and_then(|p| agenci::wersja(p, sciezka()));
+                let wersja = program.as_ref().and_then(|p| agenci::wersja(p, &sciezka()));
                 StanAgenta {
                     id: a.id.into(),
                     nazwa: a.nazwa.into(),
@@ -498,7 +518,7 @@ async fn akcja_agenta(id: String, akcja: agenci::Akcja, wyjscie: Channel<String>
     let a = agenci::agent(&id).ok_or_else(|| format!("{}: {id}", tr("nieznany agent", "unknown agent")))?;
     let polecenie = agenci::polecenie(a, akcja);
     let _ = wyjscie.send(format!("$ {polecenie}"));
-    tauri::async_runtime::spawn_blocking(move || agenci::wykonaj(&polecenie, sciezka(), |l| {
+    tauri::async_runtime::spawn_blocking(move || agenci::wykonaj(&polecenie, &sciezka(), |l| {
         let _ = wyjscie.send(l);
     }))
     .await
@@ -672,7 +692,7 @@ fn uruchom_sesje(
     if !katalog.is_dir() {
         return Err(format!("{}: {}", tr("nie ma katalogu", "no such folder"), katalog.display()));
     }
-    let mut zmienne = vec![("PATH".to_string(), sciezka().to_string()), ("SWARMDECK_SESJA".to_string(), id.clone())];
+    let mut zmienne = vec![("PATH".to_string(), sciezka()), ("SWARMDECK_SESJA".to_string(), id.clone())];
     // Tryb pokazowy nie zaśmieca ostatnio używanych katalogów i modeli użytkownika.
     let zapamietuj = !tryb_pokazowy();
     // zmienne z profilu (ekran Agenci)
@@ -1015,7 +1035,7 @@ pub fn run() {
         .manage(KtoZmienil::default())
         .manage(Dostepy::default())
         .setup(|app| {
-            let _ = sciezka(); // policz PATH od razu, nie przy pierwszej sesji
+            let _ = sciezka_startowa(); // policz PATH od razu, nie przy pierwszej sesji
             DO_ZASOBNIKA.store(wczytaj_program(app.handle()).do_zasobnika, std::sync::atomic::Ordering::Relaxed);
             obserwuj_stany(app.handle().clone());
             if let Err(e) = utworz_zasobnik(app.handle()) {

@@ -3,6 +3,7 @@
   // sesji). Ta sama powłoka w obu miejscach; ✕ ją chowa, ale działa dalej, `exit` ją zamyka.
   import { deck, DOMYSLNA_WYSOKOSC_DOLNEGO, idTerminalaDolnego, type Sesja } from "./deck.svelte";
   import { wepnij } from "./terminale";
+  import Szukaj from "./Szukaj.svelte";
   import { t } from "./i18n.svelte";
 
   let { s, maly = false }: { s: Sesja; maly?: boolean } = $props();
@@ -50,6 +51,7 @@
     <button type="button" class="zamknij" aria-label={t("Schowaj terminal")} title={t("Schowaj terminal (powłoka działa dalej)")} onclick={() => deck.przelaczTerminalDolny(s.id)}>✕</button>
   </div>
   <div class="terminal-dolny" bind:this={kontener}></div>
+  {#if deck.szukanie === idTerminalaDolnego(s.id)}<Szukaj id={idTerminalaDolnego(s.id)} />{/if}
 </div>
 
 <style>

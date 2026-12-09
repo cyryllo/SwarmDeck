@@ -3,6 +3,7 @@
   import { api } from "./lib/api";
   import { deck, KOLORY_STANU, UKLADY, czySkrotProgramu, type SekcjaUstawien } from "./lib/deck.svelte";
   import { t, zsynchronizujJezyk } from "./lib/i18n.svelte";
+  import { ostatniTerminal, szukaj } from "./lib/terminale";
   import Ustawienia from "./lib/Ustawienia.svelte";
   import NowaSesja from "./lib/NowaSesja.svelte";
   import Panel from "./lib/Panel.svelte";
@@ -99,6 +100,16 @@
       }
       if (start.widok_pokazowy === "pulpit") setTimeout(() => deck.pokazPulpit(), 4000);
       if (start.widok_pokazowy === "sesja") setTimeout(() => deck.pokazSesje(deck.sesje[1].id), 4000);
+      // zakończona sesja (Ctrl+D) -> przycisk „Uruchom ponownie”; „restart-po” od razu go klika
+      if (start.widok_pokazowy?.startsWith("restart")) {
+        setTimeout(() => api.pisz(deck.sesje[2].id, "\x04"), 3000);
+        if (start.widok_pokazowy === "restart-po") setTimeout(() => deck.uruchomPonownie(deck.sesje[2].id), 5000);
+      }
+      // szukanie w terminalu: pasek + zaznaczone znalezione słowo
+      if (start.widok_pokazowy?.startsWith("szukaj:")) {
+        const slowo = start.widok_pokazowy.slice(7);
+        setTimeout(() => ((deck.szukanie = deck.sesje[0].id), szukaj(deck.sesje[0].id, slowo)), 4000);
+      }
       if (start.widok_pokazowy === "panele-terminal") setTimeout(() => deck.przelaczTerminalDolny(deck.sesje[0].id), 4000);
       // jedna sesja z plikiem w podglądzie i dolnym terminalem (zrzut)
       if (start.widok_pokazowy?.startsWith("sesja-pelna") && start.katalog_pokazowy) {
@@ -149,6 +160,10 @@
     else if (/^[1-9]$/.test(k)) {
       const z = deck.zestawy[Number(k) - 1];
       if (z) deck.wybierzZestaw(z.id);
+    } else if (k === "f") {
+      // szukanie w terminalu, który ostatnio miał fokus (Ctrl+F zostaje dla agenta / powłoki - w bashu to „w prawo”)
+      const id = ostatniTerminal();
+      if (id) deck.szukanie = id;
     } else if (k === "n") deck.oknoNowej = true;
     else if (k === "d") deck.widok = deck.widok === "pulpit" ? "panele" : "pulpit";
   }
@@ -273,7 +288,7 @@
       <span>{t("Żadna sesja nie czeka.")}</span>
     {/if}
     <span class="odstep"></span>
-    <span>{t("Ctrl+Tab - następna czekająca · Ctrl+1…9 - zestaw · Ctrl+Shift+D - Pulpit · Ctrl+Shift+N - nowa sesja")}</span>
+    <span>{t("Ctrl+Tab - następna czekająca · Ctrl+1…9 - zestaw · Ctrl+Shift+D - Pulpit · Ctrl+Shift+F - szukaj w terminalu · Ctrl+Shift+N - nowa sesja")}</span>
   </footer>
 </div>
 
