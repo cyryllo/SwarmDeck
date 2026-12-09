@@ -236,6 +236,8 @@ pub fn wbudowane() -> Vec<Profil> {
                 r"❯\s*1\.\s*Yes",
                 r"(?i)trust this folder",
                 r"(?i)enter to confirm",
+                // pytanie z wyborem odpowiedzi (AskUserQuestion): „↑/↓ to navigate · Enter to select · Esc to cancel”
+                r"(?i)enter to select.*esc to cancel",
             ]),
             wzorce_pracuje: s(&[r"(?i)esc to interrupt"]),
             cisza_ms: 1500,
@@ -474,4 +476,16 @@ fn nadpisania_i_wlasni_agenci() {
     assert!(!c.hooki && c.argumenty_startu(Some("x"), true).is_empty(), "bez hooków i wznawiania");
     let m = w.iter().find(|p| p.id == "wlasny-1").unwrap();
     assert!(m.wlasny && m.reguly().is_ok() && m.zgoda.is_none());
+}
+
+#[cfg(test)]
+#[test]
+fn claude_pytanie_z_wyborem_to_czeka() {
+    use crate::stan::{Rozpoznawanie, Stan};
+    use std::time::Instant;
+    let claude = wbudowane().into_iter().find(|p| p.id == "claude").unwrap();
+    // stopka pytania AskUserQuestion w Claude Code (zrzut użytkownika 2026-12-09)
+    let ekran = "❯ 1. Tak, uruchom czl-mint\n  2. Nie, tylko Flathub\n  3. Type something else\n\n↑/↓ to navigate · ←/→ to switch · Enter to select · Esc to cancel";
+    let mut r = Rozpoznawanie::nowe(claude.reguly().unwrap());
+    assert_eq!(r.ocen(ekran, Instant::now()), Some(Stan::Czeka));
 }

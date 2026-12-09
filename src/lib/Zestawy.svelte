@@ -9,6 +9,25 @@
   let menuPlus = $state<{ x: number; y: number } | null>(null);
   let menuKarty = $state<{ x: number; y: number; id: string } | null>(null);
 
+  // przeciąganie karty na inne miejsce
+  const TYP = "application/x-swarmdeck-zestaw";
+  let celKarty = $state<number | null>(null);
+
+  function nadKarta(e: DragEvent, i: number) {
+    if (!e.dataTransfer?.types.includes(TYP)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    celKarty = i;
+  }
+
+  function upuscKarte(e: DragEvent, i: number) {
+    celKarty = null;
+    const skad = Number(e.dataTransfer?.getData(TYP) ?? "");
+    if (!e.dataTransfer?.types.includes(TYP) || Number.isNaN(skad)) return;
+    e.preventDefault();
+    deck.przesunZestaw(skad, i);
+  }
+
   function zamknijMenu() {
     menuPlus = null;
     menuKarty = null;
@@ -46,7 +65,17 @@
 
 <nav aria-label={t("Zestawy")}>
   {#each deck.zestawy as z, i (z.id)}
-    <div class="karta" class:wybrana={z.id === deck.zestawId}>
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div
+      class="karta"
+      class:wybrana={z.id === deck.zestawId}
+      class:cel={celKarty === i}
+      draggable={edytowany !== z.id}
+      ondragstart={(e) => (e.dataTransfer?.setData(TYP, String(i)), e.dataTransfer && (e.dataTransfer.effectAllowed = "move"))}
+      ondragover={(e) => nadKarta(e, i)}
+      ondragleave={() => (celKarty = null)}
+      ondrop={(e) => upuscKarte(e, i)}
+    >
       {#if edytowany === z.id}
         <span class="kolor" style:background={z.kolor}></span>
         <input
@@ -105,10 +134,13 @@
 
 {#if menuKarty}
   {@const id = menuKarty.id}
+  {@const nr = deck.zestawy.findIndex((x) => x.id === id)}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
   <div class="menu" role="menu" tabindex="-1" style:left="{menuKarty.x}px" style:top="{menuKarty.y}px" onclick={(e) => e.stopPropagation()}>
     <button type="button" role="menuitem" onclick={() => (edytuj(id, deck.zestaw(id)?.nazwa ?? ""), zamknijMenu())}>{t("Zmień nazwę")}</button>
     <button type="button" role="menuitem" disabled={!deck.sesjeZestawu(id).length} onclick={() => ((deck.oknoSzablonu = { tryb: "zapisz", zestaw: id }), zamknijMenu())}>{t("Zapisz jako szablon…")}</button>
+    <button type="button" role="menuitem" disabled={nr <= 0} onclick={() => (deck.przesunZestaw(nr, nr - 1), zamknijMenu())}>← {t("Przesuń w lewo")}</button>
+    <button type="button" role="menuitem" disabled={nr >= deck.zestawy.length - 1} onclick={() => (deck.przesunZestaw(nr, nr + 1), zamknijMenu())}>{t("Przesuń w prawo")} →</button>
     <button type="button" role="menuitem" class="usun-menu" disabled={!!deck.sesjeZestawu(id).length || deck.zestawy.length < 2} title={deck.sesjeZestawu(id).length ? t("Tylko pusty zestaw") : ""} onclick={() => (deck.usunZestaw(id), zamknijMenu())}>{t("Usuń zestaw")}</button>
   </div>
 {/if}
@@ -132,6 +164,8 @@
     margin-bottom: -1px;
     color: #a3abb5;
   }
+  .karta.cel { box-shadow: inset 0 0 0 2px var(--akcent); }
+  .karta[draggable="true"] .wybierz { cursor: grab; }
   .karta.wybrana { background: var(--karta); color: var(--tekst); border-color: #353b43; border-bottom-color: var(--karta); font-weight: 600; }
   .wybierz {
     display: flex;

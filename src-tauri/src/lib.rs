@@ -902,6 +902,10 @@ fn obsluz_zdarzenie(app: &AppHandle, id: &str, t: &Terminal, z: &serde_json::Val
             t.ustaw_komunikat(None);
         }
         "PostToolUse" => {
+            // odpowiedź na pytanie / plan przyjęty - komunikat „czeka” już nieaktualny
+            if stan::czeka_na_czlowieka(z) {
+                t.ustaw_komunikat(None);
+            }
             // plik zmieniony przez agenta - pewne przypisanie do tej sesji (lepsze niż zgadywanie po czasie)
             if matches!(z["tool_name"].as_str(), Some("Write" | "Edit" | "MultiEdit" | "NotebookEdit")) {
                 let plik = wejscie["file_path"].as_str().or(wejscie["notebook_path"].as_str()).unwrap_or("");
@@ -915,6 +919,15 @@ fn obsluz_zdarzenie(app: &AppHandle, id: &str, t: &Terminal, z: &serde_json::Val
             }
         }
         "PermissionRequest" => t.ustaw_komunikat(Some(opis_narzedzia())),
+        // pytanie z wyborem odpowiedzi / plan do akceptacji - własny opis (treść pytania bywa w innym języku)
+        "PreToolUse" if stan::czeka_na_czlowieka(z) => t.ustaw_komunikat(Some(
+            if z["tool_name"].as_str() == Some("ExitPlanMode") {
+                tr("Agent czeka na akceptację planu", "The agent waits for you to approve the plan")
+            } else {
+                tr("Agent zadaje pytanie", "The agent asks a question")
+            }
+            .into(),
+        )),
         // komunikat Claude („Claude needs your permission…”) jest po angielsku - zastępujemy własnym
         "Notification" if z["notification_type"].as_str() == Some("permission_prompt") && t.komunikat().is_none() => {
             t.ustaw_komunikat(Some(tr("Agent prosi o zgodę", "The agent asks for permission").into()));
@@ -1051,6 +1064,12 @@ fn plik_do_kosza(sciezka: String) -> Result<(), String> {
     pliki::do_kosza(Path::new(&sciezka))
 }
 
+/// Czy ścieżka to istniejący plik (klik w ścieżkę na ekranie agenta otwiera tylko pliki, nie katalogi).
+#[tauri::command]
+fn czy_plik(sciezka: String) -> bool {
+    Path::new(&sciezka).is_file()
+}
+
 #[tauri::command]
 fn czas_pliku(sciezka: String) -> u64 {
     pliki::czas(Path::new(&sciezka))
@@ -1151,7 +1170,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![zakoncz_program, ustawienia_programu, zapisz_ustawienia_programu, agenci_stan, najnowsze_wersje, najnowsze_wydanie, akcja_agenta, ustawienia_agentow, zapisz_ustawienia_agentow, stan_zasobnika, powiadom, zmien_nazwe_pliku, plik_do_kosza, ustaw_dostep, piaskownica, ustawienia_internetu, zapisz_ustawienia_internetu, sprawdz_wyszukiwarke, lista_plikow, czytaj_plik, zapisz_plik, czas_pliku, zmiany_pliku, zmienione_pliki, ustaw_jezyk, wczytaj_stan, zapisz_stan, wczytaj_szablony, zapisz_szablony, profile, start, zrodla, modele, ostatnie_katalogi, polaczenia_ssh, zapisz_polaczenia_ssh, podsumowanie, uruchom_sesje, pisz, zmien_rozmiar, zamknij_sesje, oznacz_widziana])
+        .invoke_handler(tauri::generate_handler![zakoncz_program, ustawienia_programu, zapisz_ustawienia_programu, agenci_stan, najnowsze_wersje, najnowsze_wydanie, akcja_agenta, ustawienia_agentow, zapisz_ustawienia_agentow, stan_zasobnika, powiadom, zmien_nazwe_pliku, plik_do_kosza, ustaw_dostep, piaskownica, ustawienia_internetu, zapisz_ustawienia_internetu, sprawdz_wyszukiwarke, lista_plikow, czytaj_plik, zapisz_plik, czas_pliku, czy_plik, zmiany_pliku, zmienione_pliki, ustaw_jezyk, wczytaj_stan, zapisz_stan, wczytaj_szablony, zapisz_szablony, profile, start, zrodla, modele, ostatnie_katalogi, polaczenia_ssh, zapisz_polaczenia_ssh, podsumowanie, uruchom_sesje, pisz, zmien_rozmiar, zamknij_sesje, oznacz_widziana])
         .on_window_event(|okno, zdarzenie| {
             // ✕ chowa okno do zasobnika (jeśli włączone i zasobnik jest) - agenci pracują dalej
             if let tauri::WindowEvent::CloseRequested { api, .. } = zdarzenie {

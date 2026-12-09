@@ -58,6 +58,10 @@ Każdy panel to prawdziwy terminal z agentem. W nagłówku panelu:
 - przyciski: **terminal** (powłoka na dole panelu), **□|** (ta sesja sama na cały ekran), **pinezka**
   (panel przypięty nigdy nie zostanie wymieniony), **✕** (zakończ sesję - drugi klik potwierdza).
 
+**Prawy klik** na sesji (na liście, w nagłówku panelu albo na kafelku Pulpitu) otwiera menu: **Edytuj sesję…**
+(nazwa, kolor, zestaw, a dla lokalnego modelu model i dostęp), otwarcie jej samej na cały ekran i **Przesuń w lewo /
+w prawo**. Panele zamienisz też miejscami, przeciągając nagłówek jednego na drugi.
+
 **Układ** wybierasz u góry: 1, 2, 3, 4 kolumny, 2×2 albo 1+2. Granice między panelami da się przeciągać
 (podwójny klik = równe). Układy, w których nie zmieściłyby się przypięte panele, są wyłączone.
 
@@ -83,7 +87,8 @@ następne, Shift+Enter - poprzednie, Esc zamyka.
 ## Zestawy
 
 Karty nad panelami to **zestawy** - np. jeden na projekt. Każdy ma własny układ, panele i sesje. `Ctrl+1…9`
-przełącza zestawy; kropka na karcie oznacza, że któraś sesja w zestawie czeka. Podwójny klik na karcie
+przełącza zestawy; kropka na karcie oznacza, że któraś sesja w zestawie czeka. Kolejność kart zmienisz, przeciągając
+kartę albo przez jej menu (prawy klik). Podwójny klik na karcie
 zmienia nazwę, prawy klik otwiera menu (zmień nazwę, zapisz jako szablon, usuń pusty zestaw).
 
 ### Szablony zestawów
@@ -130,6 +135,9 @@ stanów u góry filtrują kafelki. Gdy agent pyta o zgodę, odpowiesz **Zezwól 
 Pod listą sesji jest **drzewo plików** projektu aktywnej sesji. Kropka w kolorze sesji oznacza, że ta sesja
 zmieniła plik; bursztynowy wykrzyknik - że zmieniły go dwie sesje (warto sprawdzić, zanim któraś nadpisze
 zmiany drugiej). Prawy klik: otwórz w podglądzie albo w domyślnym programie, pokaż w menedżerze plików, kopiuj ścieżkę, zmień nazwę, do kosza.
+
+Klik w ścieżkę pliku na ekranie agenta (np. link w odpowiedzi Claude Code) też otwiera ją w podglądzie
+SwarmDecka - kod w edytorze, obrazy w widoku Obraz.
 
 Klik w plik otwiera **podgląd**: **Kod** (edytor z numerami linii, `Ctrl+S` zapisuje), **Zmiany** (od
 ostatniego commita), **Strona** (HTML), **Obraz**, **Markdown** (z klikalnymi polami wyboru). W panelach

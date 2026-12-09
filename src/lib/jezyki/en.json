@@ -328,5 +328,14 @@
   "Claude ×2 + terminal": "Claude ×2 + terminal",
   "Pominięte (agent niezainstalowany): {agenci}": "Skipped (agent not installed): {agenci}",
   "Szablony": "Templates",
-  "~/projekty/aplikacja": "~/projects/app"
+  "~/projekty/aplikacja": "~/projects/app",
+  "Edytuj sesję": "Edit session",
+  "sesja uruchomi się od nowa": "the session will restart",
+  "Dostęp modelu": "Model access",
+  "Agenta i katalogu projektu nie da się zmienić - do tego utwórz nową sesję.": "The agent and the project folder can't be changed - create a new session for that.",
+  "Zapisz i uruchom ponownie": "Save and restart",
+  "Edytuj sesję…": "Edit session…",
+  "Przesuń w lewo": "Move left",
+  "Przesuń w prawo": "Move right",
+  "Przeciągnij na inny panel, żeby zamienić je miejscami · prawy klik - menu sesji": "Drag onto another panel to swap them · right-click - session menu"
 }

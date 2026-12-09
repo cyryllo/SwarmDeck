@@ -201,6 +201,7 @@ export const api = {
   naOtworzSesje: (f: (id: string) => void) => listen<{ id: string }>("otworz-sesje", (e) => f(e.payload.id)),
   zmienNazwe: (sciezka: string, nazwa: string) => invoke<string>("zmien_nazwe_pliku", { sciezka, nazwa }),
   doKosza: (sciezka: string) => invoke<void>("plik_do_kosza", { sciezka }),
+  czyPlik: (sciezka: string) => invoke<boolean>("czy_plik", { sciezka }),
   czasPliku: (sciezka: string) => invoke<number>("czas_pliku", { sciezka }),
   zmianyPliku: (sciezka: string) => invoke<string>("zmiany_pliku", { sciezka }),
   zmienionePliki: () => invoke<ZmienionyPlik[]>("zmienione_pliki"),

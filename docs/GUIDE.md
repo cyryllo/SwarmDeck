@@ -59,6 +59,10 @@ Every panel is a real terminal running an agent. The panel header shows:
 - buttons: **terminal** (a shell at the bottom of the panel), **□|** (this session alone, full screen),
   **pin** (a pinned panel is never replaced), **✕** (end the session - click again to confirm).
 
+**Right-click** a session (in the list, the panel header or a dashboard tile) for a menu: **Edit session…**
+(name, color, set, and for a local model the model and access), open it alone full screen, and **Move left /
+right**. You can also swap panels by dragging one header onto another.
+
 Choose the **layout** at the top: 1, 2, 3, 4 columns, 2×2 or 1+2. Drag the gaps between panels to resize them
 (double-click = equal). Layouts too small for the pinned panels are disabled.
 
@@ -83,7 +87,8 @@ Shift+Enter - previous, Esc closes.
 ## Sets
 
 The tabs above the panels are **sets** - e.g. one per project. Each has its own layout, panels and sessions.
-`Ctrl+1…9` switches sets; a dot on a tab means a session in that set is waiting. Double-click a tab to
+`Ctrl+1…9` switches sets; a dot on a tab means a session in that set is waiting. Reorder the tabs by dragging them
+or from their menu (right-click). Double-click a tab to
 rename it; right-click for a menu (rename, save as template, delete an empty set).
 
 ### Set templates
@@ -132,6 +137,9 @@ Under the session list is the **file tree** of the active session's project. A d
 that session changed the file; an amber exclamation mark means two sessions changed it (worth checking before
 one overwrites the other's work). Right-click: open in the preview or the default app, show in the file
 manager, copy the path, rename, move to trash.
+
+Clicking a file path on an agent's screen (e.g. a link in a Claude Code answer) also opens it in SwarmDeck's
+preview - code in the editor, images in the Image view.
 
 Click a file to open the **preview**: **Code** (an editor with line numbers, `Ctrl+S` saves), **Changes**
 (since the last commit), **Page** (HTML), **Image**, **Markdown** (with clickable checkboxes). In the panels

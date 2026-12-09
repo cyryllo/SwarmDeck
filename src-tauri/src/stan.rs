@@ -57,12 +57,19 @@ pub enum ZdarzenieAgenta {
 /// Co dla stanu znaczy zdarzenie z hooka Claude Code (None = nic).
 pub fn z_hooka(z: &serde_json::Value) -> Option<ZdarzenieAgenta> {
     match z["hook_event_name"].as_str()? {
+        // pytanie z wyborem odpowiedzi i akceptacja planu - narzędzia, które czekają na człowieka
+        "PreToolUse" if czeka_na_czlowieka(z) => Some(ZdarzenieAgenta::Czeka),
         "UserPromptSubmit" | "PreToolUse" | "PostToolUse" => Some(ZdarzenieAgenta::Praca),
         "PermissionRequest" => Some(ZdarzenieAgenta::Czeka),
         "Notification" if z["notification_type"].as_str() == Some("permission_prompt") => Some(ZdarzenieAgenta::Czeka),
         "Stop" | "StopFailure" => Some(ZdarzenieAgenta::Koniec),
         _ => None,
     }
+}
+
+/// Narzędzie agenta, które samo w sobie jest pytaniem do użytkownika (Claude Code: AskUserQuestion, ExitPlanMode).
+pub fn czeka_na_czlowieka(z: &serde_json::Value) -> bool {
+    matches!(z["tool_name"].as_str(), Some("AskUserQuestion" | "ExitPlanMode"))
 }
 
 pub struct Rozpoznawanie {
@@ -253,6 +260,16 @@ mod testy {
         r.wyjscie(t + Duration::from_secs(62));
         r.zdarzenie(ZdarzenieAgenta::Koniec, t);
         assert_eq!(r.ocen("Zrobione.", t + Duration::from_secs(62)), Some(Stan::Gotowe));
+    }
+
+    #[test]
+    fn pytanie_agenta_z_hooka_to_czeka() {
+        use serde_json::json;
+        assert_eq!(z_hooka(&json!({"hook_event_name": "PreToolUse", "tool_name": "AskUserQuestion"})), Some(ZdarzenieAgenta::Czeka));
+        assert_eq!(z_hooka(&json!({"hook_event_name": "PreToolUse", "tool_name": "ExitPlanMode"})), Some(ZdarzenieAgenta::Czeka));
+        assert_eq!(z_hooka(&json!({"hook_event_name": "PreToolUse", "tool_name": "Bash"})), Some(ZdarzenieAgenta::Praca));
+        // po odpowiedzi agent pracuje dalej
+        assert_eq!(z_hooka(&json!({"hook_event_name": "PostToolUse", "tool_name": "AskUserQuestion"})), Some(ZdarzenieAgenta::Praca));
     }
 
     #[test]

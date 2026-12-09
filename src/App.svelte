@@ -4,10 +4,12 @@
   import { api } from "./lib/api";
   import { deck, KOLORY_STANU, UKLADY, czySkrotProgramu, type SekcjaUstawien } from "./lib/deck.svelte";
   import { i18n, t, zsynchronizujJezyk } from "./lib/i18n.svelte";
-  import { ostatniTerminal, szukaj } from "./lib/terminale";
+  import { ostatniTerminal, szukaj, terminal } from "./lib/terminale";
   import Ustawienia from "./lib/Ustawienia.svelte";
   import NowaSesja from "./lib/NowaSesja.svelte";
   import OknoSzablonu from "./lib/OknoSzablonu.svelte";
+  import MenuSesji from "./lib/MenuSesji.svelte";
+  import EdycjaSesji from "./lib/EdycjaSesji.svelte";
   import Panel from "./lib/Panel.svelte";
   import Pulpit from "./lib/Pulpit.svelte";
   import WidokSesji from "./lib/WidokSesji.svelte";
@@ -110,6 +112,30 @@
           deck.otworzSzablon("pokaz", katalog);
         }, 3000);
       }
+      // klik w ścieżkę pliku na ekranie agenta (jak link Claude Code) -> podgląd SwarmDecka
+      if (start.widok_pokazowy === "klik-plik") setTimeout(() => {
+        const w = terminal(deck.sesje[0].id);
+        if (!w) return;
+        w.term.write("\r\n  ⎿ Updated src/lib/api.ts +1 -1 · packaging/ikona.svg\r\n");
+        setTimeout(() => {
+          const b = w.term.buffer.active;
+          for (let r = 0; r < w.term.rows; r++) {
+            const l = b.getLine(b.viewportY + r)?.translateToString(false) ?? "";
+            const k = l.indexOf("src/lib/api.ts");
+            if (k < 0) continue;
+            const ekran = w.term.element!.querySelector(".xterm-screen") as HTMLElement;
+            const p = ekran.getBoundingClientRect();
+            ekran.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0,
+              clientX: p.left + ((k + 4.5) * p.width) / w.term.cols, clientY: p.top + ((r + 0.5) * p.height) / w.term.rows }));
+            break;
+          }
+        }, 500);
+      }, 4000);
+      // edycja sesji i menu sesji (zrzuty) / zamiana paneli miejscami
+      if (start.widok_pokazowy === "edycja") setTimeout(() => (deck.edycjaSesji = deck.sesje[0].id), 3000);
+      if (start.widok_pokazowy === "menu-sesji") setTimeout(() => (deck.menuSesji = { x: 980, y: 115, id: deck.sesje[0].id }), 3000);
+      if (start.widok_pokazowy === "zamiana") setTimeout(() => deck.zamienPanele(0, 1), 3000);
+      if (start.widok_pokazowy === "zestawy-kolejnosc") setTimeout(() => deck.przesunZestaw(1, 0), 3000);
       // okno zaufania do folderu (jak w Claude Code) i „Zezwól” z Pulpitu
       if (start.widok_pokazowy?.startsWith("zaufanie")) {
         setTimeout(async () => {
@@ -282,6 +308,7 @@
             class:w-tle={!deck.naPanelu(s.id)}
             title={deck.naPanelu(s.id) ? t("Na panelu") : t("Działa w tle - klik wstawi ją w panel używany najdawniej")}
             onclick={() => deck.otworz(s.id)}
+            oncontextmenu={(e) => deck.pokazMenuSesji(e, s.id)}
           >
             <span class="pasek" style:background={s.kolor}></span>
             <span class="kropka" style:background={KOLORY_STANU[s.stan]}></span>
@@ -301,7 +328,7 @@
 
       <main style={deck.cssSiatki} bind:this={siatkaEl}>
         {#each deck.widoczne as id, i (i)}
-          <Panel {id} duzy={deck.z.uklad === "1+2" && i === 0} />
+          <Panel {id} miejsce={i} duzy={deck.z.uklad === "1+2" && i === 0} />
         {/each}
         <Podzialy {siatkaEl} />
       </main>
@@ -348,6 +375,11 @@
       </div>
     </div>
   </div>
+{/if}
+
+<MenuSesji />
+{#if deck.edycjaSesji}
+  <EdycjaSesji />
 {/if}
 
 {#if deck.oknoSzablonu}

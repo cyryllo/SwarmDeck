@@ -206,6 +206,11 @@ class Deck {
   szukanie = $state<string | null>(null);
   /** Wysokość dolnego terminala (część wysokości panelu / widoku sesji) - przeciągana, zapamiętana w oknie. */
   wysokoscDolnego = $state<{ panel: number; sesja: number }>(wczytajWysokoscDolnego());
+  /** Menu sesji pod prawym klikiem (lista, nagłówek panelu, kafelek Pulpitu) i okno edycji sesji. */
+  menuSesji = $state<{ x: number; y: number; id: string } | null>(null);
+  edycjaSesji = $state<string | null>(null);
+  /** Sesje zamykane po to, żeby od razu wystartowały z nowymi ustawieniami (np. inny model). */
+  private restartPo = new Set<string>();
   /** Szablony zestawów (szablony.json) i otwarte okno szablonu: otwieranie z katalogiem albo zapis zestawu. */
   szablony = $state<Szablon[]>([]);
   oknoSzablonu = $state<{ tryb: "otworz"; id: string } | { tryb: "zapisz"; zestaw: string } | null>(null);
@@ -264,6 +269,15 @@ class Deck {
     const z = this.zestaw(id);
     if (z && nazwa.trim()) z.nazwa = nazwa.trim();
   }
+  /** Zmiana kolejności kart zestawów (przeciąganie karty, menu karty) - Ctrl+1..9 idzie za kolejnością. */
+  przesunZestaw(skad: number, dokad: number) {
+    if (skad === dokad || skad < 0 || dokad < 0 || skad >= this.zestawy.length || dokad >= this.zestawy.length) return;
+    const lista = [...this.zestawy];
+    const [z] = lista.splice(skad, 1);
+    lista.splice(dokad, 0, z);
+    this.zestawy = lista;
+  }
+
   /** Usuwa pusty zestaw (z sesjami - nie, żeby nic nie zginęło przypadkiem). */
   usunZestaw(id: string) {
     if (this.sesjeZestawu(id).length || this.zestawy.length < 2) return;
@@ -481,7 +495,19 @@ class Deck {
       naRozmiar: (k, r) => api.zmienRozmiar(id, k, r).catch(() => {}),
       naFokus: () => this.aktywuj(id),
       czyNasz: czySkrotProgramu,
+      naPlik: (sciezka) => this.otworzPlikZTerminala(id, sciezka),
     });
+  }
+
+  /** Klik w ścieżkę na ekranie sesji: istniejący plik (względem katalogu projektu) otwiera się w podglądzie
+   *  SwarmDecka. SSH - pliki są na serwerze, nic nie robimy. */
+  private async otworzPlikZTerminala(id: string, sciezka: string) {
+    const s = this.sesja(id);
+    if (!s || s.ssh) return;
+    const katalog = s.katalog.replace(/[\\/]+$/, "");
+    const pelna = /^([a-z]:)?[\\/]/i.test(sciezka) ? sciezka : `${katalog}/${sciezka.replace(/^\.[\\/]/, "")}`;
+    // tylko istniejący plik - katalog (np. „src/lib”) albo słowo, które tylko wygląda na plik, nic nie robi
+    if (await api.czyPlik(pelna).catch(() => false)) this.otworzPlik(pelna);
   }
 
   /** Stan do zapisania - zestawy i sesje (procesy nie przeżyją zamknięcia, ale ich opis tak). */
@@ -534,7 +560,76 @@ class Deck {
     }
   }
 
+  pokazMenuSesji(e: MouseEvent, id: string) {
+    e.preventDefault();
+    e.stopPropagation();
+    this.menuSesji = { x: Math.min(e.clientX, window.innerWidth - 240), y: Math.min(e.clientY, window.innerHeight - 200), id };
+  }
+
+  /** Zmiany sesji z okna edycji. Nazwa, kolor, zestaw, dostęp - od razu; model czatu - ponowne uruchomienie. */
+  zmienSesje(id: string, z: { nazwa: string; kolor: string; zestaw: string; dostep?: Przelaczniki; model?: string }) {
+    const s = this.sesja(id);
+    if (!s) return;
+    s.nazwa = z.nazwa.trim() || s.nazwa;
+    s.kolor = z.kolor;
+    if (z.zestaw !== s.zestaw) this.przeniesDoZestawu(id, z.zestaw.startsWith("+") ? this.dodajZestaw(z.zestaw.slice(1)) : z.zestaw);
+    if (z.dostep && s.dostep) {
+      s.dostep = { ...z.dostep };
+      api.ustawDostep(id, { ...s.dostep }).catch(() => {});
+    }
+    if (z.model && z.model !== s.model) {
+      s.model = z.model;
+      if (s.zakonczona) this.uruchomPonownie(id);
+      else {
+        this.restartPo.add(id);
+        api.zamknij(id).catch(() => {});
+      }
+    }
+  }
+
+  /** Zamienia miejscami dwa panele bieżącego zestawu (przeciąganie nagłówka, „Przesuń w lewo / prawo”). Pinezka
+   *  idzie razem z sesją - to ręczna zmiana użytkownika, nie automatyczna. */
+  zamienPanele(i: number, j: number) {
+    const z = this.z;
+    const n = uklad(z).n;
+    if (i === j || i < 0 || j < 0 || i >= n || j >= n) return;
+    const p = [...z.panele];
+    [p[i], p[j]] = [p[j], p[i]];
+    z.panele = p;
+  }
+
+  /** Miejsce sesji na panelu bieżącego zestawu (-1 = nie ma jej na panelu). */
+  miejscePanelu(id: string) {
+    return this.z.panele.slice(0, uklad(this.z).n).indexOf(id);
+  }
+
+  /** Liczba paneli w bieżącym układzie. */
+  get liczbaPaneli() {
+    return uklad(this.z).n;
+  }
+
+  /** Przenosi sesję do innego zestawu: znika z paneli starego (działa dalej), w nowym czeka na liście. */
+  przeniesDoZestawu(id: string, zid: string) {
+    const s = this.sesja(id);
+    if (!s || !this.zestaw(zid)) return;
+    const stary = this.zestaw(s.zestaw);
+    if (stary) {
+      stary.panele = stary.panele.map((p) => (p === id ? null : p));
+      stary.przypiete = stary.przypiete.filter((p) => p !== id);
+    }
+    s.zestaw = zid;
+  }
+
   zakonczona(id: string, kod: number | null) {
+    // zamknięta na życzenie z nowymi ustawieniami (okno edycji) - start od razu
+    if (this.restartPo.delete(id)) {
+      const s = this.sesja(id);
+      if (s) {
+        s.zakonczona = true;
+        this.uruchomPonownie(id);
+      }
+      return;
+    }
     // dolny terminal: powłoka zakończona (exit / Ctrl+D) - chowamy go, następne „Terminal” uruchomi nową
     if (id.endsWith(PRZYROSTEK_DOLNEGO)) {
       usunTerminal(id);
@@ -669,6 +764,7 @@ class Deck {
       naRozmiar: (k, r) => api.zmienRozmiar(tid, k, r).catch(() => {}),
       naFokus: () => {},
       czyNasz: czySkrotProgramu,
+      naPlik: (sciezka) => this.otworzPlikZTerminala(id, sciezka),
     });
     try {
       await api.uruchom({

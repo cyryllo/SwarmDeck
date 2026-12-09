@@ -40,7 +40,8 @@
       {@const p = deck.podsumowania[s.id]}
       {@const profil = deck.profilSesji(s.id)}
       {@const czeka = s.stan === "czeka"}
-      <article class:czeka aria-label={s.nazwa}>
+      <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+      <article class:czeka aria-label={s.nazwa} oncontextmenu={(e) => deck.pokazMenuSesji(e, s.id)}>
         <div class="pasek" style:background={s.kolor}></div>
         <div class="tresc">
           <div class="naglowek">

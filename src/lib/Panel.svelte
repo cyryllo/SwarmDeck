@@ -5,7 +5,32 @@
   import { wepnij } from "./terminale";
   import { t } from "./i18n.svelte";
 
-  let { id, duzy = false }: { id: string | null; duzy?: boolean } = $props();
+  let { id, duzy = false, miejsce = -1 }: { id: string | null; duzy?: boolean; miejsce?: number } = $props();
+
+  // Zmiana kolejności paneli: nagłówek przeciągnięty na inny panel (też pusty) = zamiana miejscami.
+  const TYP = "application/x-swarmdeck-panel";
+  let cel = $state(false);
+
+  function zacznijPrzeciaganie(e: DragEvent) {
+    if (!e.dataTransfer || miejsce < 0) return;
+    e.dataTransfer.setData(TYP, String(miejsce));
+    e.dataTransfer.effectAllowed = "move";
+  }
+
+  function nadPanelem(e: DragEvent) {
+    if (!e.dataTransfer?.types.includes(TYP)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    cel = true;
+  }
+
+  function upusc(e: DragEvent) {
+    cel = false;
+    const skad = Number(e.dataTransfer?.getData(TYP) ?? "");
+    if (!e.dataTransfer?.types.includes(TYP) || Number.isNaN(skad)) return;
+    e.preventDefault();
+    deck.zamienPanele(skad, miejsce);
+  }
 
   const s = $derived(deck.sesja(id));
   const przypieta = $derived(!!s && !!deck.zestaw(s.zestaw)?.przypiete.includes(s.id));
@@ -37,11 +62,23 @@
     class="panel"
     class:aktywny={deck.aktywna === s.id}
     class:czeka={s.stan === "czeka"}
+    class:cel
     style:grid-row={duzy ? "span 2" : null}
     aria-label={s.nazwa}
+    ondragover={nadPanelem}
+    ondragleave={() => (cel = false)}
+    ondrop={upusc}
   >
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-    <div class="naglowek" style:--kolor={s.kolor} onclick={() => deck.aktywuj(s.id)}>
+    <div
+      class="naglowek"
+      style:--kolor={s.kolor}
+      draggable="true"
+      title={t("Przeciągnij na inny panel, żeby zamienić je miejscami · prawy klik - menu sesji")}
+      onclick={() => deck.aktywuj(s.id)}
+      oncontextmenu={(e) => deck.pokazMenuSesji(e, s.id)}
+      ondragstart={zacznijPrzeciaganie}
+    >
       <span class="kropka" class:pulsuje={s.stan === "pracuje"} style:background={KOLORY_STANU[s.stan]}></span>
       <span class="nazwa">{s.nazwa}</span>
       {#if s.model}<span class="model" title={t("Model")}>{s.model}</span>{/if}
@@ -120,7 +157,8 @@
     {#if deck.terminalDolny[s.id]}<TerminalDolny {s} maly />{/if}
   </section>
 {:else}
-  <section class="panel pusty" style:grid-row={duzy ? "span 2" : null}>
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <section class="panel pusty" class:cel style:grid-row={duzy ? "span 2" : null} ondragover={nadPanelem} ondragleave={() => (cel = false)} ondrop={upusc}>
     <button type="button" class="dodaj" onclick={() => (deck.oknoNowej = true)}>{t("+ Nowa sesja")}</button>
     {#if deck.sesjeZestawu(deck.zestawId).some((x) => !deck.naPanelu(x.id))}
       <span class="podpowiedz">{t("albo kliknij sesję z listy po lewej")}</span>
@@ -129,6 +167,8 @@
 {/if}
 
 <style>
+  .panel.cel { outline: 2px dashed var(--akcent); outline-offset: -2px; }
+  .naglowek[draggable="true"] { cursor: grab; }
   .panel {
     position: relative;
     min-width: 0;
