@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SwarmDeck - wielu agentów AI w jednym oknie</title>
+<meta name="description" content="SwarmDeck to program do pracy z wieloma agentami AI naraz - Claude Code, Codex CLI, Gemini CLI, lokalne modele z Ollamy - każda sesja ma swój kolor i widać, która pracuje, która czeka, a która skończyła.">
+<link rel="icon" href="../img/logo.svg">
+<link rel="alternate" hreflang="en" href="../">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap-wide">
+    <a class="brand" href="./"><img src="../img/logo.svg" alt="" width="36" height="36">SwarmDeck</a>
+    <nav aria-label="Strona">
+      <a href="#mozliwosci">Możliwości</a>
+      <a href="#instalacja">Instalacja</a>
+      <a href="guide/">Instrukcja</a>
+      <a href="https://github.com/cyryllo/SwarmDeck">GitHub</a>
+      <a class="lang" href="../" hreflang="en" lang="en">English</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap intro">
+    <span class="status">Wersja 0.5 · darmowy i otwarty (GPL-3.0) · Linux i Windows</span>
+    <h1>Wielu agentów AI, jedno okno</h1>
+    <p class="lead">Claude Code w jednym terminalu, Codex w drugim, lokalny model w trzecim - i nie wiadomo,
+      który czeka na Ciebie? SwarmDeck stawia każdą sesję agenta w panelu z własnym kolorem i od razu widać,
+      która pracuje, która czeka na odpowiedź, a która skończyła.</p>
+    <div class="states" aria-label="Stany sesji">
+      <span class="s-work">pracuje</span><span class="s-wait">czeka</span><span class="s-done">gotowe</span><span class="s-idle">bezczynna</span>
+    </div>
+    <div class="actions">
+      <a class="button primary" href="#instalacja">Instalacja</a>
+      <a class="button" href="guide/">Instrukcja</a>
+      <a class="button" href="https://github.com/cyryllo/SwarmDeck">Kod źródłowy na GitHubie</a>
+    </div>
+  </div>
+
+  <div class="wrap-wide">
+    <figure class="shot">
+      <img src="../img/pl/panele.png" alt="SwarmDeck z czterema sesjami agentów w układzie 2×2, każda w swoim kolorze, dwie czekają na odpowiedź" width="1600" height="900">
+      <figcaption>Cztery sesje obok siebie: każda ma swój kolor, a nagłówek mówi, czy pracuje, czeka, czy skończyła.</figcaption>
+    </figure>
+  </div>
+
+  <section id="mozliwosci">
+    <div class="wrap">
+      <h2>Koniec z myleniem okien agentów</h2>
+      <p class="section-lead">Każdy panel to prawdziwy terminal - agenci działają dokładnie tak jak w Twoim
+        terminalu. SwarmDeck dokłada to, czego brakuje, gdy pracuje ich sześciu naraz.</p>
+    </div>
+    <div class="wrap-wide features">
+      <article class="feature">
+        <span class="bar" style="background:#c792ea"></span>
+        <h3>Kolor i stan każdej sesji</h3>
+        <p>W nagłówku panelu, na liście sesji, na Pulpicie i w drzewie plików. Pracuje, czeka, gotowe albo
+          bezczynna - także dla sesji w tle. <code>Ctrl+Tab</code> skacze do następnej czekającej.</p>
+      </article>
+      <article class="feature">
+        <span class="bar" style="background:#4fd1c5"></span>
+        <h3>Dowolny agent</h3>
+        <p>Claude Code, OpenAI Codex CLI, Gemini CLI, Qwen Code, GitHub Copilot CLI, OpenCode, zwykła powłoka
+          albo dowolne polecenie. Instalacja i aktualizacje z programu - bez terminala i bez sudo.</p>
+      </article>
+      <article class="feature">
+        <span class="bar" style="background:#fb7185"></span>
+        <h3>Panele, które stoją w miejscu</h3>
+        <p>Od 1 do 4 kolumn, 2×2 albo 1+2, z regulowanym rozmiarem. Panele nigdy nie zmieniają się same;
+          ważne przypinasz. Zestawy jako karty - jeden na projekt - i szablony, które otwierają cały zestaw
+          naraz.</p>
+      </article>
+      <article class="feature">
+        <span class="bar" style="background:#facc15"></span>
+        <h3>Pulpit z Zezwól / Odrzuć</h3>
+        <p>Wszystkie sesje ze wszystkich zestawów jako kafelki: zadanie, ostatnie linie, jak długo czeka.
+          Na prośbę o zgodę odpowiadasz prosto z kafelka.</p>
+      </article>
+      <article class="feature">
+        <span class="bar" style="background:#60a5fa"></span>
+        <h3>Lokalne modele i SSH</h3>
+        <p>Ollama albo router LiteLLM z wbudowanym czatem, który czyta pliki, uruchamia polecenia
+          w piaskownicy i szuka w internecie - każde z przełącznikiem. Sesje SSH z zapisanej listy; hasła
+          nigdy nie są zapisywane.</p>
+      </article>
+      <article class="feature">
+        <span class="bar" style="background:#f6a35b"></span>
+        <h3>Pliki, podgląd i terminal</h3>
+        <p>Drzewo plików z kropkami w kolorach sesji, które zmieniły plik, edytor kodu i podgląd zmian,
+          powłoka pod każdym agentem, szukanie w terminalu, powiadomienia i ikona w zasobniku.</p>
+      </article>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap-wide split">
+      <div>
+        <h2>Widać, kto czeka</h2>
+        <ul style="margin-top:1.25rem">
+          <li><strong>Czekające sesje na górze</strong>, z pytaniem agenta i czasem czekania.</li>
+          <li><strong>Zezwól / Odrzuć</strong> prosto z kafelka - bez szukania okna.</li>
+          <li><strong>Powiadomienia na pulpicie</strong>, gdy sesja zaczyna czekać albo kończy pracę, po
+            polsku; kliknięcie otwiera sesję.</li>
+          <li><strong>Claude Code sam zgłasza swój stan</strong> przez hooki; pozostałych agentów program
+            rozpoznaje po ekranie.</li>
+        </ul>
+      </div>
+      <figure class="shot">
+        <img src="../img/pl/pulpit.png" alt="Pulpit SwarmDecka: kafelki wszystkich sesji, czekające na górze z przyciskami Zezwól i Odrzuć" width="1600" height="900" loading="lazy">
+      </figure>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap-wide split">
+      <div>
+        <h2>Jedna sesja na cały ekran</h2>
+        <ul style="margin-top:1.25rem">
+          <li><strong>Pliki projektu</strong> po lewej, z sesjami, które je zmieniły.</li>
+          <li><strong>Podgląd pliku</strong> jako kolumna po prawej: edytor kodu, zmiany od ostatniego commita,
+            Markdown, strona, obraz.</li>
+          <li><strong>Lokalna powłoka</strong> w katalogu projektu pod agentem - na szybkie
+            <code>git status</code>.</li>
+        </ul>
+      </div>
+      <figure class="shot">
+        <img src="../img/pl/sesja.png" alt="Widok jednej sesji: drzewo plików po lewej, terminal agenta z powłoką pod spodem i otwarty plik po prawej" width="1600" height="900" loading="lazy">
+      </figure>
+    </div>
+  </section>
+
+  <section id="instalacja">
+    <div class="wrap">
+      <h2>Instalacja</h2>
+      <p class="section-lead">SwarmDeck uruchamia agentów, których już masz - albo instaluje ich za Ciebie
+        w Ustawieniach → Agenci. Ollamy i LiteLLM nie ma w paczce; SwarmDeck tylko się z nimi łączy.</p>
+      <div class="steps">
+        <div class="step recommended">
+          <span class="tag">Polecane</span>
+          <h3>Debian, Ubuntu i pochodne: repozytorium APT</h3>
+          <p>Raz dodajesz repozytorium <a href="https://deb.cyryllo.pl">deb.cyryllo.pl</a> - potem SwarmDeck
+            aktualizuje się razem z resztą systemu.</p>
+<pre><code>curl -fsSLo /tmp/cyryllo-archive-keyring.deb https://deb.cyryllo.pl/cyryllo-archive-keyring.deb
+sudo apt install /tmp/cyryllo-archive-keyring.deb
+sudo apt update && sudo apt install swarmdeck</code></pre>
+        </div>
+        <div class="step">
+          <h3>Windows</h3>
+          <p>Pobierz <code>SwarmDeck_…_x64-setup.exe</code> ze strony
+            <a href="https://github.com/cyryllo/SwarmDeck/releases">wydań</a> i uruchom. SwarmDeck sam powie,
+            gdy wyjdzie nowa wersja.</p>
+        </div>
+        <div class="step">
+          <h3>Pobrana paczka .deb</h3>
+          <p>Dla Debiana 12, Ubuntu 22.04 i nowszych, ze strony
+            <a href="https://github.com/cyryllo/SwarmDeck/releases">wydań</a>.</p>
+<pre><code>sudo apt install ./swarmdeck_*_amd64.deb</code></pre>
+        </div>
+      </div>
+      <p class="note">Najpierw Linux; wersja na Windowsa jest nowsza i mniej sprawdzona -
+        <a href="https://github.com/cyryllo/SwarmDeck/issues">zgłoszenia błędów</a> są mile widziane.</p>
+
+<div class="kawa-box" lang="pl">
+  <svg class="kawa-ikona" aria-hidden="true" width="56" height="52" viewBox="0 0 24 22" fill="none" stroke="#F2A33A" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 8h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8z"></path>
+    <path d="M16 9h1.5a2.5 2.5 0 0 1 0 5H16"></path>
+    <path d="M7 2v3M10 2v3M13 2v3"></path>
+  </svg>
+  <div class="kawa-tekst">
+    <p class="kawa-tytul">SwarmDeck Ci się przydaje?</p>
+    <p class="kawa-opis">Wszystko tutaj jest darmowe i otwarte. Kawa pomaga opłacić serwery i domeny oraz daje czas na kolejne rzeczy.</p>
+  </div>
+  <a class="kawa-przycisk" href="https://buycoffee.to/cyryllo" target="_blank" rel="noopener">Postaw mi kawę</a>
+</div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap-wide">
+    <span>SwarmDeck to niezależny projekt, niezwiązany z Anthropic, OpenAI, Google, Ollamą ani LiteLLM.</span>
+    <span><a href="https://github.com/cyryllo/SwarmDeck/issues">Zgłoś błąd</a> ·
+      <a href="https://github.com/cyryllo/SwarmDeck/blob/main/LICENSE">GPL-3.0</a> ·
+      <a href="https://deb.cyryllo.pl">Repozytorium APT</a> ·
+      <a href="https://buycoffee.to/cyryllo" target="_blank" rel="noopener">Postaw mi kawę</a></span>
+  </div>
+</footer>
+</body>
+</html>

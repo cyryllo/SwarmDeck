@@ -1,0 +1,236 @@
+# SwarmDeck user guide
+
+SwarmDeck lets you work with many AI agents at once: Claude Code, OpenAI Codex CLI, Gemini CLI, a model on
+Ollama and more. Every session gets its own **color** and shows its **state** at a glance: working, waiting
+for you, done or idle. No more mixing up windows or missing an agent that waits for your permission.
+
+(Wersja polska: [PRZEWODNIK.md](PRZEWODNIK.md))
+
+## Installing
+
+### Debian, Ubuntu and derivatives (APT repository)
+
+```bash
+curl -fsSLo /tmp/cyryllo-archive-keyring.deb https://deb.cyryllo.pl/cyryllo-archive-keyring.deb
+sudo apt install /tmp/cyryllo-archive-keyring.deb
+sudo apt update && sudo apt install swarmdeck
+```
+
+New versions come with your regular system updates. You can also download the `.deb` (Debian 12, Ubuntu
+22.04 and newer) from the [Releases](https://github.com/cyryllo/SwarmDeck/releases) page.
+
+### Windows
+
+Download `SwarmDeck_..._x64-setup.exe` from [Releases](https://github.com/cyryllo/SwarmDeck/releases) and run
+it. A new version installs over the old one; your settings and sessions stay. SwarmDeck tells you when a new
+version is out: an amber dot on the gear and a **Download** button in Settings → About.
+
+### Agents
+
+SwarmDeck does not include the agents - it runs the ones you have. The easiest way to install them is in the
+app: Settings → **Agents** (see [Agents](#agents)).
+
+## Your first session
+
+Click **+ New session** (top right, or `Ctrl+Shift+N`).
+
+![New session](img/en/nowa-sesja.png)
+
+- **Agent** - who does the work. Installed agents are at the top of the list, the ones not installed below
+  (greyed out).
+- **Project folder** - where the agent works. Pick it with **Choose…** or click one of the recent folders.
+- **Name** - leave it empty and the session is called e.g. "shop · Claude".
+- **Set** - the tab above the panels the session goes to (see [Sets](#sets)).
+- **Color** - how you recognize the session everywhere: the panel header, the list, the dashboard and the
+  file tree.
+
+Click **Start** - the session opens in a panel.
+
+## Panels
+
+![Panels](img/en/panele.png)
+
+Every panel is a real terminal running an agent. The panel header shows:
+
+- the **session color** (the bar on the left) and a **state dot**,
+- the name, the git branch (or the folder), and for SSH sessions the server address,
+- the **state**: **working** (blue), **waiting** (amber - the agent asks for permission or waits for an
+  answer), **done** (green - it finished and you have not looked yet), **idle** (grey),
+- buttons: **terminal** (a shell at the bottom of the panel), **□|** (this session alone, full screen),
+  **pin** (a pinned panel is never replaced), **✕** (end the session - click again to confirm).
+
+Choose the **layout** at the top: 1, 2, 3, 4 columns, 2×2 or 1+2. Drag the gaps between panels to resize them
+(double-click = equal). Layouts too small for the pinned panels are disabled.
+
+**Panels never change on their own.** Sessions you can't see keep working in the background. Clicking a
+session in the list on the left puts it into the least recently used panel (never a pinned one).
+
+When a session ends (agent closed, SSH connection dropped), a **↻** appears in its header - it restarts the
+session with the same settings. Claude Code resumes its conversation.
+
+### Terminal at the bottom and search
+
+The terminal icon in the header opens a **plain shell in the project folder** under the agent - for a quick
+`git status` or `npm test`. Drag its top edge to change the height. **✕** hides it; the shell keeps running.
+
+![Terminal in a panel](img/en/panel-terminal.png)
+
+**Ctrl+Shift+F** searches in the terminal you typed in last (also in the scrollback): Enter - next,
+Shift+Enter - previous, Esc closes.
+
+![Search in the terminal](img/en/szukaj.png)
+
+## Sets
+
+The tabs above the panels are **sets** - e.g. one per project. Each has its own layout, panels and sessions.
+`Ctrl+1…9` switches sets; a dot on a tab means a session in that set is waiting. Double-click a tab to
+rename it; right-click for a menu (rename, save as template, delete an empty set).
+
+### Set templates
+
+A template is a ready-made set of sessions, e.g. "Claude + Codex + terminal in three columns". Click **+**
+next to the tabs and pick a template - you only choose the project folder and the whole set opens: layout,
+sessions in their places, pins.
+
+![New set from a template](img/en/szablon.png)
+
+The easiest way to make your own: arrange a set the way you like, then right-click its tab → **Save as
+template…**.
+
+![Saving a set as a template](img/en/zapis-szablonu.png)
+
+Edit templates in Settings → **Templates** (name, layout, sessions: agent, color, pinned).
+
+![Settings - templates](img/en/ustawienia-szablony.png)
+
+## Dashboard
+
+The **Dashboard** (`Ctrl+Shift+D`) shows every session from every set. Waiting ones are on top. Each tile
+shows the task, the last lines of the screen, the git branch and how long the session has been in its state.
+The state counters at the top filter the tiles. When an agent asks for permission, answer **Allow / Deny**
+right from the tile.
+
+![Dashboard](img/en/pulpit.png)
+
+`Ctrl+Tab` jumps to the next waiting session - from any view.
+
+## Single session view
+
+**Go to session** on the dashboard or **□|** in a panel header shows one session full screen:
+
+- on the left - the **project files**,
+- on the right - the **file preview** as a column next to the terminal (drag its left edge to change the
+  width),
+- at the top - the other sessions to jump to; **Panels** goes back to this session's set,
+- at the bottom - an **Allow / Deny** bar when the session is waiting.
+
+![Single session](img/en/sesja.png)
+
+## Files and preview
+
+Under the session list is the **file tree** of the active session's project. A dot in a session's color means
+that session changed the file; an amber exclamation mark means two sessions changed it (worth checking before
+one overwrites the other's work). Right-click: open in the preview or the default app, show in the file
+manager, copy the path, rename, move to trash.
+
+Click a file to open the **preview**: **Code** (an editor with line numbers, `Ctrl+S` saves), **Changes**
+(since the last commit), **Page** (HTML), **Image**, **Markdown** (with clickable checkboxes). In the panels
+the preview floats over the terminals (Esc closes); the pin docks it as a column.
+
+![File preview](img/en/podglad.png)
+
+## SSH sessions
+
+In "New session" choose the **SSH (remote server)** agent, then a connection from the list - saved in the app
+or from your `~/.ssh/config`. **+ Add** saves a new one: name, host or IP, port, user, optional key.
+
+![New SSH session](img/en/nowa-ssh.png)
+
+- **After connecting**: a plain shell, an agent on the server (e.g. Claude Code - with state detection) or
+  your own command; optionally in a folder on the server.
+- **SwarmDeck never saves passwords.** When the server asks for one, you type it in the terminal (e.g. from
+  your password manager) - the session shows as **waiting** meanwhile. Logging in with a key or an SSH agent
+  just works.
+- Edit connections in Settings → **SSH connections**.
+
+![SSH connections](img/en/ustawienia-ssh.png)
+
+## Local models (Ollama, LiteLLM)
+
+You can choose **Ollama** or a **LiteLLM** router as the agent: enter the address (IP:port), an optional key
+for LiteLLM, and pick a model from the list. SwarmDeck has a built-in chat - nothing to install apart from
+Ollama / LiteLLM themselves, which SwarmDeck only connects to. If you have
+[LamaDeck](https://github.com/cyryllo/LamaDeck), its servers are picked up automatically.
+
+![Local model](img/en/lokalne.png)
+
+The model gets tools with **switches** (in "New session" and in the panel header):
+
+- **Files** - list, read and search in the project folder; writing only with your approval,
+- **Terminal** - every command needs your approval and runs in a sandbox (bubblewrap): only the project
+  folder is writable, the home folder is hidden,
+- **Internet** - web search and reading pages through your SearXNG or an Ollama account (Settings →
+  **Internet**).
+
+![Settings - internet](img/en/ustawienia-internet.png)
+
+## Agents
+
+Settings → **Agents**: console agents with their version, the latest version and **Install / Update /
+Uninstall** buttons - no terminal, no admin rights (Claude Code with its own installer, the others with npm).
+A dot on the gear = an agent has an update.
+
+![Agents](img/en/agenci.png)
+
+Click an agent to open its **profile**: command, arguments, environment variables, state patterns (how
+SwarmDeck tells that the agent is working or waiting) and the keys for Allow / Deny. A **custom agent** is any
+command with its own patterns.
+
+Claude Code reports its state by itself (hooks) - SwarmDeck adds them only to its own sessions; your own Claude
+settings stay untouched. The other agents are recognized from the screen.
+
+## Notifications and tray
+
+When a session starts waiting or finishes and you are not looking at it, you get a **notification**: what
+happened, what it is about, the set and the agent. On Linux, clicking it opens that session.
+
+The **tray icon** gets a dot when something waits. Closing the window (✕) hides SwarmDeck in the tray - the
+agents keep working (turn it off in Settings → General). Quit with **Quit** in the tray icon menu; if agents
+are working, SwarmDeck asks first.
+
+![Quit question](img/en/zakoncz.png)
+
+## Settings
+
+The gear at the top right. **General**: language (Polish / English) and minimizing to the tray. Other
+sections: Agents, Templates, SSH connections, Internet, About, Support.
+
+![Settings](img/en/ustawienia.png)
+
+Sessions, sets and settings come back after a restart. Settings files: on Linux
+`~/.config/pl.cyryllo.swarmdeck/`, on Windows `%APPDATA%\pl.cyryllo.swarmdeck\`.
+
+## Keyboard shortcuts
+
+| Shortcut | What it does |
+|---|---|
+| `Ctrl+Tab` | next waiting session |
+| `Ctrl+1…9` | set 1…9 |
+| `Ctrl+Shift+D` | Dashboard / Panels |
+| `Ctrl+Shift+N` | new session |
+| `Ctrl+Shift+F` | search in the terminal |
+| `Ctrl+S` | save the file in the preview |
+| `Esc` | close the preview / search |
+
+## When something doesn't work
+
+- **The agent is installed but SwarmDeck doesn't see it.** Check that the agent's command works in a new
+  terminal window (e.g. `claude --version`). SwarmDeck also looks in `~/.local/bin` and (on Windows) in the
+  npm folder by itself.
+- **The session state is wrong** (e.g. the agent works but shows "done"). The patterns for Gemini CLI, Qwen
+  Code, Copilot CLI and OpenCode are preliminary - you can fix them in the agent's profile, and please
+  [report](https://github.com/cyryllo/SwarmDeck/issues) what the agent shows on screen.
+- **Blank or flickering terminals on Linux with an NVIDIA card** - start SwarmDeck with
+  `WEBKIT_DISABLE_DMABUF_RENDERER=1`.
+- **Anything else** - [report it on GitHub](https://github.com/cyryllo/SwarmDeck/issues), ideally with a
+  screenshot.

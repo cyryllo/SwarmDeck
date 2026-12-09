@@ -1,0 +1,234 @@
+# SwarmDeck - instrukcja
+
+SwarmDeck to program do pracy z wieloma agentami AI naraz: Claude Code, OpenAI Codex CLI, Gemini CLI, modelem
+z Ollamy i innymi. Każda sesja dostaje swój **kolor** i widać, w jakim jest **stanie**: pracuje, czeka na Ciebie,
+skończyła albo stoi bezczynna. Już nie pomylisz okien i nie przegapisz agenta, który czeka na zgodę.
+
+(English version: [GUIDE.md](GUIDE.md))
+
+## Instalacja
+
+### Debian, Ubuntu i pochodne (repozytorium APT)
+
+```bash
+curl -fsSLo /tmp/cyryllo-archive-keyring.deb https://deb.cyryllo.pl/cyryllo-archive-keyring.deb
+sudo apt install /tmp/cyryllo-archive-keyring.deb
+sudo apt update && sudo apt install swarmdeck
+```
+
+Kolejne wersje przychodzą ze zwykłą aktualizacją systemu. Paczkę `.deb` (Debian 12, Ubuntu 22.04 i nowsze)
+możesz też pobrać ze strony [Wydania](https://github.com/cyryllo/SwarmDeck/releases).
+
+### Windows
+
+Pobierz `SwarmDeck_..._x64-setup.exe` ze strony [Wydania](https://github.com/cyryllo/SwarmDeck/releases)
+i uruchom. Nowa wersja instaluje się na starą, a ustawienia i sesje zostają. O nowej wersji program powie sam:
+bursztynowa kropka na zębatce i przycisk **Pobierz** w Ustawieniach → O programie.
+
+### Agenci
+
+SwarmDeck nie zawiera agentów - uruchamia te, które masz. Najprościej zainstalować je w programie:
+Ustawienia → **Agenci** (więcej w rozdziale [Agenci](#agenci)).
+
+## Pierwsza sesja
+
+Kliknij **+ Nowa sesja** (u góry z prawej, albo `Ctrl+Shift+N`).
+
+![Nowa sesja](img/pl/nowa-sesja.png)
+
+- **Agent** - kto ma pracować. Na górze listy są zainstalowani agenci, niżej - niezainstalowani (szarzy).
+- **Katalog projektu** - folder, w którym agent pracuje. Wybierz go przyciskiem **Wybierz…** albo kliknij
+  jeden z ostatnio używanych.
+- **Nazwa** - jeśli nic nie wpiszesz, sesja nazwie się np. „sklep · Claude”.
+- **Zestaw** - karta nad panelami, do której trafi sesja (patrz [Zestawy](#zestawy)).
+- **Kolor** - po nim rozpoznasz sesję wszędzie: w nagłówku panelu, na liście, na Pulpicie i w drzewie plików.
+
+Kliknij **Uruchom** - sesja otworzy się w panelu.
+
+## Panele
+
+![Panele](img/pl/panele.png)
+
+Każdy panel to prawdziwy terminal z agentem. W nagłówku panelu:
+
+- **kolor sesji** (pasek z lewej) i **kropka stanu**,
+- nazwa, gałąź git (albo katalog), a dla sesji SSH - adres serwera,
+- **stan**: **pracuje** (niebieski), **czeka** (bursztynowy - agent pyta o zgodę albo czeka na
+  odpowiedź), **gotowe** (zielony - skończył, a Ty jeszcze tego nie widziałeś), **bezczynna** (szary),
+- przyciski: **terminal** (powłoka na dole panelu), **□|** (ta sesja sama na cały ekran), **pinezka**
+  (panel przypięty nigdy nie zostanie wymieniony), **✕** (zakończ sesję - drugi klik potwierdza).
+
+**Układ** wybierasz u góry: 1, 2, 3, 4 kolumny, 2×2 albo 1+2. Granice między panelami da się przeciągać
+(podwójny klik = równe). Układy, w których nie zmieściłyby się przypięte panele, są wyłączone.
+
+**Panele nigdy nie zmieniają się same.** Sesje, których nie widać, pracują dalej w tle. Kliknięcie sesji
+na liście po lewej wstawia ją w panel używany najdawniej (ale nigdy w przypięty).
+
+Gdy sesja się zakończy (agent zamknięty, zerwane połączenie SSH), w nagłówku pojawia się **↻** - uruchamia
+ją ponownie z tymi samymi ustawieniami. Claude Code wraca wtedy do swojej rozmowy.
+
+### Terminal na dole i szukanie
+
+Ikona terminala w nagłówku otwiera **zwykłą powłokę w katalogu projektu** pod agentem - na szybkie
+`git status` czy `npm test`. Wysokość zmienisz, przeciągając jej górną krawędź. **✕** chowa terminal, ale
+powłoka działa dalej.
+
+![Terminal w panelu](img/pl/panel-terminal.png)
+
+**Ctrl+Shift+F** szuka w terminalu, w którym ostatnio pisałeś (także w przewiniętej historii): Enter -
+następne, Shift+Enter - poprzednie, Esc zamyka.
+
+![Szukanie w terminalu](img/pl/szukaj.png)
+
+## Zestawy
+
+Karty nad panelami to **zestawy** - np. jeden na projekt. Każdy ma własny układ, panele i sesje. `Ctrl+1…9`
+przełącza zestawy; kropka na karcie oznacza, że któraś sesja w zestawie czeka. Podwójny klik na karcie
+zmienia nazwę, prawy klik otwiera menu (zmień nazwę, zapisz jako szablon, usuń pusty zestaw).
+
+### Szablony zestawów
+
+Szablon to gotowy komplet sesji, np. „Claude + Codex + terminal w trzech kolumnach”. Kliknij **+** obok
+kart i wybierz szablon - podajesz tylko katalog projektu, a cały zestaw otwiera się sam: układ, sesje na
+swoich miejscach, pinezki.
+
+![Nowy zestaw z szablonu](img/pl/szablon.png)
+
+Własny szablon najłatwiej zrobić z gotowego zestawu: ułóż go tak, jak lubisz, a potem prawy klik na karcie →
+**Zapisz jako szablon…**.
+
+![Zapis zestawu jako szablonu](img/pl/zapis-szablonu.png)
+
+Szablony zmienisz w Ustawienia → **Szablony** (nazwa, układ, sesje: agent, kolor, przypięta).
+
+![Ustawienia - szablony](img/pl/ustawienia-szablony.png)
+
+## Pulpit
+
+**Pulpit** (`Ctrl+Shift+D`) pokazuje wszystkie sesje ze wszystkich zestawów naraz. Czekające są na górze.
+Na kafelku: zadanie, ostatnie linie ekranu, gałąź git i jak długo sesja jest w obecnym stanie. Liczniki
+stanów u góry filtrują kafelki. Gdy agent pyta o zgodę, odpowiesz **Zezwól / Odrzuć** prosto z kafelka.
+
+![Pulpit](img/pl/pulpit.png)
+
+`Ctrl+Tab` skacze do następnej czekającej sesji - z każdego widoku.
+
+## Jedna sesja
+
+**Przejdź do sesji** na Pulpicie albo **□|** w nagłówku panelu pokazuje jedną sesję na cały ekran:
+
+- po lewej - **pliki projektu**,
+- po prawej - **podgląd pliku** jako kolumna obok terminala (szerokość zmienisz, przeciągając jego lewą
+  krawędź),
+- u góry - pozostałe sesje do przeskoczenia; **Panele** wraca do zestawu tej sesji,
+- na dole - pasek **Zezwól / Odrzuć**, gdy sesja czeka.
+
+![Jedna sesja](img/pl/sesja.png)
+
+## Pliki i podgląd
+
+Pod listą sesji jest **drzewo plików** projektu aktywnej sesji. Kropka w kolorze sesji oznacza, że ta sesja
+zmieniła plik; bursztynowy wykrzyknik - że zmieniły go dwie sesje (warto sprawdzić, zanim któraś nadpisze
+zmiany drugiej). Prawy klik: otwórz w podglądzie albo w domyślnym programie, pokaż w menedżerze plików, kopiuj ścieżkę, zmień nazwę, do kosza.
+
+Klik w plik otwiera **podgląd**: **Kod** (edytor z numerami linii, `Ctrl+S` zapisuje), **Zmiany** (od
+ostatniego commita), **Strona** (HTML), **Obraz**, **Markdown** (z klikalnymi polami wyboru). W panelach
+podgląd pływa nad terminalami (Esc zamyka); pinezka przypina go jako kolumnę.
+
+![Podgląd pliku](img/pl/podglad.png)
+
+## Sesje SSH
+
+W „Nowej sesji” wybierz agenta **SSH (zdalny serwer)**, potem połączenie z listy - zapisane w programie albo
+z Twojego `~/.ssh/config`. **+ Dodaj** zapisuje nowe: nazwa, host lub IP, port, użytkownik, opcjonalnie
+klucz.
+
+![Nowa sesja SSH](img/pl/nowa-ssh.png)
+
+- **Po połączeniu**: zwykła powłoka, agent na serwerze (np. Claude Code - z rozpoznawaniem stanu) albo
+  własne polecenie; opcjonalnie w katalogu na serwerze.
+- **Hasła SwarmDeck nie zapisuje.** Gdy serwer o nie zapyta, wpisujesz je w terminalu (np. z menedżera
+  haseł) - sesja pokazuje się wtedy jako **czeka**. Logowanie kluczem albo przez agenta SSH działa samo.
+- Połączenia zmienisz w Ustawienia → **Połączenia SSH**.
+
+![Połączenia SSH](img/pl/ustawienia-ssh.png)
+
+## Lokalne modele (Ollama, LiteLLM)
+
+Jako agenta możesz wybrać **Ollamę** albo router **LiteLLM**: podajesz adres (IP:port), dla LiteLLM
+ewentualnie klucz, i model z listy. SwarmDeck ma wbudowany czat - niczego nie trzeba instalować poza samą
+Ollamą / LiteLLM, z którymi program tylko się łączy. Jeśli masz [LamaDecka](https://github.com/cyryllo/LamaDeck),
+jego serwery podpowiadają się same.
+
+![Lokalny model](img/pl/lokalne.png)
+
+Model dostaje narzędzia z **przełącznikami** (w „Nowej sesji” i w nagłówku panelu):
+
+- **Pliki** - lista, odczyt i szukanie w katalogu projektu; zapis tylko za Twoją zgodą,
+- **Terminal** - każde polecenie za Twoją zgodą, w piaskownicy (bubblewrap): zapis tylko w katalogu projektu,
+  katalog domowy ukryty,
+- **Internet** - wyszukiwanie i czytanie stron przez Twój SearXNG albo konto Ollama (Ustawienia →
+  **Internet**).
+
+![Ustawienia - internet](img/pl/ustawienia-internet.png)
+
+## Agenci
+
+Ustawienia → **Agenci**: lista agentów konsolowych z wersją, najnowszą wersją i przyciskami
+**Zainstaluj / Aktualizuj / Odinstaluj** - bez terminala i bez uprawnień administratora (Claude Code - jego
+instalatorem, pozostali przez npm). Kropka na zębatce = któryś agent ma aktualizację.
+
+![Agenci](img/pl/agenci.png)
+
+Klik w agenta otwiera jego **profil**: polecenie, argumenty, zmienne środowiskowe, wzorce stanu (po czym
+program poznaje, że agent pracuje albo czeka) i klawisze dla Zezwól / Odrzuć. **Własny agent** to dowolne
+polecenie z własnymi wzorcami.
+
+Claude Code zgłasza swój stan sam (hooki) - SwarmDeck dokłada je tylko swoim sesjom, Twoje ustawienia Claude
+zostają nietknięte. Pozostałych agentów program rozpoznaje po ekranie.
+
+## Powiadomienia i zasobnik
+
+Gdy sesja zaczyna czekać albo kończy pracę, a Ty na nią nie patrzysz, przychodzi **powiadomienie**: co się
+stało, czego dotyczy, zestaw i agent. Na Linuksie kliknięcie otwiera tę sesję.
+
+**Ikona w zasobniku** ma kropkę, gdy coś czeka. Zamknięcie okna (✕) chowa SwarmDeck do zasobnika - agenci
+pracują dalej (można to wyłączyć w Ustawienia → Ogólne). Program zamykasz przez **Zakończ** w menu ikony;
+jeśli agenci pracują, zapyta, czy na pewno.
+
+![Pytanie przy zakończeniu](img/pl/zakoncz.png)
+
+## Ustawienia
+
+Zębatka u góry z prawej. **Ogólne**: język (polski / angielski) i minimalizowanie do zasobnika.
+Pozostałe sekcje: Agenci, Szablony, Połączenia SSH, Internet, O programie, Wesprzyj.
+
+![Ustawienia](img/pl/ustawienia.png)
+
+Sesje, zestawy i ustawienia wracają po ponownym uruchomieniu. Pliki ustawień: na Linuksie
+`~/.config/pl.cyryllo.swarmdeck/`, na Windowsie `%APPDATA%\pl.cyryllo.swarmdeck\`.
+
+## Skróty klawiszowe
+
+| Skrót | Co robi |
+|---|---|
+| `Ctrl+Tab` | następna czekająca sesja |
+| `Ctrl+1…9` | zestaw 1…9 |
+| `Ctrl+Shift+D` | Pulpit / Panele |
+| `Ctrl+Shift+N` | nowa sesja |
+| `Ctrl+Shift+F` | szukaj w terminalu |
+| `Ctrl+S` | zapisz plik w podglądzie |
+| `Esc` | zamknij podgląd / szukanie |
+
+## Gdy coś nie działa
+
+- **Agent jest zainstalowany, a SwarmDeck go nie widzi.** Sprawdź, czy polecenie agenta działa w nowym
+  oknie terminala (np. `claude --version`). Program zagląda też sam do `~/.local/bin` i (na Windowsie) do
+  folderu npm.
+- **Stan sesji się nie zgadza** (np. agent pracuje, a widać „gotowe”). Wzorce dla Gemini CLI, Qwen Code,
+  Copilot CLI i OpenCode są wstępne - możesz je poprawić w profilu agenta, a najlepiej
+  [zgłosić](https://github.com/cyryllo/SwarmDeck/issues), co agent pokazuje na ekranie.
+- **Puste albo migające terminale na Linuksie z kartą NVIDIA** - uruchom program z
+  `WEBKIT_DISABLE_DMABUF_RENDERER=1`.
+- **Inny problem** - [zgłoś go na GitHubie](https://github.com/cyryllo/SwarmDeck/issues), najlepiej ze
+  zrzutem ekranu.

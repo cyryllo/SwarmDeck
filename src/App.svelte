@@ -3,7 +3,7 @@
   import { getVersion } from "@tauri-apps/api/app";
   import { api } from "./lib/api";
   import { deck, KOLORY_STANU, UKLADY, czySkrotProgramu, type SekcjaUstawien } from "./lib/deck.svelte";
-  import { t, zsynchronizujJezyk } from "./lib/i18n.svelte";
+  import { i18n, t, zsynchronizujJezyk } from "./lib/i18n.svelte";
   import { ostatniTerminal, szukaj } from "./lib/terminale";
   import Ustawienia from "./lib/Ustawienia.svelte";
   import NowaSesja from "./lib/NowaSesja.svelte";
@@ -67,6 +67,11 @@
       zsynchronizujJezyk(); // backend dostaje język od razu (komunikaty, czat)
       const start = await api.start();
       katalogDomowy = start.katalog_domowy;
+      // zrzuty: język wymuszony w trybie pokazowym (bez zapisywania wyboru)
+      if (start.jezyk_pokazowy === "pl" || start.jezyk_pokazowy === "en") {
+        i18n.jezyk = start.jezyk_pokazowy;
+        zsynchronizujJezyk();
+      }
       deck.profile = await api.profile();
       deck.wczytajSzablony();
       deck.odswiezAgentow(true); // w tle: wersje agentów i najnowsze z sieci (licznik aktualizacji)
@@ -103,6 +108,13 @@
             { profil: "udawany", kolor: "#c792ea", przypieta: true }, { profil: "powloka", kolor: "#8fb8ff", przypieta: false },
             { profil: "udawany", kolor: "#4fd1c5", przypieta: false }, { profil: "codex", kolor: "#e8eaed", przypieta: false }] }];
           deck.otworzSzablon("pokaz", katalog);
+        }, 3000);
+      }
+      // okno zaufania do folderu (jak w Claude Code) i „Zezwól” z Pulpitu
+      if (start.widok_pokazowy?.startsWith("zaufanie")) {
+        setTimeout(async () => {
+          const id = await deck.nowa({ nazwa: "zaufanie", profil: "udawany", katalog: start.katalog_pokazowy ?? start.katalog_domowy, kolor: "#e879a8", argumenty: ["Test", "zaufanie"] });
+          if (start.widok_pokazowy === "zaufanie-tak") setTimeout(() => deck.odpowiedz(id, true), 2500);
         }, 3000);
       }
       if (start.widok_pokazowy === "nowa-wersja") setTimeout(() => ((deck.nowyProgram = { wersja: "9.9.9", adres: "https://github.com/cyryllo/SwarmDeck/releases/latest" }), deck.pokazUstawienia("o-programie")), 3000);
@@ -154,19 +166,22 @@
 
   // Tryb pokazowy (SWARMDECK_DEMO=1): udawani agenci we wszystkich stanach, dwa zestawy - do zrzutów i testów bez modelu.
   async function pokaz(dom: string) {
-    deck.zmienNazweZestawu(deck.zestawId, "Sklep");
+    // dane pokazowe w języku interfejsu (zrzuty do instrukcji po polsku i po angielsku)
+    const en = i18n.jezyk === "en";
+    const p = (pl: string, ang: string) => (en ? ang : pl);
+    deck.zmienNazweZestawu(deck.zestawId, p("Sklep", "Shop"));
     deck.wybierzUklad("2x2");
     const k = (n: number) => ["#c792ea", "#4fd1c5", "#fb7185", "#facc15", "#60a5fa", "#f6a35b"][n];
-    await deck.nowa({ nazwa: "sklep · backend", profil: "udawany", katalog: dom, kolor: k(0), argumenty: ["Dodaj kody rabatowe i testy.", "praca", "900"] });
-    await deck.nowa({ nazwa: "sklep · frontend", profil: "udawany", katalog: dom, kolor: k(1), argumenty: ["Pole na kod rabatowy w koszyku.", "pytanie"] });
-    await deck.nowa({ nazwa: "sklep · testy e2e", profil: "udawany", katalog: dom, kolor: k(2), argumenty: ["Napisz testy e2e koszyka.", "gotowe", "2"] });
+    await deck.nowa({ nazwa: p("sklep · backend", "shop · backend"), profil: "udawany", katalog: dom, kolor: k(0), argumenty: [p("Dodaj kody rabatowe i testy.", "Add discount codes and tests."), "praca", "900"] });
+    await deck.nowa({ nazwa: p("sklep · frontend", "shop · frontend"), profil: "udawany", katalog: dom, kolor: k(1), argumenty: [p("Pole na kod rabatowy w koszyku.", "A discount code field in the cart."), "pytanie"] });
+    await deck.nowa({ nazwa: p("sklep · testy e2e", "shop · e2e tests"), profil: "udawany", katalog: dom, kolor: k(2), argumenty: [p("Napisz testy e2e koszyka.", "Write e2e tests for the cart."), "gotowe", "2"] });
     // pokazana jako sesja SSH (agent na serwerze) - w nagłówku panelu adres serwera zamiast katalogu
-    await deck.nowa({ nazwa: "serwer · płatności", profil: "udawany", katalog: dom, kolor: k(4), argumenty: ["Dodaj płatność BLIK.", "pytanie"],
-      ssh: { polaczenie: "pokaz", katalog: "~/sklep", agent: "udawany", polecenie: "", adres: "cyryl@192.168.1.20" } });
-    await deck.nowa({ nazwa: "sklep · API docs", profil: "udawany", katalog: dom, kolor: k(3), argumenty: ["Opisz API koszyka.", "praca", "900"] });
+    await deck.nowa({ nazwa: p("serwer · płatności", "server · payments"), profil: "udawany", katalog: dom, kolor: k(4), argumenty: [p("Dodaj płatność BLIK.", "Add card payments."), "pytanie"],
+      ssh: { polaczenie: "pokaz", katalog: p("~/sklep", "~/shop"), agent: "udawany", polecenie: "", adres: "dev@192.168.1.20" } });
+    await deck.nowa({ nazwa: p("sklep · API docs", "shop · API docs"), profil: "udawany", katalog: dom, kolor: k(3), argumenty: [p("Opisz API koszyka.", "Document the cart API."), "praca", "900"] });
     // czat z lokalną Ollamą w osobnym zestawie (sama sesja, bez pytania - model nic nie liczy)
     const modele = await api.modele("ollama", "localhost:11434", "").catch(() => [] as string[]);
-    await deck.nowa({ nazwa: "Ollama · czat", profil: "ollama", katalog: dom, kolor: k(5), zestaw: "+Lokalne", czat: { adres: "localhost:11434", klucz: "", model: modele[0] ?? "brak-modelu" }, dostep: { pliki: true, terminal: false, internet: true } });
+    await deck.nowa({ nazwa: p("Ollama · czat", "Ollama · chat"), profil: "ollama", katalog: dom, kolor: k(5), zestaw: p("+Lokalne", "+Local"), czat: { adres: "localhost:11434", klucz: "", model: modele[0] ?? "brak-modelu" }, dostep: { pliki: true, terminal: false, internet: true } });
     // wróć do „Sklepu”: pierwsza sesja przypięta, piąta (API docs) wypchnęła najdawniej używaną w tło
     deck.otworz(deck.sesje[0].id);
     deck.przypnij(deck.sesje[0].id);

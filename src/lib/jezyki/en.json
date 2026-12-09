@@ -327,5 +327,6 @@
   "Claude + terminal": "Claude + terminal",
   "Claude ×2 + terminal": "Claude ×2 + terminal",
   "Pominięte (agent niezainstalowany): {agenci}": "Skipped (agent not installed): {agenci}",
-  "Szablony": "Templates"
+  "Szablony": "Templates",
+  "~/projekty/aplikacja": "~/projects/app"
 }

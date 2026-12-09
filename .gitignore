@@ -8,3 +8,6 @@ vite.config.ts.timestamp-*
 # prywatne notatki (dla asystenta AI i historia decyzji) - tylko lokalnie
 CLAUDE.md
 NOTATKI.md
+
+# strona projektu składana przez scripts/strona.sh
+build/

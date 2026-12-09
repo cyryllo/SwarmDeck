@@ -288,7 +288,7 @@
         </label>
         <label>
           <span>{t("Katalog na serwerze (opcjonalnie)")}</span>
-          <input bind:value={katalogZdalny} spellcheck="false" placeholder="~/projekty/sklep" />
+          <input bind:value={katalogZdalny} spellcheck="false" placeholder={t("~/projekty/aplikacja")} />
         </label>
       </div>
       {#if poPolaczeniu === "wlasne"}

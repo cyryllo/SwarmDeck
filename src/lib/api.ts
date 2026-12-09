@@ -158,6 +158,7 @@ export interface Start {
   tryb_pokazowy: boolean;
   widok_pokazowy: string | null;
   katalog_pokazowy: string | null;
+  jezyk_pokazowy: string | null;
 }
 
 export const api = {

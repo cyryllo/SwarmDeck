@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SwarmDeck - many AI agents, one window</title>
+<meta name="description" content="SwarmDeck is a desktop app for working with many AI coding agents at once - Claude Code, Codex CLI, Gemini CLI, local models on Ollama - each session with its own color and a clear state: working, waiting, done.">
+<link rel="icon" href="img/logo.svg">
+<link rel="alternate" hreflang="pl" href="pl/">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap-wide">
+    <a class="brand" href="./"><img src="img/logo.svg" alt="" width="36" height="36">SwarmDeck</a>
+    <nav aria-label="Page">
+      <a href="#features">Features</a>
+      <a href="#install">Install</a>
+      <a href="guide/">Guide</a>
+      <a href="https://github.com/cyryllo/SwarmDeck">GitHub</a>
+      <a class="lang" href="pl/" hreflang="pl" lang="pl">Polski</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap intro">
+    <span class="status">Version 0.5 · free and open source (GPL-3.0) · Linux and Windows</span>
+    <h1>Many AI agents, one window</h1>
+    <p class="lead">Running Claude Code in one terminal, Codex in another and a local model in a third - and
+      never sure which one is waiting for you? SwarmDeck puts every agent session in a panel with its own
+      color and shows at a glance which one is working, which is waiting for your answer and which is done.</p>
+    <div class="states" aria-label="Session states">
+      <span class="s-work">working</span><span class="s-wait">waiting</span><span class="s-done">done</span><span class="s-idle">idle</span>
+    </div>
+    <div class="actions">
+      <a class="button primary" href="#install">Install</a>
+      <a class="button" href="guide/">User guide</a>
+      <a class="button" href="https://github.com/cyryllo/SwarmDeck">Source code on GitHub</a>
+    </div>
+  </div>
+
+  <div class="wrap-wide">
+    <figure class="shot">
+      <img src="img/en/panele.png" alt="SwarmDeck with four agent sessions in a 2×2 layout, each with its own color, two of them waiting for an answer" width="1600" height="900">
+      <figcaption>Four sessions side by side: every one has its own color, and the header says if it's working, waiting or done.</figcaption>
+    </figure>
+  </div>
+
+  <section id="features">
+    <div class="wrap">
+      <h2>Stop mixing up your agent windows</h2>
+      <p class="section-lead">Each panel is a real terminal - the agents run exactly as they would in your
+        own terminal. SwarmDeck adds what's missing when you have six of them going at once.</p>
+    </div>
+    <div class="wrap-wide features">
+      <article class="feature">
+        <span class="bar" style="background:#c792ea"></span>
+        <h3>A color and a state for every session</h3>
+        <p>In the panel header, the session list, the dashboard and the file tree. Working, waiting, done or
+          idle - also for sessions running in the background. <code>Ctrl+Tab</code> jumps to the next one
+          that waits.</p>
+      </article>
+      <article class="feature">
+        <span class="bar" style="background:#4fd1c5"></span>
+        <h3>Any agent</h3>
+        <p>Claude Code, OpenAI Codex CLI, Gemini CLI, Qwen Code, GitHub Copilot CLI, OpenCode, a plain shell or
+          any command. Install and update them from the app - no terminal, no sudo.</p>
+      </article>
+      <article class="feature">
+        <span class="bar" style="background:#fb7185"></span>
+        <h3>Panels that stay put</h3>
+        <p>1 to 4 columns, 2×2 or 1+2, resizable. Panels never change on their own; pin the ones that matter.
+          Sets as tabs - one per project - and templates that open a whole set in one go.</p>
+      </article>
+      <article class="feature">
+        <span class="bar" style="background:#facc15"></span>
+        <h3>Dashboard with Allow / Deny</h3>
+        <p>Every session from every set as a tile: the task, the last lines, how long it has been waiting.
+          Answer a permission prompt right from the tile.</p>
+      </article>
+      <article class="feature">
+        <span class="bar" style="background:#60a5fa"></span>
+        <h3>Local models and SSH</h3>
+        <p>Ollama or a LiteLLM router with a built-in chat that can read files, run commands in a sandbox and
+          search the web - each with a switch. SSH sessions from a saved list; passwords are never stored.</p>
+      </article>
+      <article class="feature">
+        <span class="bar" style="background:#f6a35b"></span>
+        <h3>Files, preview and a terminal</h3>
+        <p>A file tree with dots in the colors of the sessions that changed a file, a code editor and diff
+          preview, a shell under every agent, search in the terminal, notifications and a tray icon.</p>
+      </article>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap-wide split">
+      <div>
+        <h2>See who's waiting</h2>
+        <ul style="margin-top:1.25rem">
+          <li><strong>Waiting sessions first</strong>, with the agent's question and how long it has been
+            waiting.</li>
+          <li><strong>Allow / Deny</strong> right from the tile - no need to find the window.</li>
+          <li><strong>Desktop notifications</strong> when a session starts waiting or finishes, in your
+            language; a click opens the session.</li>
+          <li><strong>Claude Code reports its state by itself</strong> through hooks; the other agents are
+            recognized from the screen.</li>
+        </ul>
+      </div>
+      <figure class="shot">
+        <img src="img/en/pulpit.png" alt="SwarmDeck dashboard: tiles of all sessions, waiting ones on top with Allow and Deny buttons" width="1600" height="900" loading="lazy">
+      </figure>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap-wide split">
+      <div>
+        <h2>One session, full screen</h2>
+        <ul style="margin-top:1.25rem">
+          <li><strong>The project files</strong> on the left, with the sessions that changed them.</li>
+          <li><strong>A file preview</strong> as a column on the right: code editor, changes since the last
+            commit, Markdown, web page, image.</li>
+          <li><strong>A local shell</strong> in the project folder under the agent, for a quick
+            <code>git status</code>.</li>
+        </ul>
+      </div>
+      <figure class="shot">
+        <img src="img/en/sesja.png" alt="Single session view: file tree on the left, the agent's terminal with a shell under it, and a file open on the right" width="1600" height="900" loading="lazy">
+      </figure>
+    </div>
+  </section>
+
+  <section id="install">
+    <div class="wrap">
+      <h2>Install</h2>
+      <p class="section-lead">SwarmDeck runs the agents you already have - or installs them for you in
+        Settings → Agents. Ollama and LiteLLM are not included; SwarmDeck only connects to them.</p>
+      <div class="steps">
+        <div class="step recommended">
+          <span class="tag">Recommended</span>
+          <h3>Debian, Ubuntu and derivatives: APT repository</h3>
+          <p>Add the repository <a href="https://deb.cyryllo.pl">deb.cyryllo.pl</a> once - after that
+            SwarmDeck updates together with the rest of your system.</p>
+<pre><code>curl -fsSLo /tmp/cyryllo-archive-keyring.deb https://deb.cyryllo.pl/cyryllo-archive-keyring.deb
+sudo apt install /tmp/cyryllo-archive-keyring.deb
+sudo apt update && sudo apt install swarmdeck</code></pre>
+        </div>
+        <div class="step">
+          <h3>Windows</h3>
+          <p>Download <code>SwarmDeck_…_x64-setup.exe</code> from the
+            <a href="https://github.com/cyryllo/SwarmDeck/releases">releases page</a> and run it. SwarmDeck
+            tells you when a new version is out.</p>
+        </div>
+        <div class="step">
+          <h3>A downloaded .deb</h3>
+          <p>For Debian 12, Ubuntu 22.04 and newer, from the
+            <a href="https://github.com/cyryllo/SwarmDeck/releases">releases page</a>.</p>
+<pre><code>sudo apt install ./swarmdeck_*_amd64.deb</code></pre>
+        </div>
+      </div>
+      <p class="note">Linux first, Windows newer and less tested - <a href="https://github.com/cyryllo/SwarmDeck/issues">bug reports</a> are welcome.</p>
+
+<div class="kawa-box" lang="en">
+  <svg class="kawa-ikona" aria-hidden="true" width="56" height="52" viewBox="0 0 24 22" fill="none" stroke="#F2A33A" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 8h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8z"></path>
+    <path d="M16 9h1.5a2.5 2.5 0 0 1 0 5H16"></path>
+    <path d="M7 2v3M10 2v3M13 2v3"></path>
+  </svg>
+  <div class="kawa-tekst">
+    <p class="kawa-tytul">Is SwarmDeck useful to you?</p>
+    <p class="kawa-opis">Everything here is free and open source. A coffee helps cover servers and domains, and gives me time to build more.</p>
+  </div>
+  <a class="kawa-przycisk" href="https://buycoffee.to/cyryllo" target="_blank" rel="noopener">Buy me a coffee</a>
+</div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap-wide">
+    <span>SwarmDeck is an independent project, not affiliated with Anthropic, OpenAI, Google, Ollama or LiteLLM.</span>
+    <span><a href="https://github.com/cyryllo/SwarmDeck/issues">Report a bug</a> ·
+      <a href="https://github.com/cyryllo/SwarmDeck/blob/main/LICENSE">GPL-3.0</a> ·
+      <a href="https://deb.cyryllo.pl">APT repository</a> ·
+      <a href="https://buycoffee.to/cyryllo" target="_blank" rel="noopener">Buy me a coffee</a></span>
+  </div>
+</footer>
+</body>
+</html>

@@ -414,7 +414,21 @@ class Deck {
   }
 
   /** Zezwól / Odrzuć z Pulpitu albo widoku sesji - klawisze z profilu agenta. */
-  odpowiedz(id: string, zgoda: boolean) {
+  async odpowiedz(id: string, zgoda: boolean) {
+    // Okno zaufania do folderu w Claude Code nie ma numerów („❯ No, exit / Yes, I trust this folder”, domyślnie
+    // „No”) - cyfra z profilu nic tam nie robi. Strzałka do wybranej opcji (okno przyjmuje klawisze chwilę po
+    // ruchu - sprawdzone w teście na żywo), potem Enter.
+    const linie = ((await api.podsumowanie().catch(() => [])).find((x) => x.id === id)?.linie ?? []).join("\n");
+    if (/trust this folder/i.test(linie)) {
+      const naTak = /❯\s*Yes/.test(linie);
+      const naNie = /❯\s*No/.test(linie);
+      if ((zgoda && !naTak) || (!zgoda && !naNie)) {
+        await api.pisz(id, zgoda ? "\x1b[B" : "\x1b[A").catch(() => {});
+        await new Promise((r) => setTimeout(r, 300));
+      }
+      api.pisz(id, "\r").catch(() => {});
+      return;
+    }
     const p = this.profilSesji(id);
     const klawisze = zgoda ? p?.zgoda : p?.odmowa;
     if (klawisze) api.pisz(id, klawisze).catch(() => {});

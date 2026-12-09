@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Zrzuty ekranu do instrukcji i strony: każdy ekran po polsku i po angielsku (docs/img/<język>/<nazwa>.png).
+# Tryb pokazowy (udawani agenci, bez prawdziwego modelu) w wirtualnym ekranie - pulpit użytkownika nietknięty,
+# powiadomień tryb pokazowy nie wysyła. Wymaga: xvfb-run, ImageMagick (import), zbudowanego programu:
+#   npx tauri build --debug --no-bundle && scripts/zrzuty.sh [nazwa...]
+set -euo pipefail
+cd "$(dirname "$0")/.."
+PROGRAM="$PWD/src-tauri/target/debug/swarmdeck"
+[ -x "$PROGRAM" ] || { echo "brak $PROGRAM - najpierw: npx tauri build --debug --no-bundle" >&2; exit 1; }
+
+# nazwa zrzutu = widok pokazowy (SWARMDECK_DEMO_WIDOK, obsługa w src/App.svelte)
+declare -A WIDOKI=(
+  [panele]=""
+  [pulpit]="pulpit"
+  [sesja]="sesja-pelna:src/lib/deck.svelte.ts"
+  [nowa-sesja]="nowa"
+  [nowa-ssh]="nowa-ssh"
+  [panel-terminal]="panele-terminal"
+  [szukaj]="szukaj:rabat"
+  [szablon]="szablon-okno"
+  [zapis-szablonu]="szablon-zapis"
+  [lokalne]="lokalne"
+  [agenci]="ustawienia:agenci"
+  [ustawienia]="ustawienia:ogolne"
+  [ustawienia-szablony]="ustawienia:szablony"
+  [ustawienia-ssh]="ustawienia:ssh"
+  [ustawienia-internet]="ustawienia:internet"
+  [podglad]="podglad:README.md"
+  [zakoncz]="zakoncz"
+)
+NAZWY=("$@")
+[ ${#NAZWY[@]} -eq 0 ] && NAZWY=("${!WIDOKI[@]}")
+
+for jezyk in pl en; do
+  mkdir -p "docs/img/$jezyk"
+  for nazwa in "${NAZWY[@]}"; do
+    widok="${WIDOKI[$nazwa]}"
+    # szukanie: słowo z danych pokazowych w danym języku
+    [ "$nazwa" = szukaj ] && [ "$jezyk" = en ] && widok="szukaj:discount"
+    plik="docs/img/$jezyk/$nazwa.png"
+    SWARMDECK_DEMO=1 SWARMDECK_DEMO_JEZYK="$jezyk" SWARMDECK_DEMO_KATALOG="$PWD" SWARMDECK_DEMO_WIDOK="$widok" GDK_BACKEND=x11 \
+      xvfb-run -a -s "-screen 0 1600x900x24" bash -c "\"$PROGRAM\" & sleep 10; import -window root \"$plik\"; kill %1" >/dev/null 2>&1
+    echo "$plik"
+  done
+done

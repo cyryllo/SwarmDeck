@@ -588,6 +588,8 @@ struct Start {
     widok_pokazowy: Option<String>,
     /// Tryb pokazowy: katalog projektu dla udawanych sesji (domyślnie katalog domowy).
     katalog_pokazowy: Option<String>,
+    /// Tryb pokazowy: język interfejsu na zrzuty (pl / en) - bez zapisywania wyboru użytkownika.
+    jezyk_pokazowy: Option<String>,
 }
 
 #[tauri::command]
@@ -595,6 +597,7 @@ fn start(app: AppHandle) -> Start {
     let dom = app.path().home_dir().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
     Start { katalog_domowy: dom, tryb_pokazowy: tryb_pokazowy(), widok_pokazowy: std::env::var("SWARMDECK_DEMO_WIDOK").ok().filter(|_| tryb_pokazowy()),
         katalog_pokazowy: std::env::var("SWARMDECK_DEMO_KATALOG").ok().filter(|_| tryb_pokazowy()),
+        jezyk_pokazowy: std::env::var("SWARMDECK_DEMO_JEZYK").ok().filter(|_| tryb_pokazowy()),
     }
 }
 
@@ -638,6 +641,13 @@ fn plik_katalogow(app: &AppHandle) -> Option<PathBuf> {
 /// Ostatnio używane katalogi projektów (najnowsze pierwsze, tylko istniejące).
 #[tauri::command]
 fn ostatnie_katalogi(app: AppHandle) -> Vec<String> {
+    // tryb pokazowy (zrzuty do instrukcji i na stronę) - przykładowe katalogi zamiast prawdziwych projektów
+    if tryb_pokazowy() {
+        let dom = app.path().home_dir().unwrap_or_default();
+        let katalogi = if jezyk::angielski() { ["shop", "blog", "api", "app"] } else { ["sklep", "blog", "api", "aplikacja"] };
+        let projekty = tr("Projekty", "Projects");
+        return katalogi.iter().map(|k| dom.join(projekty).join(k).to_string_lossy().into_owned()).collect();
+    }
     let lista: Vec<String> = plik_katalogow(&app)
         .and_then(|p| std::fs::read_to_string(p).ok())
         .and_then(|t| serde_json::from_str(&t).ok())
@@ -674,6 +684,19 @@ struct PolaczeniaSsh {
 
 #[tauri::command]
 fn polaczenia_ssh(app: AppHandle) -> PolaczeniaSsh {
+    // tryb pokazowy - przykładowe serwery zamiast zapisanych i ~/.ssh/config użytkownika
+    if tryb_pokazowy() {
+        let p = |id: &str, nazwa: &str, host: &str, port: &str, u: &str, k: &str| ssh::Polaczenie {
+            id: id.into(), nazwa: nazwa.into(), host: host.into(), port: port.into(), uzytkownik: u.into(), klucz: k.into(),
+        };
+        return PolaczeniaSsh {
+            zapisane: vec![
+                p("p1", tr("Serwer domowy", "Home server"), "192.168.1.20", "22", "dev", ""),
+                p("p2", "GPU (Ollama)", "10.0.0.7", "2222", "dev", "~/.ssh/id_ed25519"),
+            ],
+            z_configu: vec![ssh::HostConfigu { polaczenie: p("config:vps", "vps", "vps", "", "root", ""), adres: "vps.example.com".into() }],
+        };
+    }
     PolaczeniaSsh { zapisane: plik_ssh(&app).map(|p| ssh::wczytaj(&p)).unwrap_or_default(), z_configu: hosty_configu(&app) }
 }
 
@@ -739,6 +762,14 @@ fn uruchom_sesje(
         return Err(format!("{}: {}", tr("nie ma katalogu", "no such folder"), katalog.display()));
     }
     let mut zmienne = vec![("PATH".to_string(), sciezka()), ("SWARMDECK_SESJA".to_string(), id.clone())];
+    // tryb pokazowy: powłoka bez plików startowych użytkownika i z neutralnym monitem (zrzuty bez nazwy komputera)
+    if tryb_pokazowy() && p.id == "powloka" && cfg!(unix) {
+        p.polecenie = "bash".into();
+        p.argumenty = vec!["--norc".into(), "--noprofile".into()];
+        zmienne.push(("PS1".into(), "\\[\\e[32m\\]dev@swarmdeck\\[\\e[0m\\]:\\[\\e[94m\\]\\w\\[\\e[0m\\]$ ".into()));
+    }
+    // udawany agent (testy, tryb pokazowy) mówi w języku interfejsu - zrzuty po polsku i po angielsku
+    zmienne.push(("UDAWANY_JEZYK".to_string(), if jezyk::angielski() { "en" } else { "pl" }.to_string()));
     // Tryb pokazowy nie zaśmieca ostatnio używanych katalogów i modeli użytkownika.
     let zapamietuj = !tryb_pokazowy();
     // zmienne z profilu (ekran Agenci)
@@ -806,6 +837,10 @@ fn uruchom_sesje(
     }
     if zdalna {
         t.ustaw_bez_plikow();
+    }
+    // udawany agent dostaje zadanie w argumencie, nie z klawiatury - Pulpit pokazuje je jak wpisane
+    if profil == "udawany" && let Some(zadanie) = argumenty.first() {
+        t.ustaw_polecenie(zadanie);
     }
     // powłoka na dole widoku sesji (przycisk „Terminal”) - nie jest sesją
     if pomocniczy == Some(true) {
