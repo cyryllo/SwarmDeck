@@ -7,7 +7,7 @@ OpenAI Codex CLI, dowolne inne polecenie konsolowe albo czat z własnym modelem 
 swój kolor i od razu widać jej stan: **pracuje**, **czeka**, **gotowe** albo **bezczynna**.
 Widzisz, który agent czeka na Twoją odpowiedź, i przechodzisz do niego jednym skrótem.
 
-> **Status: 0.4 - pierwsze publiczne wydanie.** Podstawa działa: panele i zestawy z prawdziwymi terminalami, kolory sesji,
+> **Status: 0.5.** Podstawa działa: panele i zestawy z prawdziwymi terminalami, kolory sesji,
 > rozpoznawanie stanu, Pulpit, lokalne modele. Kolejne ekrany z projektu są w drodze (patrz [Plan](#plan)).
 > Najpierw Linux, później Windows. [Zgłoszenia błędów i uwagi](../../issues) są mile widziane.
 
@@ -60,7 +60,12 @@ Widzisz, który agent czeka na Twoją odpowiedź, i przechodzisz do niego jednym
   i **Zezwól / Odrzuć** prosto z kafelka.
 
   ![SwarmDeck - Pulpit](screenshots/swarmdeck-pulpit.png)
-- **Jedna sesja** - sesja na cały ekran, z paskiem pozostałych sesji i Zezwól / Odrzuć, gdy czeka.
+- **Jedna sesja** (z Pulpitu albo ikoną □| w nagłówku panelu) - sesja na cały ekran: pliki projektu po lewej,
+  podgląd pliku jako kolumna po prawej (szerokość do przeciągnięcia), pasek pozostałych sesji i Zezwól / Odrzuć,
+  gdy czeka.
+- **Terminal na dole** - ikona terminala w nagłówku panelu (i w jednej sesji) otwiera zwykłą lokalną powłokę
+  w katalogu projektu pod agentem; wysokość zmieniasz, przeciągając jej górną krawędź.
+- **Przypięte panele zostają na ekranie** - układy z mniejszą liczbą paneli, niż potrzebują przypięte, są wyłączone.
 - **Powiadomienia na pulpicie**, gdy sesja zaczyna czekać albo kończy pracę (chyba że właśnie na nią patrzysz):
   co się stało, o co prosi agent albo zadanie, zestaw i agent. Na Linuksie kliknięcie otwiera sesję.
 - **Ikona w zasobniku** z kropką, gdy coś czeka; zamknięcie okna minimalizuje SwarmDeck do zasobnika, więc agenci

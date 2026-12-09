@@ -214,6 +214,8 @@ export const api = {
     wznow?: boolean;
     dostep?: Przelaczniki;
     ssh?: SesjaSsh;
+    /** Powłoka na dole widoku sesji - nie jest sesją (bez Pulpitu, stanów i pytania przy zakończeniu). */
+    pomocniczy?: boolean;
     naWyjscie: (dane: Uint8Array) => void;
   }) => {
     const wyjscie = new Channel<ArrayBuffer | Uint8Array | number[]>();
@@ -221,7 +223,7 @@ export const api = {
     return invoke<void>("uruchom_sesje", {
       id: a.id, profil: a.profil, argumenty: a.argumenty, katalog: a.katalog,
       kolumny: a.kolumny, wiersze: a.wiersze, czat: a.czat ?? null,
-      sesjaAgenta: a.sesjaAgenta ?? null, wznow: !!a.wznow, dostep: a.dostep ?? null, ssh: a.ssh ?? null, wyjscie,
+      sesjaAgenta: a.sesjaAgenta ?? null, wznow: !!a.wznow, dostep: a.dostep ?? null, ssh: a.ssh ?? null, pomocniczy: !!a.pomocniczy, wyjscie,
     });
   },
   pisz: (id: string, dane: string) => invoke<void>("pisz", { id, dane }),

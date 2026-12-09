@@ -272,7 +272,7 @@ fn zakoncz_lub_zapytaj(app: &AppHandle) {
         .lock()
         .unwrap()
         .iter()
-        .filter(|(_, t)| matches!(t.stan(), Stan::Pracuje | Stan::Czeka))
+        .filter(|(_, t)| !t.pomocniczy() && matches!(t.stan(), Stan::Pracuje | Stan::Czeka))
         .map(|(id, _)| id.clone())
         .collect();
     if zajete.is_empty() {
@@ -647,6 +647,7 @@ fn uruchom_sesje(
     wznow: bool,
     dostep: Option<Przelaczniki>,
     ssh: Option<ssh::SesjaSsh>,
+    pomocniczy: Option<bool>,
     wyjscie: Channel<InvokeResponseBody>,
 ) -> Result<(), String> {
     let profile = wszystkie_profile(&app);
@@ -676,7 +677,7 @@ fn uruchom_sesje(
     let zapamietuj = !tryb_pokazowy();
     // zmienne z profilu (ekran Agenci)
     zmienne.extend(p.zmienne.iter().filter_map(|z| z.split_once('=')).map(|(k, v)| (k.trim().to_string(), v.to_string())));
-    if p.czat.is_none() && zapamietuj && !zdalna {
+    if p.czat.is_none() && zapamietuj && !zdalna && pomocniczy != Some(true) {
         zapamietaj_katalog(&app, &katalog.to_string_lossy());
     }
     if let Some(rodzaj) = p.czat {
@@ -738,7 +739,11 @@ fn uruchom_sesje(
         t.ustaw_plik_zdarzen(plik);
     }
     if zdalna {
-        t.ustaw_zdalna();
+        t.ustaw_bez_plikow();
+    }
+    // powłoka na dole widoku sesji (przycisk „Terminal”) - nie jest sesją
+    if pomocniczy == Some(true) {
+        t.ustaw_pomocniczy();
     }
     sesje.0.lock().unwrap().insert(id, t);
     Ok(())
@@ -860,7 +865,8 @@ fn podsumowanie(sesje: State<Sesje>) -> Vec<Podsumowanie> {
     let lista: Vec<(String, Arc<Terminal>)> = sesje.0.lock().unwrap().iter().map(|(k, v)| (k.clone(), v.clone())).collect();
     lista
         .into_iter()
-        .map(|(id, t)| Podsumowanie { linie: t.dolne_linie(6), polecenie: t.ostatnie_polecenie(), komunikat: t.komunikat(), galaz: if t.zdalna() { None } else { git::galaz(&t.katalog) }, id })
+        .filter(|(_, t)| !t.pomocniczy())
+        .map(|(id, t)| Podsumowanie { linie: t.dolne_linie(6), polecenie: t.ostatnie_polecenie(), komunikat: t.komunikat(), galaz: if t.bez_plikow() { None } else { git::galaz(&t.katalog) }, id })
         .collect()
 }
 
@@ -942,7 +948,7 @@ async fn zmienione_pliki(app: AppHandle) -> Vec<ZmienionyPlik> {
             app.state::<Sesje>().0.lock().unwrap().iter().map(|(k, v)| (k.clone(), v.clone())).collect();
         // sesje pogrupowane wg repozytorium (kilka sesji w jednym projekcie = jedno `git status`)
         let mut repo: HashMap<PathBuf, Vec<(String, Vec<pliki::Okres>)>> = HashMap::new();
-        for (id, t) in lista.into_iter().filter(|(_, t)| !t.zdalna()) {
+        for (id, t) in lista.into_iter().filter(|(_, t)| !t.bez_plikow()) {
             if let Some(k) = pliki::korzen_repo(&t.katalog) {
                 repo.entry(k).or_default().push((id, t.okresy_pracy()));
             }

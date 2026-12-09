@@ -73,8 +73,9 @@ button{font-family:inherit}
 <span style="color: #8a929c; font-family: 'JetBrains Mono', monospace; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0">{{s.galaz}}</span>
 <span style="flex: 1"></span>
 <span style="{{s.stylStanu}}">{{s.stan}}</span>
+<span aria-label="Terminal" title="Terminal w katalogu projektu - zwykła lokalna powłoka, na dole panelu" style="width: 24px; height: 24px; border-radius: 5px; display: grid; place-items: center; color: #a3abb5"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" style="fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/></svg></span>
+<a href="Sesja.dc.html" aria-label="Otwórz jako jedną sesję" title="Otwórz samą tę sesję na cały ekran - z plikami po lewej i podglądem po prawej" style="width: 24px; height: 24px; border-radius: 5px; display: grid; place-items: center; color: #a3abb5; text-decoration: none"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" style="fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></a>
 <button type="button" onClick="{{s.przypnij}}" aria-label="Przypnij panel" title="{{s.opisPinezki}}" style="{{s.stylPinezki}}"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" style="fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3z"/><path d="M12 14v6"/></svg></button>
-<button type="button" onClick="{{s.maksymalizuj}}" aria-label="Na cały obszar" title="Na cały obszar / z powrotem" style="width: 24px; height: 24px; border: none; border-radius: 5px; background: transparent; color: #a3abb5; font-size: 14px; cursor: pointer">⤢</button>
 </div>
 <div class="term" style="flex: 1; min-height: 0; overflow: auto; padding: 8px 12px; background: #0f1114; font-family: 'JetBrains Mono', monospace; font-size: 11.5px; line-height: 1.55; white-space: pre-wrap">
 <sc-for list="{{s.linie}}" as="l" hint-placeholder-count="5"><div style="{{l.styl}}">{{l.t}}</div></sc-for>
@@ -105,7 +106,7 @@ button{font-family:inherit}
 <footer style="height: 28px; flex: none; display: flex; align-items: center; gap: 14px; padding: 0 14px; border-top: 1px solid #2c3138; background: #202429; font-size: 11.5px; color: #a3abb5">
 <span>{{komunikat}}</span>
 <span style="flex: 1"></span>
-<span>Ctrl+1…9 - zestaw · Ctrl+Tab - następna czekająca · Ctrl+Shift+M - na cały obszar</span>
+<span>Ctrl+1…9 - zestaw · Ctrl+Tab - następna czekająca</span>
 </footer>
 </div>
 </x-dc>

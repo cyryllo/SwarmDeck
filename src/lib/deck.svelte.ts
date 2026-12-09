@@ -35,7 +35,6 @@ export interface Zestaw {
   uklad: string;
   panele: (string | null)[];
   przypiete: string[];
-  pelny: string | null;
   /** Proporcje kolumn i wierszy (przeciągane granice), osobno dla każdego układu. Brak = równe. */
   podzialy?: Record<string, { kol: number[]; wier: number[] }>;
 }
@@ -121,11 +120,27 @@ export function miejsceSesji(s: Sesja) {
   return s.katalog.replace(/^\/home\/[^/]+/, "~").replace(/^C:\\Users\\[^\\]+/i, "~");
 }
 
+export const DOMYSLNA_WYSOKOSC_DOLNEGO = { panel: 0.3, sesja: 0.25 };
+
+function wczytajWysokoscDolnego() {
+  try {
+    const w = JSON.parse(localStorage.getItem("wysokoscDolnego") ?? "null");
+    if (typeof w?.panel === "number" && typeof w?.sesja === "number") return w;
+  } catch {
+    /* brak / zepsuty wpis - domyślna */
+  }
+  return { ...DOMYSLNA_WYSOKOSC_DOLNEGO };
+}
+
+const PRZYROSTEK_DOLNEGO = "~terminal";
+/** Id dolnego terminala sesji (powłoka w katalogu projektu w widoku jednej sesji). */
+export const idTerminalaDolnego = (id: string) => id + PRZYROSTEK_DOLNEGO;
+
 let licznikId = 0;
 const noweId = (p: string) => `${p}${Date.now().toString(36)}${++licznikId}`;
 
 function nowyZestaw(nazwa: string, kolor: string): Zestaw {
-  return { id: noweId("z"), nazwa, kolor, uklad: "2", panele: Array(MAKS_PANELI).fill(null), przypiete: [], pelny: null };
+  return { id: noweId("z"), nazwa, kolor, uklad: "2", panele: Array(MAKS_PANELI).fill(null), przypiete: [] };
 }
 
 function uklad(z: Zestaw) {
@@ -155,6 +170,10 @@ class Deck {
   aktywna = $state<string | null>(null);
   komunikat = $state("");
   oknoNowej = $state(false);
+  /** Widok jednej sesji: czy dolny terminal (lokalna powłoka w katalogu projektu) jest pokazany - per sesja. */
+  terminalDolny = $state<Record<string, boolean>>({});
+  /** Wysokość dolnego terminala (część wysokości panelu / widoku sesji) - przeciągana, zapamiętana w oknie. */
+  wysokoscDolnego = $state<{ panel: number; sesja: number }>(wczytajWysokoscDolnego());
   /** Agent wybrany na start w „Nowej sesji” (np. SSH z Ustawień → Połączenia SSH). */
   profilNowej = $state<string | null>(null);
   profile = $state<ProfilAgenta[]>([]);
@@ -229,7 +248,6 @@ class Deck {
 
   /** CSS siatki z proporcjami (zamiast stałych 1fr z UKLADY). */
   get cssSiatki(): string {
-    if (this.z.pelny) return "grid-template-columns: 1fr; grid-template-rows: 1fr;";
     const p = this.podzial;
     const fr = (l: number[]) => l.map((f) => `minmax(0, ${f}fr)`).join(" ");
     return `grid-template-columns: ${fr(p.kol)}; grid-template-rows: ${fr(p.wier)};`;
@@ -240,7 +258,7 @@ class Deck {
   }
   /** Miejsca widoczne w tym układzie (null = pusty panel). */
   get widoczne(): (string | null)[] {
-    return this.z.pelny ? [this.z.pelny] : this.z.panele.slice(0, this.ukladBiezacy.n);
+    return this.z.panele.slice(0, this.ukladBiezacy.n);
   }
   sesja(id: string | null) {
     return this.sesje.find((s) => s.id === id);
@@ -279,9 +297,16 @@ class Deck {
     if (this.sesja(id)?.stan === "gotowe") api.widziana(id).catch(() => {});
   }
 
+  /** Ile paneli musi mieć układ, żeby zmieściły się przypięte sesje (przypięty panel nigdy nie znika z ekranu). */
+  get minimumPaneli(): number {
+    const z = this.z;
+    return Math.max(0, ...z.przypiete.map((id) => z.panele.indexOf(id) + 1));
+  }
+
   wybierzUklad(k: string) {
+    const u = UKLADY.find((x) => x.k === k);
+    if (!u || u.n < this.minimumPaneli) return;
     this.z.uklad = k;
-    this.z.pelny = null;
   }
 
   /** Klik w sesję: przechodzi do jej zestawu; jest na panelu - aktywuj; nie ma - wchodzi w pusty
@@ -292,7 +317,6 @@ class Deck {
     this.zestawId = s.zestaw;
     this.widok = "panele";
     const z = this.z;
-    z.pelny = null;
     if (this.naPanelu(id)) {
       this.aktywuj(id);
       requestAnimationFrame(() => terminal(id)?.term.focus());
@@ -320,6 +344,9 @@ class Deck {
 
   /** Jedna sesja na cały ekran (z Pulpitu). */
   pokazSesje(id: string) {
+    const s = this.sesja(id);
+    // podgląd pliku spoza projektu tej sesji nie ma sensu obok niej
+    if (s && this.podglad.sciezka && (s.ssh || !this.podglad.sciezka.startsWith(s.katalog))) this.podglad.otwarty = false;
     this.sesjaWidoku = id;
     this.widok = "sesja";
     this.aktywuj(id);
@@ -335,11 +362,6 @@ class Deck {
     z.przypiete = z.przypiete.includes(id) ? z.przypiete.filter((x) => x !== id) : [...z.przypiete, id];
   }
 
-  maksymalizuj(id: string) {
-    this.z.pelny = this.z.pelny ? null : id;
-    this.aktywuj(id);
-    requestAnimationFrame(() => terminal(id)?.term.focus());
-  }
 
   /** Ctrl+Tab: następna czekająca sesja (po kolei, od aktywnej). */
   nastepnaCzekajaca() {
@@ -440,7 +462,6 @@ class Deck {
       ...z,
       panele: z.panele.map((p) => (p && ids.has(p) ? p : null)),
       przypiete: z.przypiete.filter((p) => ids.has(p)),
-      pelny: z.pelny && ids.has(z.pelny) ? z.pelny : null,
     }));
     this.zestawId = this.zestaw(stan.zestawId) ? stan.zestawId : this.zestawy[0].id;
     this.sesje = sesje.map((s) => ({ ...s, stan: "bezczynna", odKiedy: Date.now(), zakonczona: false }));
@@ -463,6 +484,12 @@ class Deck {
   }
 
   zakonczona(id: string, kod: number | null) {
+    // dolny terminal: powłoka zakończona (exit / Ctrl+D) - chowamy go, następne „Terminal” uruchomi nową
+    if (id.endsWith(PRZYROSTEK_DOLNEGO)) {
+      usunTerminal(id);
+      delete this.terminalDolny[id.slice(0, -PRZYROSTEK_DOLNEGO.length)];
+      return;
+    }
     const s = this.sesja(id);
     if (!s || s.zakonczona) return;
     // Wznowienie rozmowy nie wyszło (proces od razu się zakończył, np. rozmowy nie było, bo nic w niej nie
@@ -481,15 +508,48 @@ class Deck {
     terminal(id)?.term.write(`\r\n\x1b[90m${opis}\x1b[0m\r\n`);
   }
 
+  /** Pokaż / schowaj dolny terminal sesji. Powłoka startuje przy pierwszym pokazaniu i działa dalej po schowaniu. */
+  async przelaczTerminalDolny(id: string) {
+    const s = this.sesja(id);
+    if (!s) return;
+    const pokaz = !this.terminalDolny[id];
+    this.terminalDolny[id] = pokaz;
+    const tid = idTerminalaDolnego(id);
+    if (!pokaz || terminal(tid)) {
+      if (pokaz) requestAnimationFrame(() => terminal(tid)?.term.focus());
+      return;
+    }
+    const w = utworzTerminal(tid, {
+      naDane: (dane) => api.pisz(tid, dane).catch(() => {}),
+      naRozmiar: (k, r) => api.zmienRozmiar(tid, k, r).catch(() => {}),
+      naFokus: () => {},
+      czyNasz: czySkrotProgramu,
+    });
+    try {
+      await api.uruchom({
+        id: tid, profil: "powloka", argumenty: [], katalog: s.katalog, pomocniczy: true,
+        kolumny: w.term.cols || KOLUMNY_STARTOWE, wiersze: w.term.rows || WIERSZE_STARTOWE,
+        naWyjscie: (bajty) => w.term.write(bajty),
+      });
+      api.zmienRozmiar(tid, w.term.cols, w.term.rows).catch(() => {});
+      requestAnimationFrame(() => w.term.focus());
+    } catch (e) {
+      w.term.write(`\x1b[31m${t("Nie udało się uruchomić sesji: {blad}", { blad: String(e) })}\x1b[0m\r\n`);
+    }
+  }
+
   /** Zamyka proces (jeśli działa) i usuwa sesję z programu. */
   usun(id: string) {
     api.zamknij(id).catch(() => {});
     usunTerminal(id);
+    // jej dolny terminal też
+    api.zamknij(idTerminalaDolnego(id)).catch(() => {});
+    usunTerminal(idTerminalaDolnego(id));
+    delete this.terminalDolny[id];
     this.sesje = this.sesje.filter((s) => s.id !== id);
     for (const z of this.zestawy) {
       z.panele = z.panele.map((p) => (p === id ? null : p));
       z.przypiete = z.przypiete.filter((p) => p !== id);
-      if (z.pelny === id) z.pelny = null;
     }
     if (this.aktywna === id) this.aktywna = null;
     if (this.sesjaWidoku === id) {
@@ -523,8 +583,13 @@ class Deck {
     this.podglad.otwarty = true;
   }
 
-  /** Katalog projektu dla drzewa plików: aktywnej sesji, a gdy jej nie ma - pierwszej sesji zestawu. */
+  /** Katalog projektu dla drzewa plików: sesji w widoku jednej sesji; w panelach aktywnej sesji, a gdy jej nie ma -
+   *  pierwszej sesji zestawu. */
   get katalogDrzewa(): string | null {
+    if (this.widok === "sesja") {
+      const s = this.sesja(this.sesjaWidoku);
+      return s && !s.ssh ? s.katalog : null;
+    }
     // sesje SSH nie mają lokalnego projektu (pliki są na serwerze)
     const a = this.sesja(this.aktywna);
     if (a && a.zestaw === this.zestawId) return a.ssh ? null : a.katalog;
@@ -597,7 +662,7 @@ export function czySkrotProgramu(e: KeyboardEvent) {
   if (!e.ctrlKey || e.altKey) return false;
   if (e.key === "Tab") return true;
   if (!e.shiftKey && /^[1-9]$/.test(e.key)) return true; // Ctrl+1..9 - zestawy
-  return e.shiftKey && ["m", "n", "d"].includes(e.key.toLowerCase());
+  return e.shiftKey && ["n", "d"].includes(e.key.toLowerCase());
 }
 
 export const deck = new Deck();

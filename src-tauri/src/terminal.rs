@@ -30,8 +30,10 @@ pub struct Terminal {
     zdarzenia: Mutex<Option<(PathBuf, u64)>>,
     /// Ostatni komunikat agenta (np. czego dotyczy prośba o zgodę) - do powiadomień i Pulpitu.
     komunikat: Mutex<Option<String>>,
-    /// Sesja SSH: katalog to tylko lokalny katalog startowy - bez gałęzi git i drzewa zmienionych plików.
-    zdalna: std::sync::atomic::AtomicBool,
+    /// Sesja SSH albo terminal pomocniczy: katalog to tylko katalog startowy - bez gałęzi git i zmienionych plików.
+    bez_plikow: std::sync::atomic::AtomicBool,
+    /// Terminal pomocniczy (powłoka na dole widoku sesji) - nie jest sesją: bez Pulpitu i pytania przy zakończeniu.
+    pomocniczy: std::sync::atomic::AtomicBool,
 }
 
 /// Co użytkownik wpisuje - żeby Pulpit pokazał ostatnie zadanie sesji („Dodaj kody rabatowe...”).
@@ -118,7 +120,8 @@ impl Terminal {
             okresy_pracy: Mutex::new(vec![]),
             zdarzenia: Mutex::new(None),
             komunikat: Mutex::new(None),
-            zdalna: Default::default(),
+            bez_plikow: Default::default(),
+            pomocniczy: Default::default(),
         });
 
         let tt = t.clone();
@@ -177,12 +180,21 @@ impl Terminal {
     }
 
     /// Od teraz czytaj zdarzenia agenta z tego pliku (hooki).
-    pub fn ustaw_zdalna(&self) {
-        self.zdalna.store(true, std::sync::atomic::Ordering::Relaxed);
+    pub fn ustaw_bez_plikow(&self) {
+        self.bez_plikow.store(true, std::sync::atomic::Ordering::Relaxed);
     }
 
-    pub fn zdalna(&self) -> bool {
-        self.zdalna.load(std::sync::atomic::Ordering::Relaxed)
+    pub fn bez_plikow(&self) -> bool {
+        self.bez_plikow.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    pub fn ustaw_pomocniczy(&self) {
+        self.pomocniczy.store(true, std::sync::atomic::Ordering::Relaxed);
+        self.ustaw_bez_plikow();
+    }
+
+    pub fn pomocniczy(&self) -> bool {
+        self.pomocniczy.load(std::sync::atomic::Ordering::Relaxed)
     }
 
     pub fn ustaw_plik_zdarzen(&self, plik: PathBuf) {

@@ -99,6 +99,16 @@
       }
       if (start.widok_pokazowy === "pulpit") setTimeout(() => deck.pokazPulpit(), 4000);
       if (start.widok_pokazowy === "sesja") setTimeout(() => deck.pokazSesje(deck.sesje[1].id), 4000);
+      if (start.widok_pokazowy === "panele-terminal") setTimeout(() => deck.przelaczTerminalDolny(deck.sesje[0].id), 4000);
+      // jedna sesja z plikiem w podglądzie i dolnym terminalem (zrzut)
+      if (start.widok_pokazowy?.startsWith("sesja-pelna") && start.katalog_pokazowy) {
+        const plik = start.widok_pokazowy.split(":")[1];
+        setTimeout(() => {
+          deck.pokazSesje(deck.sesje[1].id);
+          if (plik) deck.otworzPlik(`${start.katalog_pokazowy}/${plik}`);
+          deck.przelaczTerminalDolny(deck.sesje[1].id);
+        }, 4000);
+      }
       // test przycisku Zezwól: Pulpit, po chwili „klik” w Zezwól przy pierwszej czekającej
       if (start.widok_pokazowy === "zgoda") setTimeout(() => (deck.pokazPulpit(), deck.odpowiedz(deck.sesje[1].id, true)), 4000);
       deck.odswiezPodsumowania();
@@ -139,8 +149,7 @@
     else if (/^[1-9]$/.test(k)) {
       const z = deck.zestawy[Number(k) - 1];
       if (z) deck.wybierzZestaw(z.id);
-    } else if (k === "m" && deck.aktywna && deck.widok === "panele") deck.maksymalizuj(deck.aktywna);
-    else if (k === "n") deck.oknoNowej = true;
+    } else if (k === "n") deck.oknoNowej = true;
     else if (k === "d") deck.widok = deck.widok === "pulpit" ? "panele" : "pulpit";
   }
 
@@ -162,8 +171,18 @@
       <b>SwarmDeck</b>
     </div>
 
+    <div class="widoki">
+      <button type="button" class:wybrany={deck.widok === "pulpit"} title={t("Wszystkie sesje naraz (Ctrl+Shift+D)")} onclick={() => deck.pokazPulpit()}>
+        <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg>
+        {t("Pulpit")}
+        {#if czekajace.length}<span class="licznik-czeka">{czekajace.length}</span>{/if}
+      </button>
+      <button type="button" class:wybrany={deck.widok === "panele"} title={deck.widok === "sesja" ? t("Wróć do układu z podziałem na panele") : t("Sesje w panelach (Ctrl+Shift+D)")} onclick={() => (deck.widok === "sesja" && deck.sesjaWidoku ? deck.otworz(deck.sesjaWidoku) : (deck.widok = "panele"))}>
+      <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="3" y="4" width="8" height="16" rx="1" /><rect x="13" y="4" width="8" height="16" rx="1" /></svg>
+      {t("Panele")}
+    </button>
+    </div>
     {#if deck.widok === "sesja"}
-      <button type="button" class="przycisk" onclick={() => deck.pokazPulpit()}>← {t("Pulpit")}</button>
       <span class="etykieta">{t("Inne sesje:")}</span>
       <div class="inne">
         {#each deck.sesje.filter((s) => s.id !== deck.sesjaWidoku) as s (s.id)}
@@ -174,26 +193,24 @@
           </button>
         {/each}
       </div>
-      <button type="button" class="przycisk" title={t("Wróć do układu z podziałem na panele")} onclick={() => deck.sesjaWidoku && deck.otworz(deck.sesjaWidoku)}>{t("Pokaż w panelach")}</button>
     {:else}
-      <div class="widoki">
-        <button type="button" class:wybrany={deck.widok === "pulpit"} title={t("Wszystkie sesje naraz (Ctrl+Shift+D)")} onclick={() => deck.pokazPulpit()}>
-          <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg>
-          {t("Pulpit")}
-          {#if czekajace.length}<span class="licznik-czeka">{czekajace.length}</span>{/if}
-        </button>
-        <button type="button" class:wybrany={deck.widok === "panele"} title={t("Sesje w panelach (Ctrl+Shift+D)")} onclick={() => (deck.widok = "panele")}>{t("Panele")}</button>
-      </div>
       {#if deck.widok === "panele"}
         <span class="etykieta">{t("Układ:")}</span>
         <div class="uklady">
           {#each UKLADY as u (u.k)}
-            <button type="button" title={t(u.opis)} class:wybrany={u.k === deck.z.uklad && !deck.z.pelny} onclick={() => deck.wybierzUklad(u.k)}>{u.nazwa}</button>
+            {@const zablokowany = u.n < deck.minimumPaneli}
+            <button
+              type="button"
+              title={zablokowany ? t("Za mało paneli na przypięte sesje - odepnij panel, żeby wybrać ten układ") : t(u.opis)}
+              class:wybrany={u.k === deck.z.uklad}
+              disabled={zablokowany}
+              onclick={() => deck.wybierzUklad(u.k)}
+            >{u.nazwa}</button>
           {/each}
         </div>
       {/if}
-      <div class="odstep"></div>
     {/if}
+    <div class="odstep"></div>
     <button type="button" class="ustawienia" class:wybrany={deck.widok === "ustawienia"} title={deck.aktualizacje ? `${t("Ustawienia")} · ${t("Dostępne aktualizacje")}: ${deck.aktualizacje}` : t("Ustawienia")} aria-label={t("Ustawienia")} onclick={() => (deck.widok === "ustawienia" ? (deck.widok = "panele") : deck.pokazUstawienia())}>
       {#if deck.aktualizacje}<span class="kropka-aktualizacji"></span>{/if}
       <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
@@ -233,7 +250,7 @@
 
       <main style={deck.cssSiatki} bind:this={siatkaEl}>
         {#each deck.widoczne as id, i (i)}
-          <Panel {id} duzy={!deck.z.pelny && deck.z.uklad === "1+2" && i === 0} />
+          <Panel {id} duzy={deck.z.uklad === "1+2" && i === 0} />
         {/each}
         <Podzialy {siatkaEl} />
       </main>
@@ -256,7 +273,7 @@
       <span>{t("Żadna sesja nie czeka.")}</span>
     {/if}
     <span class="odstep"></span>
-    <span>{t("Ctrl+Tab - następna czekająca · Ctrl+1…9 - zestaw · Ctrl+Shift+D - Pulpit · Ctrl+Shift+M - na cały obszar · Ctrl+Shift+N - nowa sesja")}</span>
+    <span>{t("Ctrl+Tab - następna czekająca · Ctrl+1…9 - zestaw · Ctrl+Shift+D - Pulpit · Ctrl+Shift+N - nowa sesja")}</span>
   </footer>
 </div>
 
@@ -315,7 +332,7 @@
   svg { fill: none; stroke: currentColor; stroke-width: 2; }
   .etykieta { color: var(--szary); font-size: 12px; white-space: nowrap; }
   .widoki { display: flex; gap: 6px; margin-right: 12px; }
-  .widoki button, .przycisk {
+  .widoki button {
     display: flex;
     align-items: center;
     gap: 6px;
@@ -333,7 +350,8 @@
   .uklady { display: flex; gap: 4px; padding: 3px; border-radius: 8px; background: #15181b; border: 1px solid var(--ramka); }
   .uklady button { height: 26px; padding: 0 9px; border: none; border-radius: 6px; cursor: pointer; font-size: 12px; background: transparent; color: var(--tekst-2); }
   .uklady button.wybrany { background: var(--akcent-tlo); color: var(--akcent-jasny); font-weight: 600; }
-  .inne { flex: 1; min-width: 0; display: flex; gap: 6px; overflow: hidden; }
+  .uklady button:disabled { opacity: 0.35; cursor: default; }
+  .inne { flex: 0 1 auto; min-width: 0; display: flex; gap: 6px; overflow: hidden; }
   .inna {
     display: flex;
     align-items: center;

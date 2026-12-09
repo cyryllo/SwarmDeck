@@ -1,6 +1,7 @@
 <script lang="ts">
   // Podgląd pliku (jak w LamaDecku): Kod (edytor), Zmiany (diff z gitem), Strona, Obraz, Markdown.
   // Domyślnie pływa nad panelami z prawej (terminale się nie zwężają), Esc zamyka; pinezka = kolumna.
+  // W widoku jednej sesji zawsze kolumna obok terminala (`kolumna`) - tam miejsca jest dość.
   // Plik odświeża się sam, gdy agent go zmieni (chyba że masz w nim niezapisane zmiany).
   import { convertFileSrc } from "@tauri-apps/api/core";
   import { openPath, openUrl } from "@tauri-apps/plugin-opener";
@@ -12,6 +13,35 @@
   import { t } from "./i18n.svelte";
 
   type Widok = "kod" | "zmiany" | "strona" | "obraz" | "markdown";
+
+  let { kolumna = false }: { kolumna?: boolean } = $props();
+  const przypiety = $derived(kolumna || deck.podglad.przypiety);
+
+  // Szerokość kolumny (przypięty / widok jednej sesji) - przeciągana lewa krawędź, zapamiętana w oknie (px).
+  let szerokosc = $state<number | null>(Number(localStorage.getItem("szerokoscPodgladu")) || null);
+  let sekcja: HTMLElement | undefined = $state();
+
+  function ciagnij(e: PointerEvent) {
+    if (!sekcja) return;
+    e.preventDefault();
+    const uchwyt = e.currentTarget as HTMLElement;
+    uchwyt.setPointerCapture(e.pointerId);
+    const prawa = sekcja.getBoundingClientRect().right;
+    const ruch = (ev: PointerEvent) => {
+      szerokosc = Math.round(Math.min(window.innerWidth * 0.7, Math.max(320, prawa - ev.clientX)));
+    };
+    const koniec = () => {
+      uchwyt.removeEventListener("pointermove", ruch);
+      if (szerokosc) localStorage.setItem("szerokoscPodgladu", String(szerokosc));
+    };
+    uchwyt.addEventListener("pointermove", ruch);
+    uchwyt.addEventListener("pointerup", koniec, { once: true });
+  }
+
+  function domyslnaSzerokosc() {
+    szerokosc = null;
+    localStorage.removeItem("szerokoscPodgladu");
+  }
 
   const sciezka = $derived(deck.podglad.sciezka);
   const nazwa = $derived(sciezka?.split(/[\\/]/).pop() ?? "");
@@ -160,7 +190,7 @@
 
   function klawisz(e: KeyboardEvent) {
     // Esc zamyka pływający podgląd (tylko gdy fokus jest w podglądzie - w terminalu Esc należy do agenta)
-    if (e.key === "Escape" && !e.defaultPrevented && !deck.podglad.przypiety && !brudny) zamknij();
+    if (e.key === "Escape" && !e.defaultPrevented && (kolumna || !deck.podglad.przypiety) && !brudny) zamknij();
   }
 
   function rozmiarCzytelny(b: number) {
@@ -174,7 +204,11 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<section class="podglad" class:przypiety={deck.podglad.przypiety} aria-label={t("Podgląd pliku")} onkeydown={klawisz}>
+<section class="podglad" class:przypiety class:kolumna bind:this={sekcja} style:width={przypiety && szerokosc ? `${szerokosc}px` : null} aria-label={t("Podgląd pliku")} onkeydown={klawisz}>
+  {#if przypiety}
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div class="uchwyt" title={t("Przeciągnij, żeby zmienić szerokość · podwójny klik = domyślna")} onpointerdown={ciagnij} ondblclick={domyslnaSzerokosc}></div>
+  {/if}
   <div class="naglowek">
     <b title={sciezka}>{sciezka ? sciezkaWzgledna : t("Podgląd")}</b>
     {#if sciezka}
@@ -182,6 +216,7 @@
         <button type="button" class="widok" class:wybrany={widok === w} title={t(OPISY[w])} onclick={() => wybierz(w)}>{t(NAZWY[w])}</button>
       {/each}
     {/if}
+    {#if !kolumna}
     <button
       type="button"
       class="ikona"
@@ -192,6 +227,7 @@
     >
       <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3z" /><path d="M12 14v6" /></svg>
     </button>
+    {/if}
     {#if sciezka}
       <button type="button" class="ikona" aria-label={t("Otwórz w domyślnym programie")} title={t("Otwórz w domyślnym programie")} onclick={() => sciezka && openPath(sciezka).catch(() => {})}>↗</button>
     {/if}
@@ -205,7 +241,7 @@
       {#each sesjeKto as s (s.id)}<span class="kropka" style:background={s.kolor} title={s.nazwa}></span>{/each}
       <span class="opis">
         {opisKto || rozmiarCzytelny(rozmiar)}
-        · {deck.podglad.przypiety ? t("przypięty jako kolumna") : t("pływa nad panelami · Esc zamyka")}
+        {#if !kolumna}· {deck.podglad.przypiety ? t("przypięty jako kolumna") : t("pływa nad panelami · Esc zamyka")}{/if}
         {#if komunikat}· <span class="komunikat">{komunikat}</span>{/if}
       </span>
       {#if widok === "kod" && tekst !== null}
@@ -266,6 +302,11 @@
     box-shadow: -18px 0 40px rgba(0, 0, 0, 0.5);
   }
   .podglad.przypiety { position: static; width: min(760px, 45%); flex: none; margin: 8px 8px 8px 0; border-color: #353b43; box-shadow: none; }
+  .podglad.kolumna { width: min(640px, 38%); margin: 10px 10px 10px 0; }
+  .podglad.przypiety { position: relative; }
+  /* uchwyt na lewej krawędzi kolumny (w środku - sekcja ma overflow: hidden) */
+  .uchwyt { position: absolute; top: 0; bottom: 0; left: 0; width: 7px; cursor: col-resize; z-index: 3; }
+  .uchwyt:hover { background: color-mix(in srgb, var(--akcent) 35%, transparent); }
   .naglowek { display: flex; align-items: center; gap: 6px; padding: 10px 12px; }
   .naglowek b { flex: 1; min-width: 0; font-family: var(--mono); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .widok { padding: 2px 10px; border-radius: 11px; border: 1px solid var(--ramka-jasna); background: transparent; font-size: 11px; cursor: pointer; color: var(--tekst-2); }

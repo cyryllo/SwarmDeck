@@ -1,5 +1,10 @@
 <script lang="ts">
-  // Jedna sesja na cały ekran, bez podziału (przejście z Pulpitu). Pasek z innymi sesjami jest w nagłówku okna.
+  // Jedna sesja na cały ekran, bez podziału (z Pulpitu albo przycisku w panelu). Pasek z innymi sesjami jest w nagłówku
+  // okna. Po lewej pliki projektu, klik w plik = podgląd jako kolumna po prawej (obok terminala, nie nad nim);
+  // „Terminal” = lokalna powłoka w katalogu projektu na dole (działa dalej po schowaniu).
+  import DrzewoPlikow from "./DrzewoPlikow.svelte";
+  import Podglad from "./Podglad.svelte";
+  import TerminalDolny from "./TerminalDolny.svelte";
   import { deck, KOLORY_STANU, pytanieAgenta, miejsceSesji } from "./deck.svelte";
   import { wepnij } from "./terminale";
   import { t } from "./i18n.svelte";
@@ -8,6 +13,7 @@
   const p = $derived(s ? deck.podsumowania[s.id] : undefined);
   const profil = $derived(s ? deck.profilSesji(s.id) : undefined);
   let kontener: HTMLDivElement | undefined = $state();
+  const dolny = $derived(!!s && !!deck.terminalDolny[s.id]);
 
   $effect(() => {
     if (s && kontener) return wepnij(s.id, kontener);
@@ -16,15 +22,29 @@
 </script>
 
 {#if s}
+<div class="widok">
+  {#if deck.katalogDrzewa}
+    <aside>{#key deck.katalogDrzewa}<DrzewoPlikow katalog={deck.katalogDrzewa} />{/key}</aside>
+  {/if}
   <section class:czeka={s.stan === "czeka"} aria-label={s.nazwa}>
     <div class="naglowek" style:--kolor={s.kolor}>
       <span class="kropka" class:pulsuje={s.stan === "pracuje"} style:background={KOLORY_STANU[s.stan]}></span>
       <b>{s.nazwa}</b>
       <span class="meta">{miejsceSesji(s)}{p?.galaz ? ` · ${p.galaz}` : ""} · {s.model ?? t(profil?.nazwa ?? s.profil)}</span>
       <span class="odstep"></span>
+      <button
+        type="button"
+        class="przelacznik"
+        class:wlaczony={dolny}
+        aria-pressed={dolny}
+        aria-label={t("Terminal")}
+        title={dolny ? t("Schowaj terminal (powłoka działa dalej)") : t("Terminal w katalogu projektu - zwykła lokalna powłoka, na dole")}
+        onclick={() => deck.przelaczTerminalDolny(s.id)}
+      ><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M7 9l3 3-3 3M12 15h5" /></svg></button>
       <span class="stan" style:color={KOLORY_STANU[s.stan]} style:border-color={KOLORY_STANU[s.stan] + "55"}>{t(s.zakonczona ? "zakończona" : s.stan)}</span>
     </div>
     <div class="terminal" bind:this={kontener}></div>
+    {#if dolny}<TerminalDolny {s} />{/if}
     {#if s.stan === "czeka"}
       <div class="pytanie">
         <span>{p?.komunikat || pytanieAgenta(p?.linie) ? t("Sesja czeka: {pytanie}", { pytanie: p?.komunikat || pytanieAgenta(p?.linie) }) : t("Sesja czeka.")} {t("Odpowiedz w terminalu albo tutaj.")}</span>
@@ -35,11 +55,16 @@
       </div>
     {/if}
   </section>
+  {#if deck.podglad.otwarty && deck.katalogDrzewa}<Podglad kolumna />{/if}
+</div>
 {/if}
 
 <style>
+  .widok { flex: 1; min-height: 0; display: flex; }
+  aside { width: 250px; flex: none; display: flex; flex-direction: column; min-height: 0; padding: 12px 10px; background: var(--pasek); border-right: 1px solid var(--ramka); }
   section {
     flex: 1;
+    min-width: 0;
     min-height: 0;
     margin: 10px;
     display: flex;
@@ -68,6 +93,9 @@
   .odstep { flex: 1; }
   .stan { font-size: 12px; padding: 2px 10px; border-radius: 10px; border: 1px solid; white-space: nowrap; }
   .terminal { flex: 1; min-height: 0; padding: 10px 0 4px 16px; overflow: hidden; }
+  .przelacznik { display: grid; place-items: center; width: 28px; height: 26px; padding: 0; border-radius: 6px; font-size: 12px; cursor: pointer; border: 1px solid var(--ramka-jasna); background: #2c3138; color: var(--tekst); }
+  .przelacznik.wlaczony { border-color: var(--akcent); background: var(--akcent-tlo); color: var(--akcent-jasny); }
+  .przelacznik svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .pytanie {
     flex: none;
     display: flex;

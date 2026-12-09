@@ -181,9 +181,17 @@
     <label>
       <span>{t("Agent")}</span>
       <select bind:value={profil} onchange={() => rodzaj && wypelnijZeZrodla()}>
-        {#each profile as p (p.id)}
-          <option value={p.id} disabled={!p.dostepny}>{t(p.nazwa)}{p.dostepny ? "" : t(" - nie zainstalowany")}</option>
+        <!-- dostępni na górze, niezainstalowani osobno pod spodem (wyszarzeni) -->
+        {#each profile.filter((p) => p.dostepny) as p (p.id)}
+          <option value={p.id}>{t(p.nazwa)}</option>
         {/each}
+        {#if profile.some((p) => !p.dostepny)}
+          <optgroup label={t("Niezainstalowane")}>
+            {#each profile.filter((p) => !p.dostepny) as p (p.id)}
+              <option value={p.id} disabled>{t(p.nazwa)}</option>
+            {/each}
+          </optgroup>
+        {/if}
       </select>
     </label>
     {#if profile.some((p) => !p.dostepny)}

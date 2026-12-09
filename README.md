@@ -9,7 +9,7 @@ You can see which agent is waiting for your answer and jump straight to it.
 
 *(Polska wersja tego pliku: [README_PL.md](README_PL.md))*
 
-> **Status: 0.4 - first public release.** The base works: panels and sets with real terminals, session colors,
+> **Status: 0.5.** The base works: panels and sets with real terminals, session colors,
 > state detection, the dashboard, local models. More screens from the design are coming (see [Roadmap](#roadmap)).
 > Linux first, Windows later. [Bug reports and feedback](../../issues) are welcome.
 
@@ -63,8 +63,12 @@ You can see which agent is waiting for your answer and jump straight to it.
   **Allow / Deny** right from the tile.
 
   ![SwarmDeck - dashboard](screenshots/swarmdeck-pulpit.png)
-- **Single session view** - one session on the whole screen, with a bar of the other sessions and
-  Allow / Deny when it is waiting.
+- **Single session view** (from the dashboard or the □| icon in a panel header) - one session on the whole screen:
+  the project's files on the left, a file preview as a column on the right (resizable), a bar of the other
+  sessions and Allow / Deny when it is waiting.
+- **A terminal at the bottom** - the terminal icon in a panel header (and in the single session view) opens a plain
+  local shell in the project folder under the agent; drag its top edge to change the height.
+- **Pinned panels stay on screen** - layouts with fewer panels than the pinned ones need are disabled.
 - **Desktop notifications** when a session starts waiting or finishes (unless you are looking at it):
   what happened, what the agent asks about or the task, the set and the agent. On Linux a click opens the session.
 - **Tray icon** with a dot when something is waiting; closing the window minimizes SwarmDeck to the tray

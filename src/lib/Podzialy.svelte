@@ -52,21 +52,18 @@
   }
 </script>
 
-{#if !deck.z.pelny}
-  {#each p.kol.slice(0, -1) as _, i (i)}
+{#each p.kol.slice(0, -1) as _, i (i)}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div class="uchwyt pionowy" style:left={pozycja(p.kol, i)} title={t("Przeciągnij, żeby zmienić szerokość · podwójny klik = równe")}
       onpointerdown={(e) => ciagnij(e, "kol", i)} ondblclick={() => rowno("kol")}></div>
-  {/each}
-  {#each p.wier.slice(0, -1) as _, i (i)}
+{/each}
+{#each p.wier.slice(0, -1) as _, i (i)}
     <!-- w układzie 1+2 wiersze dzielą tylko prawą kolumnę -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div class="uchwyt poziomy" style:top={pozycja(p.wier, i)} style:left={deck.z.uklad === "1+2" ? pozycja(p.kol, 0) : "0"}
       title={t("Przeciągnij, żeby zmienić wysokość · podwójny klik = równe")}
       onpointerdown={(e) => ciagnij(e, "wier", i)} ondblclick={() => rowno("wier")}></div>
-  {/each}
-{/if}
-
+{/each}
 <style>
   .uchwyt { position: absolute; z-index: 3; }
   .uchwyt::after { content: ""; position: absolute; border-radius: 2px; background: transparent; transition: background 0.15s; }

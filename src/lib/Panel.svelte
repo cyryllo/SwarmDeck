@@ -1,5 +1,6 @@
 <script lang="ts">
   import { deck, KOLORY_STANU, miejsceSesji } from "./deck.svelte";
+  import TerminalDolny from "./TerminalDolny.svelte";
   import { wepnij } from "./terminale";
   import { t } from "./i18n.svelte";
 
@@ -72,6 +73,26 @@
       <button
         type="button"
         class="ikona"
+        class:wlaczona={!!deck.terminalDolny[s.id]}
+        aria-label={t("Terminal")}
+        aria-pressed={!!deck.terminalDolny[s.id]}
+        title={deck.terminalDolny[s.id] ? t("Schowaj terminal (powłoka działa dalej)") : t("Terminal w katalogu projektu - zwykła lokalna powłoka, na dole")}
+        onclick={() => deck.przelaczTerminalDolny(s.id)}
+      >
+        <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M7 9l3 3-3 3M12 15h5" /></svg>
+      </button>
+      <button
+        type="button"
+        class="ikona"
+        aria-label={t("Otwórz jako jedną sesję")}
+        title={t("Otwórz samą tę sesję na cały ekran - z plikami po lewej i podglądem po prawej")}
+        onclick={() => deck.pokazSesje(s.id)}
+      >
+        <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></svg>
+      </button>
+      <button
+        type="button"
+        class="ikona"
         class:wlaczona={przypieta}
         aria-label={t("Przypnij panel")}
         title={przypieta ? t("Przypięty - nigdy nie zostanie wymieniony. Klik odpina.") : t("Przypnij - panel nie będzie wymieniany na inne sesje")}
@@ -79,7 +100,6 @@
       >
         <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3z" /><path d="M12 14v6" /></svg>
       </button>
-      <button type="button" class="ikona" aria-label={t("Na cały obszar")} title={t("Na cały obszar / z powrotem (Ctrl+Shift+M)")} onclick={() => deck.maksymalizuj(s.id)}>⤢</button>
       <button
         type="button"
         class="ikona"
@@ -90,6 +110,7 @@
       >{potwierdz ? t("Zakończyć?") : "✕"}</button>
     </div>
     <div class="terminal" bind:this={kontener}></div>
+    {#if deck.terminalDolny[s.id]}<TerminalDolny {s} maly />{/if}
   </section>
 {:else}
   <section class="panel pusty" style:grid-row={duzy ? "span 2" : null}>
