@@ -39,10 +39,27 @@
     sz.sesje.push({ profil: "powloka", kolor: KOLORY_SESJI.find((k) => !zajete.has(k)) ?? KOLORY_SESJI[0], przypieta: false });
   }
 
+  /** Agent ma panel okienkowy (ACP) - w szablonie można wybrać Terminal / Okno. */
+  function maOkno(profil: string) {
+    return !!deck.profile.find((p) => p.id === profil)?.acp;
+  }
+
   function czyCzat(profil: string) {
     return !!deck.profile.find((p) => p.id === profil)?.czat;
   }
 </script>
+
+<!-- Terminal / Okno (panel okienkowy, ACP) dla sesji szablonu; zapis - przyciskiem „Zapisz” szablonu -->
+{#snippet widok(s: { okno?: boolean })}
+  <span class="widok" role="group" aria-label={t("Widok")}>
+    <button type="button" class:wybrany={!s.okno} aria-pressed={!s.okno} title={t("Terminal")} onclick={() => (s.okno = false)}>
+      <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M4 5h16v14H4zM8 10l3 2-3 2M13 15h3" /></svg>
+    </button>
+    <button type="button" class:wybrany={!!s.okno} aria-pressed={!!s.okno} title={t("Okno (rozmowa zamiast terminala)")} onclick={() => (s.okno = true)}>
+      <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M3 5h18v14H3zM3 9h18" /></svg>
+    </button>
+  </span>
+{/snippet}
 
 <div class="tresc">
   <div class="gora">
@@ -70,7 +87,7 @@
           {#each sz.obszar as z, i (i)}
             <span class="etykieta">{z.nazwa}</span>
             {#each z.sesje as se, j (j)}
-              <div class="sesja-obszaru"><span class="znak" style:background={se.kolor}></span><span class="rosnie">{se.nazwa}</span><span class="opis">{se.ssh ? se.ssh.adres : se.katalog.replace(/^\/home\/[^/]+/, "~")}</span></div>
+              <div class="sesja-obszaru"><span class="znak" style:background={se.kolor}></span>{#if maOkno(se.profil) && !se.ssh}{@render widok(se)}{/if}<span class="rosnie">{se.nazwa}</span><span class="opis">{se.ssh ? se.ssh.adres : se.katalog.replace(/^\/home\/[^/]+/, "~")}</span></div>
             {/each}
           {/each}
           <div class="dol">
@@ -97,6 +114,7 @@
                   {#each agenci as a (a.id)}<option value={a.id}>{t(a.nazwa)}</option>{/each}
                 </select>
               {/if}
+              {#if maOkno(s.profil) && !s.ssh}{@render widok(s)}{:else}<span></span>{/if}
               <span class="kolory">
                 {#each KOLORY_SESJI as k (k)}
                   <button type="button" class="kolor" class:wybrany={k === s.kolor} style:background={k} aria-label="{t("Kolor")} {k}" onclick={() => (s.kolor = k)}></button>
@@ -146,7 +164,12 @@
   input, select { height: 30px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--ramka-jasna); background-color: #15181b; color: var(--tekst); font-size: 12px; outline: none; min-width: 0; }
   input { font-family: var(--mono); }
   input:focus, select:focus { border-color: var(--akcent); }
-  .sesja { display: grid; grid-template-columns: 24px 220px 1fr 110px 28px; gap: 8px; align-items: center; }
+  .sesja { display: grid; grid-template-columns: 24px 220px 56px 1fr 110px 28px; gap: 8px; align-items: center; }
+  .widok { display: inline-flex; flex: none; border: 1px solid var(--ramka-jasna); border-radius: 6px; overflow: hidden; }
+  .widok button { width: 27px; height: 24px; display: grid; place-items: center; padding: 0; border: none; background: transparent; color: var(--szary); cursor: pointer; }
+  .widok button + button { border-left: 1px solid var(--ramka-jasna); }
+  .widok button.wybrany { background: var(--akcent-tlo); color: var(--akcent-jasny); }
+  .widok svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .nr { color: var(--szary); font-size: 12px; text-align: right; }
   .ssh { font-family: var(--mono); font-size: 12px; color: #a3abb5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .kolory { display: flex; gap: 4px; }

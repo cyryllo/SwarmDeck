@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { getVersion } from "@tauri-apps/api/app";
   import { api } from "./lib/api";
-  import { deck, KOLORY_STANU, UKLADY, czySkrotProgramu, type SekcjaUstawien } from "./lib/deck.svelte";
+  import { deck, KOLORY_STANU, UKLADY, czySkrotProgramu, opisCzasu, type SekcjaUstawien } from "./lib/deck.svelte";
   import { i18n, t, zsynchronizujJezyk } from "./lib/i18n.svelte";
   import { ostatniTerminal, szukaj, terminal, zaznaczWszystko } from "./lib/terminale";
   import Ustawienia from "./lib/Ustawienia.svelte";
@@ -307,10 +307,13 @@
       <span class="etykieta">{t("Inne sesje:")}</span>
       <div class="inne">
         {#each deck.sesje.filter((s) => s.id !== deck.sesjaWidoku) as s (s.id)}
-          <button type="button" class="inna" title={t(s.stan)} onclick={() => deck.pokazSesje(s.id)}>
+          {@const st = s.zakonczona ? "zakonczona" : s.stan}
+          <!-- stan widać od razu: czekająca wyróżniona, pracująca pulsuje, bezczynna przygaszona -->
+          <button type="button" class="inna {st}" title={`${s.nazwa} · ${opisCzasu(s, Date.now())}`} onclick={() => deck.pokazSesje(s.id)}>
             <span class="pasek-koloru" style:background={s.kolor}></span>
-            <span class="kropka" style:background={KOLORY_STANU[s.stan]}></span>
+            <span class="kropka" class:pulsuje={st === "pracuje" || st === "czeka"} style:background={KOLORY_STANU[s.stan]}></span>
             {s.nazwa}
+            {#if st !== "bezczynna"}<span class="stan-krotko" style:color={st === "zakonczona" ? "var(--szary-2)" : KOLORY_STANU[s.stan]}>{t(st === "zakonczona" ? "zakończona" : st)}</span>{/if}
           </button>
         {/each}
       </div>
@@ -483,7 +486,7 @@
   .uklady button { height: 26px; padding: 0 9px; border: none; border-radius: 6px; cursor: pointer; font-size: 12px; background: transparent; color: var(--tekst-2); }
   .uklady button.wybrany { background: var(--akcent-tlo); color: var(--akcent-jasny); font-weight: 600; }
   .uklady button:disabled { opacity: 0.35; cursor: default; }
-  .inne { flex: 0 1 auto; min-width: 0; display: flex; gap: 6px; overflow: hidden; }
+  .inne { flex: 0 1 auto; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: thin; }
   .inna {
     display: flex;
     align-items: center;
@@ -500,6 +503,13 @@
     flex: none;
   }
   .pasek-koloru { width: 3px; height: 16px; border-radius: 2px; }
+  .inna:hover { border-color: var(--ramka-jasna); color: var(--tekst); }
+  .inna.czeka { border-color: #8a6a33; background: #2a2620; color: #f0d29a; }
+  .inna.bezczynna, .inna.zakonczona { color: var(--szary); }
+  .inna.bezczynna .kropka, .inna.zakonczona .kropka { opacity: 0.6; }
+  .stan-krotko { font-size: 10.5px; }
+  .inna .kropka.pulsuje { animation: puls-kropki 1.6s ease-in-out infinite; }
+  @keyframes puls-kropki { 50% { box-shadow: 0 0 0 4px transparent; opacity: 0.45; } }
   .odstep { flex: 1; }
   .ustawienia { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border: none; border-radius: 7px; background: transparent; color: var(--szary); cursor: pointer; }
   .ustawienia:hover { background: #ffffff10; color: var(--tekst); }

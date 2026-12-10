@@ -1,5 +1,6 @@
 <script lang="ts">
-  // Edycja sesji: nazwa, kolor, zestaw, a dla lokalnego modelu dostęp (od razu) i model (sesja startuje od nowa).
+  // Edycja sesji: nazwa, kolor, zestaw, widok (terminal / okno - ta sama rozmowa), a dla lokalnego modelu dostęp
+  // (od razu) i model (sesja startuje od nowa).
   // Agenta i katalogu projektu nie zmieniamy - to byłaby już inna sesja.
   import { onMount, untrack } from "svelte";
   import { api } from "./api";
@@ -16,6 +17,10 @@
   let dostep = $state(untrack(() => (s?.dostep ? { ...s.dostep } : undefined)));
   let model = $state(untrack(() => s?.model ?? ""));
   let modele = $state<string[]>([]);
+  // widok: terminal / okno - zmiana przenosi tę samą rozmowę (deck.przelaczWidok)
+  let okno = $state(untrack(() => !!s?.okno));
+  const mozePrzelaczyc = $derived(!!s && deck.czyMozePrzelaczyc(s.id));
+  const zmianaWidoku = $derived(!!s && okno !== !!s.okno);
 
   const czat = $derived(!!s?.adresCzatu);
   const zmianaModelu = $derived(czat && !!model && model !== s?.model);
@@ -38,6 +43,7 @@
     e.preventDefault();
     if (!s) return;
     deck.zmienSesje(s.id, { nazwa, kolor, zestaw, dostep, model: czat ? model : undefined });
+    if (zmianaWidoku && mozePrzelaczyc) deck.przelaczWidok(s.id);
     zamknij();
   }
 </script>
@@ -72,6 +78,19 @@
           <option value="+{nazwa.trim() || s.nazwa}">{t("+ Nowy zestaw")}</option>
         </select>
       </label>
+      {#if mozePrzelaczyc}
+        <div class="pole">
+          <span>{t("Widok")}{zmianaWidoku ? ` · ${t("ta sama rozmowa w drugim widoku")}` : ""}</span>
+          <div class="przelaczniki">
+            <button type="button" class="widok" class:wybrany={!okno} onclick={() => (okno = false)} title={t("Agent w zwykłym terminalu - wszystko jak w konsoli")}>
+              <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M4 5h16v14H4zM8 10l3 2-3 2M13 15h3" /></svg>{t("Terminal")}
+            </button>
+            <button type="button" class="widok" class:wybrany={okno} onclick={() => (okno = true)} title={t("Rozmowa w oknie: dymki, kroki agenta, zmiany plików, zgody przyciskiem (ACP)")}>
+              <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M3 5h18v14H3zM3 9h18" /></svg>{t("Okno")}
+            </button>
+          </div>
+        </div>
+      {/if}
       {#if czat}
         <label>
           <span>{t("Model")}{zmianaModelu ? ` · ${t("sesja uruchomi się od nowa")}` : ""}</span>
@@ -93,7 +112,7 @@
       <p class="uwaga">{t("Agenta i katalogu projektu nie da się zmienić - do tego utwórz nową sesję.")}</p>
       <div class="przyciski">
         <button type="button" class="drugi" onclick={zamknij}>{t("Anuluj")}</button>
-        <button type="submit" class="glowny">{zmianaModelu ? t("Zapisz i uruchom ponownie") : t("Zapisz")}</button>
+        <button type="submit" class="glowny">{zmianaModelu || zmianaWidoku ? t("Zapisz i uruchom ponownie") : t("Zapisz")}</button>
       </div>
     </form>
   </div>
@@ -118,6 +137,9 @@
   .przelacznik { flex-direction: row; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--ramka-jasna); background: #15181b; font-size: 12.5px; color: var(--tekst-2); cursor: pointer; }
   .przelacznik:has(input:checked) { border-color: var(--akcent); background: var(--akcent-tlo); color: var(--akcent-jasny); }
   .przelacznik input { height: auto; accent-color: var(--akcent); margin: 0; }
+  .widok { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 7px; border: 1px solid var(--ramka-jasna); background: #15181b; font-size: 12.5px; color: var(--tekst-2); cursor: pointer; }
+  .widok.wybrany { border-color: var(--akcent); background: var(--akcent-tlo); color: var(--akcent-jasny); }
+  .widok svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .uwaga { margin: 0; color: var(--szary-2); font-size: 11px; }
   .przyciski { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
   .przyciski button { height: 32px; padding: 0 14px; border-radius: 7px; font-size: 12.5px; cursor: pointer; }

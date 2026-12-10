@@ -48,7 +48,7 @@
   const podglad = $derived(
     (szablon?.sesje ?? []).map((s) => {
       const profil = deck.profile.find((p) => p.id === s.profil);
-      return { kolor: s.kolor, nazwa: `${nazwaKatalogu || t("katalog")} · ${deck.nazwaAgenta(s)}`, brak: !profil?.dostepny };
+      return { kolor: s.kolor, nazwa: `${nazwaKatalogu || t("katalog")} · ${deck.nazwaAgenta(s)}`, brak: !profil?.dostepny, okno: !!s.okno && !!profil?.okno_dostepne };
     }),
   );
 
@@ -100,6 +100,10 @@
   }
 </script>
 
+{#snippet ikonaOkna()}
+  <svg class="okno-ikona" viewBox="0 0 24 24" width="12" height="12" role="img" aria-label={t("w oknie")}><title>{t("w oknie")}</title><path d="M3 5h18v14H3zM3 9h18" /></svg>
+{/snippet}
+
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="tlo" onclick={(e) => e.target === e.currentTarget && zamknij()} onkeydown={(e) => e.key === "Escape" && zamknij()}>
   <form class="okno" onsubmit={zatwierdz}>
@@ -117,6 +121,7 @@
             {@const brak = brakObszaru(s)}
             <div class="sesja" title={s.ssh ? `ssh ${s.ssh.adres}` : s.katalog}>
               <span class="znak" style:background={s.kolor}></span>
+              {#if s.okno && deck.profile.find((x) => x.id === s.profil)?.okno_dostepne}{@render ikonaOkna()}{/if}
               <span class="rosnie">{s.nazwa}</span>
               {#if brak}<span class="uwaga">{brak}</span>{:else}<span class="miejsce">{s.ssh ? s.ssh.adres : krotko(s.katalog)}</span>{/if}
             </div>
@@ -150,7 +155,7 @@
       <div class="pole">
         <span>{nazwaKatalogu ? t("Powstanie zestaw „{nazwa}” z sesjami:", { nazwa: nazwaKatalogu }) : t("Sesje zestawu:")}</span>
         {#each podglad as p, i (i)}
-          <div class="sesja"><span class="znak" style:background={p.kolor}></span><span class="rosnie">{p.nazwa}</span>{#if p.brak}<span class="uwaga">{t("niezainstalowany - pominięta")}</span>{/if}</div>
+          <div class="sesja"><span class="znak" style:background={p.kolor}></span>{#if p.okno}{@render ikonaOkna()}{/if}<span class="rosnie">{p.nazwa}</span>{#if p.brak}<span class="uwaga">{t("niezainstalowany - pominięta")}</span>{/if}</div>
         {/each}
       </div>
       <div class="przyciski">
@@ -219,6 +224,7 @@
   .sesja { display: flex; align-items: center; gap: 8px; height: 24px; font-size: 12.5px; }
   .znak { width: 4px; height: 16px; border-radius: 2px; flex: none; }
   .uwaga { color: var(--bursztyn); font-size: 11.5px; }
+  .okno-ikona { flex: none; fill: none; stroke: var(--akcent-jasny); stroke-width: 2; }
   .miejsce { color: var(--szary); font-size: 11.5px; font-family: var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
   .przewijane { max-height: 50vh; overflow: auto; }
   .zestaw-obszaru { margin-top: 4px; font-size: 12px; font-weight: 600; color: var(--tekst-2); }

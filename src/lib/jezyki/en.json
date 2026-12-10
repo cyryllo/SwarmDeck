@@ -467,5 +467,8 @@
   "Zajęte {uzyte} z {rozmiar} tokenów kontekstu.": "{uzyte} of {rozmiar} context tokens used.",
   "Koszt rozmowy: {koszt} $ (przy planie Pro / Max to tylko szacunek).": "Conversation cost: ${koszt} (with a Pro / Max plan this is only an estimate).",
   "Gdy kontekst się kończy, agent skraca rozmowę (/compact).": "When the context runs out, the agent compacts the conversation (/compact).",
-  "zostało {n}%": "{n}% left"
+  "zostało {n}%": "{n}% left",
+  "w oknie": "in a window",
+  "Okno (rozmowa zamiast terminala)": "Window (a conversation instead of a terminal)",
+  "ta sama rozmowa w drugim widoku": "the same conversation in the other view"
 }

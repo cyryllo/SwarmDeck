@@ -133,7 +133,8 @@ w którejś sesji. Twój własny pasek stanu Claude Code działa dalej - SwarmDe
 - po lewej - **pliki projektu**,
 - po prawej - **podgląd pliku** jako kolumna obok terminala (szerokość zmienisz, przeciągając jego lewą
   krawędź),
-- u góry - pozostałe sesje do przeskoczenia; **Panele** wraca do zestawu tej sesji,
+- u góry - pozostałe sesje do przeskoczenia, każda ze swoim stanem (czekająca w bursztynowej ramce); **Panele**
+  wraca do zestawu tej sesji,
 - na dole - pasek **Zezwól / Odrzuć**, gdy sesja czeka.
 
 ![Jedna sesja](img/pl/sesja.png)
@@ -157,7 +158,8 @@ z agentami mówiącymi ACP (Agent Client Protocol): Claude Code, Codex i Gemini 
 - **Lupa** szuka w rozmowie. Ikona terminala w nagłówku (albo prawy klik) przenosi **tę samą rozmowę** do zwykłego
   terminala - i z powrotem do okna.
 
-Nowa sesja domyślnie startuje w oknie (jeśli agent ma nakładkę okienkową); terminal wybierasz w „Widok”.
+Nowa sesja domyślnie startuje w oknie (jeśli agent ma nakładkę okienkową); terminal wybierasz w „Widok”. Widok
+zmienisz też później - w **Edytuj sesję…** (prawy klik) i dla każdej sesji szablonu w Ustawienia → **Szablony**.
 
 Claude Code i Codex potrzebują do okna **nakładki** - zainstalujesz ją w Ustawienia → Agenci („Claude Code (ACP)”,
 „Codex (ACP)”). Nakładka Claude korzysta z zainstalowanego Claude Code i jego logowania.

@@ -135,7 +135,8 @@ in any session. Your own Claude Code status line keeps working - SwarmDeck runs 
 - on the left - the **project files**,
 - on the right - the **file preview** as a column next to the terminal (drag its left edge to change the
   width),
-- at the top - the other sessions to jump to; **Panels** goes back to this session's set,
+- at the top - the other sessions to jump to, each with its state (a waiting one has an amber frame); **Panels**
+  goes back to this session's set,
 - at the bottom - an **Allow / Deny** bar when the session is waiting.
 
 ![Single session](img/en/sesja.png)
@@ -161,6 +162,8 @@ It works with agents that speak ACP (Agent Client Protocol): Claude Code, Codex 
   conversation** into a normal terminal - and back into the window.
 
 A new session starts in a window by default (if the agent has the window add-on); pick a terminal under "View".
+You can change the view later too - in **Edit session…** (right-click) and for each template session in
+Settings → **Templates**.
 
 Claude Code and Codex need an **add-on** for the window - install it in Settings → Agents ("Claude Code (ACP)",
 "Codex (ACP)"). The Claude add-on uses your installed Claude Code and its sign-in.
