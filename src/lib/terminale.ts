@@ -4,7 +4,11 @@ import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { WebglAddon } from "@xterm/addon-webgl";
 import { SearchAddon } from "@xterm/addon-search";
+import { WebLinksAddon } from "@xterm/addon-web-links";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
 import "@xterm/xterm/css/xterm.css";
+import { koniecSzukaniaOkna, maRozmowe, szukajWOknie } from "./szukajOkno";
 
 export interface WpisTerminala {
   term: Terminal;
@@ -43,6 +47,8 @@ export function utworzTerminal(
     czyNasz: (e: KeyboardEvent) => boolean;
     /** Klik w ścieżkę pliku na ekranie (np. link Claude Code) - true = przejęte (podgląd SwarmDecka). */
     naPlik?: (sciezka: string) => void;
+    /** Prawy klik w terminalu - menu Kopiuj / Wklej / Zaznacz wszystko / Szukaj. */
+    naMenu?: (e: MouseEvent) => void;
   },
 ): WpisTerminala {
   const term = new Terminal({
@@ -60,10 +66,29 @@ export function utworzTerminal(
   term.loadAddon(fit);
   const szukanie = new SearchAddon();
   term.loadAddon(szukanie);
+  // Linki: zwykły tekst „https://…” na ekranie i linki OSC 8 (agent wypisuje je jako klikalne) - w przeglądarce;
+  // file:// - w podglądzie SwarmDecka, jak klik w ścieżkę. (Domyślna obsługa xterm.js używa window.open, które okno
+  // programu blokuje.)
+  const otworzLink = (uri: string) => {
+    if (/^(https?|mailto):/i.test(uri)) openUrl(uri).catch(() => {});
+    else if (/^file:\/\//i.test(uri) && zdarzenia.naPlik) {
+      zdarzenia.naPlik(decodeURIComponent(uri.replace(/^file:\/\/[^/]*/i, "")).replace(/^\/([a-z]:)/i, "$1"));
+    }
+  };
+  term.loadAddon(new WebLinksAddon((_e, uri) => otworzLink(uri)));
+  term.options.linkHandler = { activate: (_e, uri) => otworzLink(uri), allowNonHttpProtocols: true };
   term.onData(zdarzenia.naDane);
   term.onResize(({ cols, rows }) => zdarzenia.naRozmiar(cols, rows));
-  // Skróty programu (Ctrl+Tab itd.) nie idą do agenta.
-  term.attachCustomKeyEventHandler((e) => !zdarzenia.czyNasz(e));
+  // Skróty programu (Ctrl+Tab itd.) nie idą do agenta. Ctrl+Shift+C / Ctrl+Shift+V - kopiuj / wklej jak w zwykłym
+  // terminalu (bez tego xterm wysłałby agentowi Ctrl+C, czyli przerwanie).
+  term.attachCustomKeyEventHandler((e) => {
+    if (e.ctrlKey && e.shiftKey && !e.altKey && ["c", "v"].includes(e.key.toLowerCase())) {
+      e.preventDefault();
+      if (e.type === "keydown") e.key.toLowerCase() === "c" ? kopiujZaznaczenie(id) : wklej(id);
+      return false;
+    }
+    return !zdarzenia.czyNasz(e);
+  });
   const el = document.createElement("div");
   el.style.cssText = "width:100%;height:100%";
   // Klik w ścieżkę pliku: przed terminalem (faza przechwytywania), żeby agent przechwytujący mysz (Claude Code
@@ -89,6 +114,12 @@ export function utworzTerminal(
       }, true);
     }
   }
+  // Własne menu pod prawym klikiem: zaznaczenie w terminalu to nie zaznaczenie strony, więc systemowe „Kopiuj”
+  // byłoby nieaktywne.
+  el.addEventListener("contextmenu", (e) => {
+    e.preventDefault();
+    zdarzenia.naMenu?.(e);
+  });
   el.addEventListener("focusin", () => {
     ostatni = id;
     zdarzenia.naFokus();
@@ -177,6 +208,29 @@ export function sciezkaWLinii(linia: string, kol: number): string | null {
   return slowo;
 }
 
+export function maZaznaczenie(id: string) {
+  return !!mapa.get(id)?.term.hasSelection();
+}
+
+/** Zaznaczony tekst terminala do schowka (schowek systemu przez wtyczkę - działa tak samo na Linuksie i Windowsie). */
+export async function kopiujZaznaczenie(id: string) {
+  const w = mapa.get(id);
+  if (w?.term.hasSelection()) await writeText(w.term.getSelection()).catch(() => {});
+}
+
+/** Wklejenie ze schowka - jak wpisanie (z trybem „bracketed paste”, gdy agent go włączył). */
+export async function wklej(id: string) {
+  const w = mapa.get(id);
+  if (!w) return;
+  const tekst = await readText().catch(() => "");
+  if (tekst) w.term.paste(tekst);
+  w.term.focus();
+}
+
+export function zaznaczWszystko(id: string) {
+  mapa.get(id)?.term.selectAll();
+}
+
 /** Id terminala z ostatnim fokusem (jeśli dalej istnieje). */
 export function ostatniTerminal() {
   return ostatni && mapa.has(ostatni) ? ostatni : null;
@@ -184,12 +238,15 @@ export function ostatniTerminal() {
 
 /** Szuka w terminalu (z przewijaniem historii) - zaznacza znalezione; false = nie ma. */
 export function szukaj(id: string, tekst: string, wstecz = false) {
+  // panel okienkowy - szukanie w rozmowie (ten sam pasek szukania)
+  if (!mapa.has(id) && maRozmowe(id)) return szukajWOknie(id, tekst, wstecz);
   const w = mapa.get(id);
   if (!w || !tekst) return false;
   return wstecz ? w.szukanie.findPrevious(tekst) : w.szukanie.findNext(tekst);
 }
 
 export function koniecSzukania(id: string) {
+  if (!mapa.has(id)) koniecSzukaniaOkna();
   const w = mapa.get(id);
   w?.szukanie.clearDecorations();
   w?.term.clearSelection();

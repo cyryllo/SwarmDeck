@@ -66,8 +66,17 @@
   );
   // Czat bez plików i terminala nie potrzebuje projektu - bez wybranego katalogu startuje w katalogu domowym.
   const katalogPotrzebny = $derived(!rodzaj || dostep.pliki || dostep.terminal);
+  // Widok sesji: terminal albo panel okienkowy (ACP) - dla agentów, które go mają; ostatni wybór zapamiętany.
+  // domyślnie okno (decyzja użytkownika) - chyba że ostatnio wybrano terminal albo agent nie ma nakładki okienkowej
+  let wybranyWidok = $state<boolean | null>(null);
+  const okno = $derived(wybranyWidok ?? (localStorage.getItem("widokNowej") !== "terminal" && !!wybrany?.okno_dostepne));
+  const maOkno = $derived(!!wybrany?.acp);
+  const wOknie = $derived(maOkno && okno);
+  const nakladka = $derived(wybrany?.acp?.nakladka ? deck.agenci.find((a) => a.id === wybrany?.acp?.nakladka) : undefined);
+
   const mozna = $derived(
     !!wybrany?.dostepny &&
+      (!wOknie || !!wybrany?.okno_dostepne) &&
       (ssh ? !!wybranePolaczenie && !dodawanie && (poPolaczeniu !== "wlasne" || !!polecenieZdalne.trim()) : (!!katalog.trim() || !katalogPotrzebny) && (!rodzaj || (!!adres.trim() && !!model))),
   );
 
@@ -155,7 +164,9 @@
     e.preventDefault();
     if (!mozna) return;
     deck.oknoNowej = false;
+    if (maOkno) localStorage.setItem("widokNowej", okno ? "okno" : "terminal");
     deck.nowa({
+      okno: wOknie,
       nazwa: nazwa.trim() || domyslnaNazwa,
       profil,
       katalog: katalog.trim() || katalogDomowy,
@@ -180,7 +191,7 @@
     <h2>{t("Nowa sesja")}</h2>
     <label>
       <span>{t("Agent")}</span>
-      <select bind:value={profil} onchange={() => rodzaj && wypelnijZeZrodla()}>
+      <select bind:value={profil} onchange={() => ((wybranyWidok = null), rodzaj && wypelnijZeZrodla())}>
         <!-- dostępni na górze, niezainstalowani osobno pod spodem (wyszarzeni) -->
         {#each profile.filter((p) => p.dostepny) as p (p.id)}
           <option value={p.id}>{t(p.nazwa)}</option>
@@ -196,6 +207,24 @@
     </label>
     {#if profile.some((p) => !p.dostepny)}
       <button type="button" class="link-agenci" onclick={() => ((deck.oknoNowej = false), deck.pokazUstawienia("agenci"))}>{t("Brakuje agenta? Zainstaluj go w „Agentach” →")}</button>
+    {/if}
+    {#if maOkno}
+      <div class="pole">
+        <span>{t("Widok")}</span>
+        <div class="przelaczniki">
+          <button type="button" class="widok" class:wybrany={!okno} onclick={() => (wybranyWidok = false)} title={t("Agent w zwykłym terminalu - wszystko jak w konsoli")}>
+            <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M4 5h16v14H4zM8 10l3 2-3 2M13 15h3" /></svg>{t("Terminal")}
+          </button>
+          <button type="button" class="widok" class:wybrany={okno} onclick={() => (wybranyWidok = true)} title={t("Rozmowa w oknie: dymki, kroki agenta, zmiany plików, zgody przyciskiem (ACP)")}>
+            <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M3 5h18v14H3zM3 9h18" /></svg>{t("Okno")}
+          </button>
+        </div>
+        {#if wOknie && !wybrany?.okno_dostepne}
+          <button type="button" class="link-agenci" onclick={() => ((deck.oknoNowej = false), deck.pokazUstawienia("agenci"))}>
+            {nakladka ? t("Do okna potrzebna jest nakładka „{nazwa}” - zainstaluj ją w „Agentach” →", { nazwa: t(nakladka.nazwa) }) : t("Ten agent nie jest gotowy do pracy w oknie.")}
+          </button>
+        {/if}
+      </div>
     {/if}
 
     {#if rodzaj}
@@ -375,6 +404,9 @@
   .link-agenci { align-self: flex-start; margin-top: -6px; border: none; background: none; padding: 0; color: var(--akcent-jasny); font-size: 11.5px; cursor: pointer; }
   .link-agenci:hover { text-decoration: underline; }
   .przelaczniki { display: flex; gap: 8px; }
+  .widok { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 7px; border: 1px solid var(--ramka-jasna); background: #15181b; font-size: 12.5px; color: var(--tekst-2); cursor: pointer; }
+  .widok.wybrany { border-color: var(--akcent); background: var(--akcent-tlo); color: var(--akcent-jasny); }
+  .widok svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .przelacznik { flex-direction: row; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--ramka-jasna); background: #15181b; font-size: 12.5px; color: var(--tekst-2); cursor: pointer; }
   .przelacznik:has(input:checked) { border-color: var(--akcent); background: var(--akcent-tlo); color: var(--akcent-jasny); }
   .przelacznik.wylaczony { opacity: 0.45; cursor: default; }

@@ -13,6 +13,7 @@ color and shows at a glance which one is **working**, **waiting** for you, **don
 - **A color and a state for every session**, also in the background; `Ctrl+Tab` jumps to the next waiting one.
 - **Panels that never change on their own** - 1-4 columns, 2×2, 1+2, resizable, pinnable; sets as tabs and
   set templates (also the whole workspace at once).
+- **Window panel** - a conversation instead of a terminal (ACP): steps as cards, diffs, Allow / Deny buttons.
 - **Dashboard** of all sessions with **Allow / Deny** right from the tile and your Claude plan limits; desktop
   notifications and a tray icon.
 - **Any agent** - install and update agents from the app, without a terminal or sudo.

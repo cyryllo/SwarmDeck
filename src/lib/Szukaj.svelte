@@ -36,7 +36,7 @@
 
 <div class="szukaj" class:brak>
   <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
-  <input bind:value={tekst} use:focus placeholder={t("Szukaj w terminalu")} spellcheck="false" onkeydown={klawisz} oninput={() => dalej()} />
+  <input bind:value={tekst} use:focus placeholder={deck.sesja(id)?.okno ? t("Szukaj w rozmowie") : t("Szukaj w terminalu")} spellcheck="false" onkeydown={klawisz} oninput={() => dalej()} />
   {#if brak}<span class="nic">{t("brak")}</span>{/if}
   <button type="button" title={t("Poprzednie (Shift+Enter)")} aria-label={t("Poprzednie")} onclick={() => dalej(true)}>↑</button>
   <button type="button" title={t("Następne (Enter)")} aria-label={t("Następne")} onclick={() => dalej()}>↓</button>

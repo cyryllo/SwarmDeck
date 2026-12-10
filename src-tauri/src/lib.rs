@@ -1,5 +1,6 @@
 //! SwarmDeck - backend: sesje (terminale z agentami), rozpoznawanie stanu, polecenia dla interfejsu.
 
+mod acp;
 mod agenci;
 mod git;
 mod jezyk;
@@ -229,6 +230,8 @@ struct ProfilInfo {
     dostepny: bool,
     /// Czy agent umie wznowić swoją rozmowę po ponownym uruchomieniu SwarmDecka.
     wznawia: bool,
+    /// Czy da się go uruchomić w panelu okienkowym (polecenie ACP / nakładka zainstalowana).
+    okno_dostepne: bool,
 }
 
 /// PATH dla agentów: PATH z powłoki logowania (liczony raz) + katalogi, do których instalują się agenci, jeśli
@@ -654,7 +657,12 @@ fn profile(app: AppHandle) -> Vec<ProfilInfo> {
     wszystkie_profile(&app)
         .into_iter()
         .filter(|p| p.id != "udawany" || tryb_pokazowy() || cfg!(debug_assertions))
-        .map(|p| ProfilInfo { dostepny: znajdz_polecenie(&p.polecenie).is_some_and(|x| prawdziwy_program(&x)), wznawia: p.wznawia(), profil: p })
+        .map(|p| ProfilInfo {
+            dostepny: znajdz_polecenie(&p.polecenie).is_some_and(|x| prawdziwy_program(&x)),
+            okno_dostepne: p.acp.as_ref().is_some_and(|a| znajdz_polecenie(&a.polecenie).is_some()),
+            wznawia: p.wznawia(),
+            profil: p,
+        })
         .collect()
 }
 
@@ -1036,10 +1044,175 @@ fn zmien_rozmiar(sesje: State<Sesje>, id: String, kolumny: u16, wiersze: u16) ->
 }
 
 #[tauri::command]
-fn zamknij_sesje(sesje: State<Sesje>, id: String) {
+fn zamknij_sesje(sesje: State<Sesje>, okna: State<Okna>, id: String) {
     if let Some(t) = sesje.0.lock().unwrap().remove(&id) {
         t.zabij();
     }
+    if let Some(k) = okna.0.lock().unwrap().remove(&id) {
+        k.zakoncz();
+    }
+}
+
+/// Sesje w panelu okienkowym: klient ACP na sesję (id SwarmDecka).
+#[derive(Default)]
+struct Okna(Mutex<HashMap<String, Arc<acp::Klient>>>);
+
+impl Okna {
+    fn wez(&self, id: &str) -> Result<Arc<acp::Klient>, String> {
+        self.0.lock().unwrap().get(id).cloned().ok_or_else(|| tr("sesja nie działa", "the session is not running").into())
+    }
+}
+
+/// Start sesji w panelu okienkowym: agent przez ACP w katalogu projektu. Zdarzenia rozmowy idą kanałem `zdarzenia`.
+/// `poprzednia` - identyfikator rozmowy agenta do wczytania (po ponownym uruchomieniu SwarmDecka), jeśli umie.
+#[tauri::command]
+async fn acp_start(app: AppHandle, id: String, profil: String, katalog: String, poprzednia: Option<String>, zdarzenia: Channel<serde_json::Value>) -> Result<serde_json::Value, String> {
+    let p = wszystkie_profile(&app).into_iter().find(|x| x.id == profil).ok_or(tr("nieznany agent", "unknown agent"))?;
+    let a = p.acp.clone().ok_or(tr("ten agent nie ma panelu okienkowego", "this agent has no window panel"))?;
+    let program = znajdz_polecenie(&a.polecenie).ok_or_else(|| match &a.nakladka {
+        Some(_) => tr("brak nakładki okienkowej - zainstaluj ją w Ustawienia → Agenci", "the window add-on is missing - install it in Settings → Agents").to_string(),
+        None => format!("{}: {}", tr("nie znaleziono", "not found"), a.polecenie),
+    })?;
+    let katalog = PathBuf::from(&katalog);
+    if !katalog.is_dir() {
+        return Err(format!("{}: {}", tr("nie ma katalogu", "no such folder"), katalog.display()));
+    }
+    let mut zmienne = vec![("PATH".to_string(), sciezka()), ("SWARMDECK_SESJA".to_string(), id.clone())];
+    zmienne.push(("UDAWANY_JEZYK".to_string(), if jezyk::angielski() { "en" } else { "pl" }.to_string()));
+    zmienne.extend(p.zmienne.iter().filter_map(|z| z.split_once('=')).map(|(k, v)| (k.trim().to_string(), v.to_string())));
+    // nakładka Claude korzysta z zainstalowanego Claude Code (jego logowanie i ustawienia)
+    if p.id == "claude" && let Some(c) = znajdz_polecenie("claude") {
+        zmienne.push(("CLAUDE_CODE_EXECUTABLE".to_string(), c.to_string_lossy().into_owned()));
+    }
+    if !tryb_pokazowy() {
+        zapamietaj_katalog(&app, &katalog.to_string_lossy());
+    }
+    let wersja = app.package_info().version.to_string();
+    let app2 = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let kanal = zdarzenia.clone();
+        let k = acp::Klient::uruchom(&program, &a.argumenty, &katalog, &zmienne, Arc::new(move |v| {
+            let _ = kanal.send(v);
+        }))?;
+        let wynik = acp::rozpocznij(&k, &wersja, poprzednia.as_deref()).map_err(|e| {
+            k.zakoncz();
+            if e.kod == -32000 {
+                tr("Agent wymaga zalogowania: uruchom go raz w zwykłym terminalu i zaloguj się (np. claude, potem /login).",
+                   "The agent needs you to sign in: run it once in a normal terminal and sign in (e.g. claude, then /login).").to_string()
+            } else {
+                e.tekst
+            }
+        })?;
+        app2.state::<Okna>().0.lock().unwrap().insert(id, k);
+        Ok::<_, String>(wynik)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Wiadomość użytkownika (bloki treści ACP: tekst, odnośniki do plików); koniec tury przychodzi zdarzeniem.
+#[tauri::command]
+fn acp_wyslij(okna: State<Okna>, id: String, tresc: serde_json::Value) -> Result<(), String> {
+    acp::wyslij(&okna.wez(&id)?, tresc);
+    Ok(())
+}
+
+#[tauri::command]
+fn acp_przerwij(okna: State<Okna>, id: String) -> Result<(), String> {
+    okna.wez(&id)?.anuluj();
+    Ok(())
+}
+
+/// Odpowiedź na prośbę o zgodę: identyfikator opcji agenta albo null = anuluj.
+#[tauri::command]
+fn acp_zgoda(okna: State<Okna>, id: String, numer: u64, opcja: Option<String>) -> Result<(), String> {
+    okna.wez(&id)?.zgoda(numer, opcja.as_deref());
+    Ok(())
+}
+
+/// Odpowiedź na pytania agenta (formularz): accept + treść, decline (pominięte) albo cancel.
+#[tauri::command]
+fn acp_pytania(okna: State<Okna>, id: String, numer: u64, odpowiedz: serde_json::Value) -> Result<(), String> {
+    okna.wez(&id)?.odpowiedz_prosbie(numer, odpowiedz);
+    Ok(())
+}
+
+#[tauri::command]
+async fn acp_tryb(app: AppHandle, id: String, tryb: String) -> Result<(), String> {
+    let k = app.state::<Okna>().wez(&id)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let sesja = k.sesja.lock().unwrap().clone();
+        k.zadanie_czekaj("session/set_mode", serde_json::json!({ "sessionId": sesja, "modeId": tryb }), Duration::from_secs(10)).map(|_| ()).map_err(|e| e.tekst)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Opcja sesji agenta (model, wysiłek myślenia, tryb...) - `session/set_config_option`; zwraca wszystkie opcje.
+#[tauri::command]
+async fn acp_opcja(app: AppHandle, id: String, opcja: String, wartosc: serde_json::Value) -> Result<serde_json::Value, String> {
+    let k = app.state::<Okna>().wez(&id)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let sesja = k.sesja.lock().unwrap().clone();
+        let mut params = serde_json::json!({ "sessionId": sesja, "configId": opcja, "value": wartosc });
+        if wartosc.is_boolean() {
+            params["type"] = "boolean".into();
+        }
+        k.zadanie_czekaj("session/set_config_option", params, Duration::from_secs(15)).map(|r| r["configOptions"].clone()).map_err(|e| e.tekst)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Obraz z dysku do wiadomości w panelu okienkowym: typ i treść w base64 (do 10 MB).
+#[tauri::command]
+fn obraz_base64(sciezka: String) -> Result<(String, String), String> {
+    use base64::Engine;
+    let p = Path::new(&sciezka);
+    let typ = match p.extension().and_then(|e| e.to_str()).map(|e| e.to_ascii_lowercase()).as_deref() {
+        Some("png") => "image/png",
+        Some("jpg" | "jpeg") => "image/jpeg",
+        Some("gif") => "image/gif",
+        Some("webp") => "image/webp",
+        _ => return Err(tr("to nie jest obraz (png, jpg, gif, webp)", "not an image (png, jpg, gif, webp)").into()),
+    };
+    let dane = std::fs::read(p).map_err(|e| e.to_string())?;
+    if dane.len() > 10 * 1024 * 1024 {
+        return Err(tr("obraz jest za duży (ponad 10 MB)", "the image is too large (over 10 MB)").into());
+    }
+    Ok((typ.into(), base64::engine::general_purpose::STANDARD.encode(dane)))
+}
+
+/// Pliki projektu do „@” w panelu okienkowym: ścieżki względne, bez .git, node_modules, target itp.
+#[tauri::command]
+async fn pliki_projektu(katalog: String) -> Vec<String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let baza = PathBuf::from(&katalog);
+        let mut wynik = vec![];
+        let mut kolejka = vec![baza.clone()];
+        while let Some(k) = kolejka.pop() {
+            let Ok(wpisy) = std::fs::read_dir(&k) else { continue };
+            for w in wpisy.flatten() {
+                let nazwa = w.file_name().to_string_lossy().into_owned();
+                if [".git", "node_modules", "target", "dist", "build", ".venv", "__pycache__"].contains(&nazwa.as_str()) {
+                    continue;
+                }
+                let sciezka = w.path();
+                if w.file_type().is_ok_and(|t| t.is_dir()) {
+                    kolejka.push(sciezka);
+                } else if let Ok(wzgl) = sciezka.strip_prefix(&baza) {
+                    wynik.push(wzgl.to_string_lossy().replace('\\', "/"));
+                    if wynik.len() >= 5000 {
+                        return wynik;
+                    }
+                }
+            }
+        }
+        wynik.sort();
+        wynik
+    })
+    .await
+    .unwrap_or_default()
 }
 
 #[tauri::command]
@@ -1282,12 +1455,14 @@ pub fn run() {
     }
     budowa
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .manage(Sesje::default())
         .manage(KtoZmienil::default())
         .manage(Limity::default())
         .manage(MenuStanu::default())
+        .manage(Okna::default())
         .manage(Dostepy::default())
         .setup(|app| {
             let _ = sciezka_startowa(); // policz PATH od razu, nie przy pierwszej sesji
@@ -1298,7 +1473,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![zakoncz_program, ustawienia_programu, zapisz_ustawienia_programu, agenci_stan, najnowsze_wersje, najnowsze_wydanie, akcja_agenta, ustawienia_agentow, zapisz_ustawienia_agentow, stan_zasobnika, powiadom, zmien_nazwe_pliku, plik_do_kosza, ustaw_dostep, piaskownica, ustawienia_internetu, zapisz_ustawienia_internetu, sprawdz_wyszukiwarke, lista_plikow, czytaj_plik, zapisz_plik, czas_pliku, czy_plik, czy_katalog, limity, eksportuj_ustawienia, importuj_ustawienia, zmiany_pliku, zmienione_pliki, ustaw_jezyk, wczytaj_stan, zapisz_stan, wczytaj_szablony, zapisz_szablony, profile, start, zrodla, modele, ostatnie_katalogi, polaczenia_ssh, zapisz_polaczenia_ssh, podsumowanie, uruchom_sesje, pisz, zmien_rozmiar, zamknij_sesje, oznacz_widziana])
+        .invoke_handler(tauri::generate_handler![zakoncz_program, ustawienia_programu, zapisz_ustawienia_programu, agenci_stan, najnowsze_wersje, najnowsze_wydanie, akcja_agenta, ustawienia_agentow, zapisz_ustawienia_agentow, stan_zasobnika, powiadom, zmien_nazwe_pliku, plik_do_kosza, ustaw_dostep, piaskownica, ustawienia_internetu, zapisz_ustawienia_internetu, sprawdz_wyszukiwarke, lista_plikow, czytaj_plik, zapisz_plik, czas_pliku, czy_plik, czy_katalog, acp_start, acp_wyslij, acp_przerwij, acp_zgoda, acp_pytania, acp_tryb, acp_opcja, obraz_base64, pliki_projektu, limity, eksportuj_ustawienia, importuj_ustawienia, zmiany_pliku, zmienione_pliki, ustaw_jezyk, wczytaj_stan, zapisz_stan, wczytaj_szablony, zapisz_szablony, profile, start, zrodla, modele, ostatnie_katalogi, polaczenia_ssh, zapisz_polaczenia_ssh, podsumowanie, uruchom_sesje, pisz, zmien_rozmiar, zamknij_sesje, oznacz_widziana])
         .on_window_event(|okno, zdarzenie| {
             // ✕ chowa okno do zasobnika (jeśli włączone i zasobnik jest) - agenci pracują dalej
             if let tauri::WindowEvent::CloseRequested { api, .. } = zdarzenie {

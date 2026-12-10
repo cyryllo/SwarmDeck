@@ -20,6 +20,9 @@
     <div class="tytul"><span class="pasek" style:background={s.kolor}></span>{s.nazwa}</div>
     <button type="button" role="menuitem" onclick={() => ((deck.edycjaSesji = s.id), zamknij())}>{t("Edytuj sesję…")}</button>
     <button type="button" role="menuitem" onclick={() => (deck.pokazSesje(s.id), zamknij())}>{t("Otwórz jako jedną sesję")}</button>
+    {#if deck.czyMozePrzelaczyc(s.id)}
+      <button type="button" role="menuitem" onclick={() => (deck.przelaczWidok(s.id), zamknij())}>{s.okno ? t("Ta sama rozmowa w terminalu") : t("Ta sama rozmowa w oknie")}</button>
+    {/if}
     {#if miejsce >= 0 && deck.widok === "panele" && s.zestaw === deck.zestawId}
       <button type="button" role="menuitem" disabled={miejsce === 0} onclick={() => (deck.zamienPanele(miejsce, miejsce - 1), zamknij())}>← {t("Przesuń w lewo")}</button>
       <button type="button" role="menuitem" disabled={miejsce >= deck.liczbaPaneli - 1} onclick={() => (deck.zamienPanele(miejsce, miejsce + 1), zamknij())}>{t("Przesuń w prawo")} →</button>

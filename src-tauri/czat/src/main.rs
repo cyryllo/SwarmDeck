@@ -5,6 +5,9 @@ fn main() {
     if std::env::args().nth(1).as_deref() == Some("--zdarzenie") {
         std::process::exit(swarmdeck_czat::zdarzenie());
     }
+    if std::env::args().nth(1).as_deref() == Some("--udawany-acp") {
+        std::process::exit(swarmdeck_czat::udawany_acp::uruchom());
+    }
     if std::env::args().nth(1).as_deref() == Some("--pasek") {
         std::process::exit(swarmdeck_czat::pasek());
     }

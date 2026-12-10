@@ -166,6 +166,7 @@ pub fn profil_zdalny(ssh: &Profil, agent: Option<&Profil>, argumenty: Vec<String
     p.argumenty = argumenty;
     p.czat = None;
     p.hooki = false;
+    p.acp = None; // panel okienkowy tylko lokalnie
     p.nowa_sesja.clear();
     p.wznowienie.clear();
     // zmienne profilu agenta dotyczą jego komputera, nie lokalnego ssh

@@ -4,11 +4,12 @@
   import { api } from "./lib/api";
   import { deck, KOLORY_STANU, UKLADY, czySkrotProgramu, type SekcjaUstawien } from "./lib/deck.svelte";
   import { i18n, t, zsynchronizujJezyk } from "./lib/i18n.svelte";
-  import { ostatniTerminal, szukaj, terminal } from "./lib/terminale";
+  import { ostatniTerminal, szukaj, terminal, zaznaczWszystko } from "./lib/terminale";
   import Ustawienia from "./lib/Ustawienia.svelte";
   import NowaSesja from "./lib/NowaSesja.svelte";
   import OknoSzablonu from "./lib/OknoSzablonu.svelte";
   import MenuSesji from "./lib/MenuSesji.svelte";
+  import MenuTerminala from "./lib/MenuTerminala.svelte";
   import EdycjaSesji from "./lib/EdycjaSesji.svelte";
   import Panel from "./lib/Panel.svelte";
   import Pulpit from "./lib/Pulpit.svelte";
@@ -186,6 +187,31 @@
         if (start.widok_pokazowy.startsWith("sesja-")) setTimeout(() => deck.pokazSesje(id), 3000);
         setTimeout(() => (deck.przelaczSzukanie(id), szukaj(id, slowo)), 4000);
       }
+      // panel okienkowy z udawanym agentem ACP: wiadomość z @plikiem -> kroki, plan, zmiana pliku, prośba o zgodę
+      // (katalog tymczasowy: po „Zezwól” udawany agent zapisuje plik)
+      if (start.widok_pokazowy?.startsWith("okno") && start.katalog_pokazowy) {
+        const katalog = start.katalog_pokazowy;
+        const p = (pl: string, ang: string) => (i18n.jezyk === "en" ? ang : pl);
+        setTimeout(async () => {
+          const id = await deck.nowa({ nazwa: p("sklep · koszyk", "shop · cart"), profil: "udawany", katalog, kolor: "#4fd1c5", okno: true });
+          const pytania = start.widok_pokazowy === "okno-pytania";
+          setTimeout(() => deck.wyslijOkno(id, pytania ? p("Zadaj mi pytania o projekt.", "Ask me questions about the project.") : p("Dodaj plik z kodami rabatowymi.", "Add a file with discount codes."), pytania ? [] : ["README.md"]), 1500);
+          if (start.widok_pokazowy === "okno-zgoda") setTimeout(() => deck.odpowiedz(id, true), 4500);
+          // ponowne uruchomienie sesji okienkowej: nowa rozmowa w tym samym panelu + historia wczytana od agenta
+          if (start.widok_pokazowy === "okno-restart") setTimeout(() => {
+            const x = deck.sesja(id);
+            if (x) (x.zakonczona = true), deck.uruchomPonownie(id);
+          }, 4000);
+          if (start.widok_pokazowy === "okno-szukaj") setTimeout(() => (deck.odpowiedz(id, true), setTimeout(() => ((deck.szukanie = id), szukaj(id, "RABAT")), 1500)), 4000);
+        }, 2500);
+      }
+      // menu pod prawym klikiem w terminalu (po zaznaczeniu tekstu) i klikalny link
+      if (start.widok_pokazowy === "menu-terminala") setTimeout(() => {
+        const id = deck.sesje[0].id;
+        terminal(id)?.term.write("\r\n  Strona: https://cyryllo.github.io/SwarmDeck/\r\n");
+        zaznaczWszystko(id);
+        deck.menuTerminala = { x: 700, y: 200, id };
+      }, 4000);
       if (start.widok_pokazowy === "panele-terminal") setTimeout(() => deck.przelaczTerminalDolny(deck.sesje[0].id), 4000);
       // jedna sesja z plikiem w podglądzie i dolnym terminalem (zrzut)
       if (start.widok_pokazowy?.startsWith("sesja-pelna") && start.katalog_pokazowy) {
@@ -241,7 +267,8 @@
       if (z) deck.wybierzZestaw(z.id);
     } else if (k === "f") {
       // szukanie w terminalu, który ostatnio miał fokus (Ctrl+F zostaje dla agenta / powłoki - w bashu to „w prawo”)
-      const id = ostatniTerminal();
+      // panel okienkowy - szukanie w jego rozmowie
+      const id = deck.aktywna && deck.sesja(deck.aktywna)?.okno ? deck.aktywna : ostatniTerminal();
       if (id) deck.szukanie = id;
     } else if (k === "n") deck.oknoNowej = true;
     else if (k === "d") deck.widok = deck.widok === "pulpit" ? "panele" : "pulpit";
@@ -395,6 +422,7 @@
 {/if}
 
 <MenuSesji />
+<MenuTerminala />
 {#if deck.edycjaSesji}
   <EdycjaSesji />
 {/if}

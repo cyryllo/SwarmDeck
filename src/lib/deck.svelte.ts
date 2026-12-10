@@ -3,6 +3,7 @@
 import { api, type LimityClaude, type StanAgenta, type Przelaczniki, type ZmienionyPlik, type Podsumowanie, type Polaczenie, type ProfilAgenta, type SesjaSsh, type StanSesji, type UstawieniaCzatu } from "./api";
 import { t } from "./i18n.svelte";
 import { KOLUMNY_STARTOWE, WIERSZE_STARTOWE, koniecSzukania, terminal, usunTerminal, utworzTerminal } from "./terminale";
+import { nowaRozmowa, rozmowa, usunRozmowe } from "./rozmowa.svelte";
 
 export interface Sesja {
   id: string;
@@ -21,6 +22,8 @@ export interface Sesja {
   dostep?: Przelaczniki;
   /** Sesja SSH: połączenie i co działa na serwerze; `adres` (użytkownik@host) do nagłówka panelu. */
   ssh?: SesjaSsh & { adres: string };
+  /** Panel okienkowy: agent przez ACP (rozmowa zamiast terminala). */
+  okno?: boolean;
   stan: StanSesji;
   /** Od kiedy sesja jest w obecnym stanie (ms) - „czeka 2 min” na Pulpicie. */
   odKiedy: number;
@@ -62,7 +65,7 @@ interface ZapisanyStan {
   wersja: 1;
   zestawId: string;
   zestawy: Zestaw[];
-  sesje: Pick<Sesja, "id" | "nazwa" | "kolor" | "profil" | "katalog" | "zestaw" | "model" | "adresCzatu" | "sesjaAgenta" | "dostep" | "ssh">[];
+  sesje: Pick<Sesja, "id" | "nazwa" | "kolor" | "profil" | "katalog" | "zestaw" | "model" | "adresCzatu" | "sesjaAgenta" | "dostep" | "ssh" | "okno">[];
 }
 
 export const KOLORY_SESJI = ["#c792ea", "#4fd1c5", "#fb7185", "#facc15", "#60a5fa", "#f6a35b", "#e879a8", "#a3e635", "#8fb8ff"];
@@ -108,6 +111,8 @@ export interface NowaSesja {
   ssh?: SesjaSsh & { adres: string };
   /** Nie wstawiaj w panel (sesja z szablonu, dla której zabrakło paneli) - działa w tle. */
   wTle?: boolean;
+  /** Panel okienkowy (ACP) zamiast terminala. */
+  okno?: boolean;
 }
 
 /** Sesja w szablonie zestawu: agent i wygląd, bez katalogu (ten wybiera się przy otwieraniu szablonu). */
@@ -119,6 +124,8 @@ export interface SesjaSzablonu {
   adresCzatu?: string;
   dostep?: Przelaczniki;
   ssh?: SesjaSsh & { adres: string };
+  /** Panel okienkowy (ACP) zamiast terminala. */
+  okno?: boolean;
 }
 
 /** Sesja w szablonie całego obszaru pracy - pamięta też nazwę i katalog projektu. */
@@ -224,11 +231,15 @@ class Deck {
   szukanie = $state<string | null>(null);
   /** Wysokość dolnego terminala (część wysokości panelu / widoku sesji) - przeciągana, zapamiętana w oknie. */
   wysokoscDolnego = $state<{ panel: number; sesja: number }>(wczytajWysokoscDolnego());
+  /** Menu pod prawym klikiem w terminalu: Kopiuj / Wklej / Zaznacz wszystko / Szukaj (id terminala). */
+  menuTerminala = $state<{ x: number; y: number; id: string } | null>(null);
   /** Menu sesji pod prawym klikiem (lista, nagłówek panelu, kafelek Pulpitu) i okno edycji sesji. */
   menuSesji = $state<{ x: number; y: number; id: string } | null>(null);
   edycjaSesji = $state<string | null>(null);
   /** Sesje zamykane po to, żeby od razu wystartowały z nowymi ustawieniami (np. inny model). */
   private restartPo = new Set<string>();
+  /** Sesje przełączane okno <-> terminal: koniec starego procesu nie oznacza ich jako zakończonych. */
+  private pomijajKoniec = new Set<string>();
   /** Szablony zestawów (szablony.json) i otwarte okno szablonu: otwieranie z katalogiem albo zapis zestawu. */
   szablony = $state<Szablon[]>([]);
   oknoSzablonu = $state<{ tryb: "otworz"; id: string } | { tryb: "zapisz"; zestaw: string } | { tryb: "zapisz-wszystkie" } | null>(null);
@@ -375,7 +386,9 @@ class Deck {
   aktywuj(id: string) {
     if (this.aktywna !== id) this.aktywna = id;
     this.uzyj(id);
-    if (this.sesja(id)?.stan === "gotowe") api.widziana(id).catch(() => {});
+    const s = this.sesja(id);
+    // panel okienkowy - stan liczy interfejs (rozmowa), terminal - backend
+    if (s?.stan === "gotowe") s.okno ? this.ustawStan(id, "bezczynna") : api.widziana(id).catch(() => {});
   }
 
   /** Ile paneli musi mieć układ, żeby zmieściły się przypięte sesje (przypięty panel nigdy nie znika z ekranu). */
@@ -459,6 +472,16 @@ class Deck {
 
   /** Zezwól / Odrzuć z Pulpitu albo widoku sesji - klawisze z profilu agenta. */
   async odpowiedz(id: string, zgoda: boolean) {
+    // panel okienkowy: pierwsza opcja „zezwól raz” albo „odrzuć raz” z prośby agenta
+    const r = this.sesja(id)?.okno ? rozmowa(id) : undefined;
+    if (r) {
+      const prosba = r.elementy.find((e) => e.typ === "zgoda" && e.numer === r.zgoda);
+      if (prosba?.typ === "zgoda") {
+        const opcja = prosba.opcje.find((o) => o.rodzaj === (zgoda ? "allow_once" : "reject_once")) ?? prosba.opcje.find((o) => o.rodzaj.startsWith(zgoda ? "allow" : "reject"));
+        this.zgodaOkno(id, prosba.numer, opcja ?? null);
+      }
+      return;
+    }
     // Okno zaufania do folderu w Claude Code nie ma numerów („❯ No, exit / Yes, I trust this folder”, domyślnie
     // „No”) - cyfra z profilu nic tam nie robi. Strzałka do wybranej opcji (okno przyjmuje klawisze chwilę po
     // ruchu - sprawdzone w teście na żywo), potem Enter.
@@ -487,8 +510,9 @@ class Deck {
       id, nazwa: d.nazwa, kolor: d.kolor, profil: d.profil, katalog: d.katalog, zestaw, model: d.czat?.model,
       adresCzatu: d.czat?.adres, sesjaAgenta: wznawia ? crypto.randomUUID() : undefined, dostep: d.czat ? d.dostep : undefined,
       ssh: d.ssh, stan: "bezczynna", odKiedy: Date.now(), zakonczona: false,
+      ...(d.okno ? { okno: true, sesjaAgenta: undefined } : {}),
     });
-    this.terminalSesji(id);
+    if (!d.okno) this.terminalSesji(id);
     if (!d.wTle) this.otworz(id);
     await this.uruchom(id, { argumenty: d.argumenty, klucz: d.czat?.klucz ?? "", wznow: false });
     return id;
@@ -498,6 +522,7 @@ class Deck {
   private async uruchom(id: string, o: { argumenty?: string[]; klucz: string; wznow: boolean }) {
     const s = this.sesja(id);
     if (!s) return;
+    if (s.okno) return this.uruchomOkno(id);
     s.zakonczona = false;
     const w = this.terminalSesji(id);
     if (o.wznow) this.wznowione.set(id, Date.now());
@@ -518,6 +543,92 @@ class Deck {
     }
   }
 
+  /** Panel okienkowy: agent przez ACP. Rozmowa od nowa (albo wczytana od agenta, jeśli umie - session/load);
+   *  stan sesji liczy rozmowa: wiadomość = pracuje, prośba o zgodę = czeka, koniec tury = gotowe. */
+  private async uruchomOkno(id: string) {
+    const s = this.sesja(id);
+    if (!s) return;
+    s.zakonczona = false;
+    // nowy proces agenta - stan sprzed ponownego uruchomienia (np. „czeka”) już nieaktualny
+    s.stan = "bezczynna";
+    s.odKiedy = Date.now();
+    const r = nowaRozmowa(id);
+    r.naStan = (st) => this.ustawStan(id, st);
+    r.naKoniec = () => {
+      // koniec STAREGO procesu (ponowne uruchomienie, przełączenie na terminal) nie kończy nowej sesji
+      const x = this.sesja(id);
+      if (x && rozmowa(id) === r) x.zakonczona = true;
+    };
+    try {
+      const start = await api.acpStart({ id, profil: s.profil, katalog: s.katalog, poprzednia: s.sesjaAgenta, naZdarzenie: (z) => r.zdarzenie(z) });
+      s.sesjaAgenta = start.sessionId;
+      r.start(start);
+    } catch (e) {
+      r.startuje = false;
+      r.info(t("Nie udało się uruchomić sesji: {blad}", { blad: String(e) }), "blad");
+      s.zakonczona = true;
+    }
+  }
+
+  /** Wiadomość w panelu okienkowym: tekst + dołączone pliki (odnośniki file://). */
+  async wyslijOkno(id: string, tekst: string, pliki: string[], obrazy: { typ: string; dane: string }[] = []) {
+    const s = this.sesja(id);
+    const r = rozmowa(id);
+    if (!s || !r || (!tekst.trim() && !pliki.length && !obrazy.length)) return;
+    const katalog = s.katalog.replace(/[\\/]+$/, "");
+    const uri = (p: string) => "file://" + (/^[a-z]:/i.test(katalog) ? "/" : "") + encodeURI(`${katalog}/${p}`.replace(/\\/g, "/"));
+    const tresc: unknown[] = [];
+    if (tekst.trim()) tresc.push({ type: "text", text: tekst });
+    for (const p of pliki) tresc.push({ type: "resource_link", uri: uri(p), name: p });
+    for (const o of obrazy) tresc.push({ type: "image", mimeType: o.typ, data: o.dane });
+    r.wyslana(tekst, pliki, obrazy.map((o) => `data:${o.typ};base64,${o.dane}`));
+    await api.acpWyslij(id, tresc).catch((e) => r.zdarzenie({ typ: "blad", tekst: String(e) }));
+  }
+
+  /** Odpowiedź na prośbę o zgodę w panelu okienkowym (karta w rozmowie, Pulpit, widok sesji). */
+  zgodaOkno(id: string, numer: number, opcja: { id: string; nazwa: string; rodzaj: string } | null) {
+    const r = rozmowa(id);
+    if (!r) return;
+    api.acpZgoda(id, numer, opcja?.id ?? null).catch(() => {});
+    r.odpowiedziano(numer, opcja);
+  }
+
+  /** Ta sama rozmowa w drugim widoku: okno (ACP) <-> terminal. Działa dla agentów, które wznawiają rozmowę po
+   *  identyfikatorze (Claude Code: `--resume` w terminalu, session/load w oknie). */
+  czyMozePrzelaczyc(id: string) {
+    const s = this.sesja(id);
+    const p = this.profilSesji(id);
+    if (!s || s.ssh || !p || !s.sesjaAgenta) return false;
+    return s.okno ? p.dostepny && p.wznawia : p.okno_dostepne;
+  }
+
+  async przelaczWidok(id: string) {
+    const s = this.sesja(id);
+    if (!s || !this.czyMozePrzelaczyc(id)) return;
+    // stary proces kończymy po cichu - jego „koniec” nie może oznaczyć nowej sesji jako zakończonej
+    if (!s.okno) this.pomijajKoniec.add(id);
+    await api.zamknij(id).catch(() => {});
+    usunRozmowe(id);
+    usunTerminal(id);
+    if (this.szukanie === id) this.szukanie = null;
+    s.okno = !s.okno;
+    s.zakonczona = false;
+    s.stan = "bezczynna";
+    if (s.okno) await this.uruchomOkno(id);
+    else {
+      this.terminalSesji(id);
+      await this.uruchom(id, { klucz: "", wznow: true });
+    }
+  }
+
+  /** Odpowiedzi na pytania agenta (formularz): treść albo null = pominięte. */
+  pytaniaOkno(id: string, numer: number, tresc: Record<string, unknown> | null, podsumowanie: string) {
+    const r = rozmowa(id);
+    if (!r) return;
+    api.acpPytania(id, numer, tresc ? { action: "accept", content: tresc } : { action: "decline" }).catch(() => {});
+    r.odpowiedzianoPytania(numer, tresc ? podsumowanie : null);
+  }
+
   /** Terminal sesji (tworzony raz). Musi istnieć, zanim panel z tą sesją się narysuje - panel go tylko wpina. */
   private terminalSesji(id: string) {
     return terminal(id) ?? utworzTerminal(id, {
@@ -526,7 +637,13 @@ class Deck {
       naFokus: () => this.aktywuj(id),
       czyNasz: czySkrotProgramu,
       naPlik: (sciezka) => this.otworzPlikZTerminala(id, sciezka),
+      naMenu: (e) => this.pokazMenuTerminala(e, id),
     });
+  }
+
+  /** Menu pod prawym klikiem w terminalu (sesji albo dolnej powłoki). */
+  pokazMenuTerminala(e: MouseEvent, id: string) {
+    this.menuTerminala = { x: Math.min(e.clientX, window.innerWidth - 230), y: Math.min(e.clientY, window.innerHeight - 170), id };
   }
 
   /** Klik w ścieżkę na ekranie sesji: istniejący plik (względem katalogu projektu) otwiera się w podglądzie
@@ -546,8 +663,8 @@ class Deck {
       wersja: 1,
       zestawId: this.zestawId,
       zestawy: this.zestawy,
-      sesje: this.sesje.map(({ id, nazwa, kolor, profil, katalog, zestaw, model, adresCzatu, sesjaAgenta, dostep, ssh }) =>
-        ({ id, nazwa, kolor, profil, katalog, zestaw, model, adresCzatu, sesjaAgenta, dostep, ssh })),
+      sesje: this.sesje.map(({ id, nazwa, kolor, profil, katalog, zestaw, model, adresCzatu, sesjaAgenta, dostep, ssh, okno }) =>
+        ({ id, nazwa, kolor, profil, katalog, zestaw, model, adresCzatu, sesjaAgenta, dostep, ssh, okno })),
     };
     return JSON.stringify(stan);
   }
@@ -564,7 +681,7 @@ class Deck {
     const znane = new Set(this.profile.map((p) => p.id));
     const sesje = stan.sesje.filter((s) => znane.has(s.profil));
     const ids = new Set(sesje.map((s) => s.id));
-    for (const s of sesje) this.terminalSesji(s.id);
+    for (const s of sesje) if (!s.okno) this.terminalSesji(s.id);
     this.zestawy = stan.zestawy.map((z) => ({
       ...z,
       panele: z.panele.map((p) => (p && ids.has(p) ? p : null)),
@@ -651,6 +768,7 @@ class Deck {
   }
 
   zakonczona(id: string, kod: number | null) {
+    if (this.pomijajKoniec.delete(id)) return;
     // zamknięta na życzenie z nowymi ustawieniami (okno edycji) - start od razu
     if (this.restartPo.delete(id)) {
       const s = this.sesja(id);
@@ -732,7 +850,7 @@ class Deck {
       nazwa: s.nazwa, katalog: s.katalog,
       profil: s.profil, kolor: s.kolor, przypieta: z.przypiete.includes(s.id),
       model: s.model, adresCzatu: s.adresCzatu, dostep: s.dostep ? { ...s.dostep } : undefined,
-      ssh: s.ssh ? { ...s.ssh } : undefined,
+      ssh: s.ssh ? { ...s.ssh } : undefined, okno: s.okno || undefined,
     }));
   }
 
@@ -790,6 +908,7 @@ class Deck {
           czat: s.adresCzatu ? { adres: s.adresCzatu, klucz: zrodla.find((x) => x.adres === s.adresCzatu)?.klucz ?? "", model: s.model ?? "" } : undefined,
           dostep: s.dostep ? { ...s.dostep } : undefined,
           ssh: s.ssh ? { ...s.ssh } : undefined,
+          okno: !!s.okno && !!profil?.okno_dostepne,
         });
         miejsce++;
         if (s.przypieta && this.naPanelu(sid)) this.przypnij(sid);
@@ -829,6 +948,7 @@ class Deck {
         czat: s.adresCzatu ? { adres: s.adresCzatu, klucz: zrodla.find((x) => x.adres === s.adresCzatu)?.klucz ?? "", model: s.model ?? "" } : undefined,
         dostep: s.dostep ? { ...s.dostep } : undefined,
         ssh: s.ssh ? { ...s.ssh } : undefined,
+        okno: !!s.okno && !!profil?.okno_dostepne,
       });
       miejsce++;
       if (s.przypieta && this.naPanelu(sid)) this.przypnij(sid);
@@ -875,6 +995,7 @@ class Deck {
       naFokus: () => {},
       czyNasz: czySkrotProgramu,
       naPlik: (sciezka) => this.otworzPlikZTerminala(id, sciezka),
+      naMenu: (e) => this.pokazMenuTerminala(e, tid),
     });
     try {
       await api.uruchom({
@@ -893,6 +1014,7 @@ class Deck {
   usun(id: string) {
     api.zamknij(id).catch(() => {});
     usunTerminal(id);
+    usunRozmowe(id);
     // jej dolny terminal też
     api.zamknij(idTerminalaDolnego(id)).catch(() => {});
     usunTerminal(idTerminalaDolnego(id));
@@ -968,7 +1090,15 @@ class Deck {
 
   async odswiezPodsumowania() {
     const lista = await api.podsumowanie().catch(() => [] as Podsumowanie[]);
-    this.podsumowania = Object.fromEntries(lista.map((p) => [p.id, p]));
+    const okna = this.sesje.filter((s) => s.okno).map((s) => this.podsumowanieOkna(s.id)).filter((p): p is Podsumowanie => !!p);
+    this.podsumowania = Object.fromEntries([...lista, ...okna].map((p) => [p.id, p]));
+  }
+
+  /** Podsumowanie sesji z panelu okienkowego (Pulpit, powiadomienia) - z rozmowy, nie z ekranu terminala. */
+  podsumowanieOkna(id: string): Podsumowanie | undefined {
+    const r = rozmowa(id);
+    if (!r) return undefined;
+    return { ...(this.podsumowania[id] ?? {}), id, ...r.podsumowanie() } as Podsumowanie;
   }
 }
 
@@ -981,7 +1111,7 @@ async function powiadom(s: Sesja, kontekst: { zestaw: string; agent: string }, w
   if (widoczna && document.hasFocus()) return;
   try {
     // świeży obraz ekranu (podsumowania odświeżają się co 1,5 s - pytanie mogło jeszcze do nich nie trafić)
-    const p = (await api.podsumowanie().catch(() => [])).find((x) => x.id === s.id);
+    const p = s.okno ? deck.podsumowanieOkna(s.id) : (await api.podsumowanie().catch(() => [])).find((x) => x.id === s.id);
     const czeka = s.stan === "czeka";
     const glowna = czeka
       ? // tylko nasz opis po polsku (hook: „Polecenie: npm test”) - nie tekst z ekranu agenta, ten bywa po angielsku

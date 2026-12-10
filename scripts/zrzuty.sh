@@ -27,6 +27,7 @@ declare -A WIDOKI=(
   [ustawienia-internet]="ustawienia:internet"
   [podglad]="podglad:README.md"
   [zakoncz]="zakoncz"
+  [okno]="okno"
 )
 NAZWY=("$@")
 [ ${#NAZWY[@]} -eq 0 ] && NAZWY=("${!WIDOKI[@]}")

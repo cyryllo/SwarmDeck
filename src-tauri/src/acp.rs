@@ -1,0 +1,352 @@
+//! Panel okienkowy: agent przez ACP (Agent Client Protocol, https://agentclientprotocol.com) - JSON-RPC 2.0, jedna
+//! wiadomość JSON na linię, przez stdin / stdout procesu agenta (Claude Code przez nakładkę `claude-agent-acp`,
+//! Codex przez `codex-acp`, Gemini CLI `--acp`). Backend robi transport i pliki (`fs/*`, o które prosi agent);
+//! rozmowę rysuje interfejs ze zdarzeń: `{"typ":"update"|"zgoda"|"koniec_tury"|"blad"|"koniec", ...}`.
+
+use serde_json::{Value, json};
+use std::collections::HashMap;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, mpsc};
+use std::time::Duration;
+
+pub type Odpowiedz = Result<Value, Blad>;
+pub type NaZdarzenie = Arc<dyn Fn(Value) + Send + Sync>;
+
+/// Błąd JSON-RPC od agenta (kod -32000 = trzeba się zalogować) albo nasz (kod 0).
+#[derive(Debug, Clone)]
+pub struct Blad {
+    pub kod: i64,
+    pub tekst: String,
+}
+
+impl std::fmt::Display for Blad {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.tekst)
+    }
+}
+
+fn nasz(tekst: impl Into<String>) -> Blad {
+    Blad { kod: 0, tekst: tekst.into() }
+}
+
+pub struct Klient {
+    wejscie: Mutex<ChildStdin>,
+    oczekujace: Mutex<HashMap<u64, mpsc::Sender<Odpowiedz>>>,
+    nastepne: AtomicU64,
+    proces: Mutex<Child>,
+    /// prośby agenta czekające na odpowiedź użytkownika: nasz numer -> (id JSON-RPC prośby, czy to pytania)
+    prosby: Mutex<HashMap<u64, (Value, bool)>>,
+    numer_prosby: AtomicU64,
+    /// identyfikator rozmowy u agenta (session/new albo session/load)
+    pub sesja: Mutex<String>,
+    pub katalog: PathBuf,
+    na_zdarzenie: NaZdarzenie,
+    /// ostatnie linie stderr agenta - do komunikatu, gdy padnie
+    stderr: Arc<Mutex<Vec<String>>>,
+}
+
+impl Klient {
+    /// Uruchamia agenta i wątki czytające jego wyjście. `program` - pełna ścieżka (Windows: też .cmd z npm).
+    pub fn uruchom(program: &Path, argumenty: &[String], katalog: &Path, zmienne: &[(String, String)], na_zdarzenie: NaZdarzenie) -> Result<Arc<Klient>, String> {
+        let mut c = Command::new(program);
+        c.args(argumenty).current_dir(katalog).envs(zmienne.iter().map(|(k, v)| (k, v)));
+        c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW - bez migającego okna konsoli
+        }
+        let mut proces = c.spawn().map_err(|e| format!("{}: {e}", program.display()))?;
+        let wejscie = proces.stdin.take().ok_or("stdin")?;
+        let wyjscie = proces.stdout.take().ok_or("stdout")?;
+        let bledy = proces.stderr.take().ok_or("stderr")?;
+        let klient = Arc::new(Klient {
+            wejscie: Mutex::new(wejscie),
+            oczekujace: Mutex::new(HashMap::new()),
+            nastepne: AtomicU64::new(1),
+            proces: Mutex::new(proces),
+            prosby: Mutex::new(HashMap::new()),
+            numer_prosby: AtomicU64::new(1),
+            sesja: Mutex::new(String::new()),
+            katalog: katalog.to_path_buf(),
+            na_zdarzenie,
+            stderr: Arc::new(Mutex::new(vec![])),
+        });
+        let k = klient.clone();
+        std::thread::spawn(move || {
+            for linia in BufReader::new(wyjscie).lines() {
+                let Ok(linia) = linia else { break };
+                if let Ok(v) = serde_json::from_str::<Value>(linia.trim()) {
+                    k.obsluz(v);
+                }
+            }
+            // agent zakończył działanie - czekające zapytania dostają błąd, interfejs - zdarzenie z powodem
+            let blad = k.stderr.lock().unwrap().join("\n");
+            for (_, tx) in k.oczekujace.lock().unwrap().drain() {
+                let _ = tx.send(Err(nasz(if blad.is_empty() { "agent zakończył działanie".to_string() } else { blad.clone() })));
+            }
+            (k.na_zdarzenie)(json!({ "typ": "koniec", "blad": blad }));
+        });
+        let ostatnie = klient.stderr.clone();
+        std::thread::spawn(move || {
+            let mut tekst = String::new();
+            let mut bledy = bledy;
+            let mut bufor = [0u8; 4096];
+            while let Ok(n) = bledy.read(&mut bufor) {
+                if n == 0 {
+                    break;
+                }
+                tekst.push_str(&String::from_utf8_lossy(&bufor[..n]));
+                while let Some(i) = tekst.find('\n') {
+                    let l: String = tekst.drain(..=i).collect();
+                    let mut o = ostatnie.lock().unwrap();
+                    o.push(l.trim_end().to_string());
+                    let nadmiar = o.len().saturating_sub(8);
+                    o.drain(..nadmiar);
+                }
+            }
+        });
+        Ok(klient)
+    }
+
+    fn pisz(&self, v: &Value) {
+        let mut w = self.wejscie.lock().unwrap();
+        let _ = writeln!(w, "{v}");
+        let _ = w.flush();
+    }
+
+    /// Zapytanie do agenta; odpowiedź przyjdzie kanałem (session/prompt trwa całą turę).
+    pub fn zadanie(&self, metoda: &str, params: Value) -> mpsc::Receiver<Odpowiedz> {
+        let id = self.nastepne.fetch_add(1, Ordering::Relaxed);
+        let (tx, rx) = mpsc::channel();
+        self.oczekujace.lock().unwrap().insert(id, tx);
+        self.pisz(&json!({ "jsonrpc": "2.0", "id": id, "method": metoda, "params": params }));
+        rx
+    }
+
+    pub fn zadanie_czekaj(&self, metoda: &str, params: Value, limit: Duration) -> Odpowiedz {
+        self.zadanie(metoda, params).recv_timeout(limit).unwrap_or_else(|_| Err(nasz(format!("{metoda}: brak odpowiedzi agenta"))))
+    }
+
+    pub fn powiadom(&self, metoda: &str, params: Value) {
+        self.pisz(&json!({ "jsonrpc": "2.0", "method": metoda, "params": params }));
+    }
+
+    fn odpowiedz(&self, id: Value, wynik: Result<Value, (i64, String)>) {
+        self.pisz(&match wynik {
+            Ok(r) => json!({ "jsonrpc": "2.0", "id": id, "result": r }),
+            Err((kod, tekst)) => json!({ "jsonrpc": "2.0", "id": id, "error": { "code": kod, "message": tekst } }),
+        });
+    }
+
+    /// Jedna wiadomość od agenta: odpowiedź na nasze zapytanie, jego zapytanie do nas albo powiadomienie.
+    fn obsluz(&self, v: Value) {
+        let Some(metoda) = v.get("method").and_then(Value::as_str) else {
+            // odpowiedź na nasze zapytanie
+            if let Some(tx) = v.get("id").and_then(Value::as_u64).and_then(|id| self.oczekujace.lock().unwrap().remove(&id)) {
+                let wynik = match v.get("error") {
+                    Some(e) => Err(Blad { kod: e["code"].as_i64().unwrap_or(0), tekst: e["message"].as_str().unwrap_or("błąd agenta").to_string() }),
+                    None => Ok(v.get("result").cloned().unwrap_or(Value::Null)),
+                };
+                let _ = tx.send(wynik);
+            }
+            return;
+        };
+        let params = v.get("params").cloned().unwrap_or(Value::Null);
+        let Some(id) = v.get("id").cloned() else {
+            if metoda == "session/update" {
+                (self.na_zdarzenie)(json!({ "typ": "update", "update": params["update"] }));
+            }
+            return;
+        };
+        match metoda {
+            "session/request_permission" => {
+                let numer = self.numer_prosby.fetch_add(1, Ordering::Relaxed);
+                self.prosby.lock().unwrap().insert(numer, (id, false));
+                (self.na_zdarzenie)(json!({ "typ": "zgoda", "numer": numer, "params": params }));
+            }
+            // pytania do użytkownika jako formularz (Claude Code: narzędzie AskUserQuestion) - tylko tryb „form”
+            "elicitation/create" if params["mode"].as_str().unwrap_or("form") == "form" => {
+                let numer = self.numer_prosby.fetch_add(1, Ordering::Relaxed);
+                self.prosby.lock().unwrap().insert(numer, (id, true));
+                (self.na_zdarzenie)(json!({ "typ": "pytania", "numer": numer, "params": params }));
+            }
+            "fs/read_text_file" => self.odpowiedz(id, czytaj_plik(&params).map(|t| json!({ "content": t })).map_err(|e| (-32603, e))),
+            "fs/write_text_file" => self.odpowiedz(id, zapisz_plik(&params).map(|_| json!({})).map_err(|e| (-32603, e))),
+            _ => self.odpowiedz(id, Err((-32601, format!("nieobsługiwane: {metoda}")))),
+        }
+    }
+
+    /// Odpowiedź użytkownika na prośbę o zgodę: wybrana opcja albo None = anulowane.
+    pub fn zgoda(&self, numer: u64, opcja: Option<&str>) {
+        let wynik = match opcja {
+            Some(o) => json!({ "outcome": { "outcome": "selected", "optionId": o } }),
+            None => json!({ "outcome": { "outcome": "cancelled" } }),
+        };
+        self.odpowiedz_prosbie(numer, wynik);
+    }
+
+    /// Odpowiedź na pytania (elicitation): `{"action":"accept","content":{...}}`, `decline` albo `cancel`.
+    pub fn odpowiedz_prosbie(&self, numer: u64, wynik: Value) {
+        if let Some((id, _)) = self.prosby.lock().unwrap().remove(&numer) {
+            self.odpowiedz(id, Ok(wynik));
+        }
+    }
+
+    /// Przerwanie tury: session/cancel + odpowiedź „anulowane” na każdą czekającą prośbę (wymaga tego protokół).
+    pub fn anuluj(&self) {
+        let sesja = self.sesja.lock().unwrap().clone();
+        self.powiadom("session/cancel", json!({ "sessionId": sesja }));
+        let prosby: Vec<(u64, bool)> = self.prosby.lock().unwrap().iter().map(|(n, (_, p))| (*n, *p)).collect();
+        for (n, pytania) in prosby {
+            if pytania {
+                self.odpowiedz_prosbie(n, json!({ "action": "cancel" }));
+            } else {
+                self.zgoda(n, None);
+            }
+        }
+    }
+
+    pub fn zdarzenie(&self, v: Value) {
+        (self.na_zdarzenie)(v);
+    }
+
+    pub fn zakoncz(&self) {
+        let _ = self.proces.lock().unwrap().kill();
+    }
+}
+
+impl Drop for Klient {
+    fn drop(&mut self) {
+        let _ = self.proces.lock().unwrap().kill();
+    }
+}
+
+/// fs/read_text_file: `line` (od 1) i `limit` - wycinek linii.
+fn czytaj_plik(p: &Value) -> Result<String, String> {
+    let sciezka = p["path"].as_str().ok_or("path")?;
+    let tekst = std::fs::read_to_string(sciezka).map_err(|e| format!("{sciezka}: {e}"))?;
+    let od = p["line"].as_u64().unwrap_or(1).max(1) as usize - 1;
+    let ile = p["limit"].as_u64().map(|l| l as usize);
+    if od == 0 && ile.is_none() {
+        return Ok(tekst);
+    }
+    let linie = tekst.split_inclusive('\n').skip(od);
+    Ok(match ile {
+        Some(n) => linie.take(n).collect(),
+        None => linie.collect(),
+    })
+}
+
+/// fs/write_text_file: tworzy plik (i katalogi), jeśli go nie ma.
+fn zapisz_plik(p: &Value) -> Result<(), String> {
+    let sciezka = Path::new(p["path"].as_str().ok_or("path")?);
+    if let Some(k) = sciezka.parent() {
+        std::fs::create_dir_all(k).map_err(|e| e.to_string())?;
+    }
+    std::fs::write(sciezka, p["content"].as_str().unwrap_or("")).map_err(|e| format!("{}: {e}", sciezka.display()))
+}
+
+/// Start rozmowy: initialize, potem wczytanie poprzedniej rozmowy (jeśli agent umie) albo nowa.
+/// Zwraca opis dla interfejsu: sessionId, modes, agentInfo, wczytana.
+pub fn rozpocznij(k: &Klient, wersja: &str, poprzednia: Option<&str>) -> Result<Value, Blad> {
+    let init = k.zadanie_czekaj(
+        "initialize",
+        json!({
+            "protocolVersion": 1,
+            // elicitation.form - umiemy pokazać pytania (formularz); bez tego Claude Code nie dostaje AskUserQuestion
+            "clientCapabilities": { "fs": { "readTextFile": true, "writeTextFile": true }, "terminal": false, "elicitation": { "form": {} } },
+            "clientInfo": { "name": "swarmdeck", "title": "SwarmDeck", "version": wersja },
+        }),
+        Duration::from_secs(60),
+    )?;
+    let cwd = k.katalog.to_string_lossy().to_string();
+    let laduje = init["agentCapabilities"]["loadSession"].as_bool().unwrap_or(false);
+    // agent przyjmuje obrazy w wiadomości (wklejone zrzuty ekranu)
+    let obrazy = init["agentCapabilities"]["promptCapabilities"]["image"].as_bool().unwrap_or(false);
+    if let (Some(s), true) = (poprzednia, laduje) {
+        // historia rozmowy przychodzi jako session/update przed odpowiedzią
+        if let Ok(r) = k.zadanie_czekaj("session/load", json!({ "sessionId": s, "cwd": cwd, "mcpServers": [] }), Duration::from_secs(120)) {
+            *k.sesja.lock().unwrap() = s.to_string();
+            return Ok(json!({ "sessionId": s, "modes": r["modes"], "configOptions": r["configOptions"], "agentInfo": init["agentInfo"], "obrazy": obrazy, "wczytana": true }));
+        }
+    }
+    let r = k.zadanie_czekaj("session/new", json!({ "cwd": cwd, "mcpServers": [] }), Duration::from_secs(120))?;
+    let s = r["sessionId"].as_str().ok_or_else(|| nasz("brak sessionId"))?.to_string();
+    *k.sesja.lock().unwrap() = s.clone();
+    Ok(json!({ "sessionId": s, "modes": r["modes"], "configOptions": r["configOptions"], "agentInfo": init["agentInfo"], "obrazy": obrazy, "wczytana": false }))
+}
+
+/// Wysyła wiadomość użytkownika; koniec tury (albo błąd) przychodzi jako zdarzenie - prompt trwa całą turę.
+pub fn wyslij(k: &Arc<Klient>, tresc: Value) {
+    let sesja = k.sesja.lock().unwrap().clone();
+    let rx = k.zadanie("session/prompt", json!({ "sessionId": sesja, "prompt": tresc }));
+    let k = k.clone();
+    std::thread::spawn(move || match rx.recv() {
+        Ok(Ok(r)) => k.zdarzenie(json!({ "typ": "koniec_tury", "stopReason": r["stopReason"] })),
+        Ok(Err(e)) => k.zdarzenie(json!({ "typ": "blad", "tekst": e.tekst })),
+        Err(_) => {}
+    });
+}
+
+#[cfg(test)]
+mod testy {
+    use super::*;
+
+    #[test]
+    fn wycinek_pliku_linia_i_limit() {
+        let k = std::env::temp_dir().join(format!("swarmdeck-acp-{}.txt", std::process::id()));
+        std::fs::write(&k, "a\nb\nc\nd\n").unwrap();
+        let p = |v: Value| czytaj_plik(&v).unwrap();
+        let s = k.to_string_lossy().to_string();
+        assert_eq!(p(json!({ "path": s })), "a\nb\nc\nd\n");
+        assert_eq!(p(json!({ "path": s, "line": 2, "limit": 2 })), "b\nc\n");
+        assert_eq!(p(json!({ "path": s, "line": 3 })), "c\nd\n");
+        let _ = std::fs::remove_file(&k);
+    }
+
+    /// Cała tura z udawanym agentem ACP (`swarmdeck-czat --udawany-acp`): start, wiadomość, prośba o zgodę,
+    /// zgoda, zapis pliku przez fs/write_text_file, koniec tury.
+    #[test]
+    fn tura_z_udawanym_agentem() {
+        let czat = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/debug").join(if cfg!(windows) { "swarmdeck-czat.exe" } else { "swarmdeck-czat" });
+        assert!(czat.exists(), "najpierw: cargo build -p swarmdeck-czat");
+        let katalog = std::env::temp_dir().join(format!("swarmdeck-acp-tura-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&katalog);
+        std::fs::create_dir_all(&katalog).unwrap();
+        std::fs::write(katalog.join("README.md"), "# Projekt\n").unwrap();
+        let (tx, rx) = mpsc::channel::<Value>();
+        let tx = Mutex::new(tx);
+        let k = Klient::uruchom(&czat, &["--udawany-acp".into()], &katalog, &[], Arc::new(move |v| {
+            let _ = tx.lock().unwrap().send(v);
+        }))
+        .unwrap();
+        let start = rozpocznij(&k, "test", None).unwrap();
+        assert!(start["sessionId"].as_str().is_some_and(|s| !s.is_empty()));
+        assert_eq!(start["modes"]["availableModes"].as_array().map(Vec::len), Some(3));
+        wyslij(&k, json!([{ "type": "text", "text": "dodaj plik" }]));
+        let mut rodzaje = vec![];
+        let czekaj = |rodzaje: &mut Vec<String>, typ: &str| -> Value {
+            loop {
+                let v = rx.recv_timeout(Duration::from_secs(10)).expect("brak zdarzenia");
+                let opis = v["update"]["sessionUpdate"].as_str().unwrap_or(v["typ"].as_str().unwrap_or("")).to_string();
+                rodzaje.push(opis);
+                if v["typ"] == typ {
+                    return v;
+                }
+            }
+        };
+        let z = czekaj(&mut rodzaje, "zgoda");
+        assert!(rodzaje.contains(&"tool_call".to_string()) && rodzaje.contains(&"plan".to_string()), "{rodzaje:?}");
+        let opcja = z["params"]["options"][0]["optionId"].as_str().unwrap().to_string();
+        k.zgoda(z["numer"].as_u64().unwrap(), Some(&opcja));
+        let koniec = czekaj(&mut rodzaje, "koniec_tury");
+        assert_eq!(koniec["stopReason"], "end_turn");
+        assert!(katalog.join("RABAT.md").exists(), "agent zapisał plik przez fs/write_text_file");
+        k.zakoncz();
+        let _ = std::fs::remove_dir_all(&katalog);
+    }
+}

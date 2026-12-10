@@ -18,6 +18,8 @@ pub struct Profil {
     pub odmowa: Option<String>,
     /// Agent zgłasza zdarzenia hookami (Claude Code) - SwarmDeck dokłada je przez `--settings`.
     pub hooki: bool,
+    /// Jak uruchomić tego agenta w panelu okienkowym (ACP); None = tylko terminal.
+    pub acp: Option<Acp>,
     /// Argumenty nowej sesji i wznowienia po ponownym uruchomieniu SwarmDecka; `{sesja}` = identyfikator
     /// rozmowy nadany przez SwarmDeck (UUID). Puste = agent startuje zawsze od nowa.
     #[serde(skip)]
@@ -35,6 +37,19 @@ pub struct Profil {
     pub zmienne: Vec<String>,
     /// Własny agent użytkownika (ekran Agenci) - dowolne polecenie.
     pub wlasny: bool,
+}
+
+/// Panel okienkowy: polecenie mówiące ACP (Agent Client Protocol) na stdin / stdout.
+#[derive(Clone, Serialize, Debug)]
+pub struct Acp {
+    pub polecenie: String,
+    pub argumenty: Vec<String>,
+    /// Agent z ekranu Agenci, który instaluje to polecenie (nakładka ACP); None = ten sam program co terminal.
+    pub nakladka: Option<String>,
+}
+
+fn acp(polecenie: &str, argumenty: &[&str], nakladka: Option<&str>) -> Option<Acp> {
+    Some(Acp { polecenie: polecenie.into(), argumenty: argumenty.iter().map(|a| a.to_string()).collect(), nakladka: nakladka.map(String::from) })
 }
 
 /// Zmiany profilu wbudowanego agenta z ekranu Agenci (brak pola = domyślne z kodu).
@@ -155,6 +170,7 @@ pub fn wszystkie(u: &UstawieniaAgentow) -> Vec<Profil> {
             zgoda: (!w.zgoda.is_empty()).then(|| w.zgoda.clone()),
             odmowa: (!w.odmowa.is_empty()).then(|| w.odmowa.clone()),
             hooki: false,
+            acp: None,
             nowa_sesja: vec![],
             wznowienie: vec![],
             wzorce_czeka: w.wzorce_czeka.clone(),
@@ -230,6 +246,7 @@ pub fn wbudowane() -> Vec<Profil> {
             odmowa: Some("\x1b".into()),
             // własny identyfikator rozmowy - po ponownym uruchomieniu każda sesja wraca do SWOJEJ rozmowy
             hooki: true,
+            acp: acp("claude-agent-acp", &[], Some("claude-acp")),
             nowa_sesja: s(&["--session-id", "{sesja}"]),
             wznowienie: s(&["--resume", "{sesja}"]),
             // okna dialogowe Claude Code (2.1.x, sprawdzone na żywo 2026-12-08): pytania o zgodę i zaufanie do katalogu
@@ -257,6 +274,7 @@ pub fn wbudowane() -> Vec<Profil> {
             zgoda: Some("y".into()),
             odmowa: Some("\x1b".into()),
             hooki: false,
+            acp: acp("codex-acp", &[], Some("codex-acp")),
             nowa_sesja: vec![],
             wznowienie: vec![],
             wzorce_czeka: s(&[r"(?i)would you like to (run|make|apply)", r"(?i)allow command\?", r"(?i)yes, proceed"]),
@@ -277,6 +295,7 @@ pub fn wbudowane() -> Vec<Profil> {
             zgoda: Some("1".into()),
             odmowa: Some("\x1b".into()),
             hooki: false,
+            acp: acp("gemini", &["--acp"], None),
             nowa_sesja: vec![],
             wznowienie: vec![],
             wzorce_czeka: s(&[r"(?i)allow execution", r"(?i)apply this change", r"(?i)waiting for user confirmation"]),
@@ -295,6 +314,7 @@ pub fn wbudowane() -> Vec<Profil> {
             zgoda: Some("1".into()),
             odmowa: Some("\x1b".into()),
             hooki: false,
+            acp: None,
             nowa_sesja: vec![],
             wznowienie: vec![],
             wzorce_czeka: s(&[r"(?i)allow execution", r"(?i)apply this change", r"(?i)waiting for user confirmation"]),
@@ -313,6 +333,7 @@ pub fn wbudowane() -> Vec<Profil> {
             zgoda: Some("1".into()),
             odmowa: Some("\x1b".into()),
             hooki: false,
+            acp: None,
             nowa_sesja: vec![],
             wznowienie: vec![],
             wzorce_czeka: s(&[r"(?i)do you want to", r"(?i)allow .* to run"]),
@@ -331,6 +352,7 @@ pub fn wbudowane() -> Vec<Profil> {
             zgoda: None,
             odmowa: None,
             hooki: false,
+            acp: None,
             nowa_sesja: vec![],
             wznowienie: vec![],
             wzorce_czeka: s(&[r"(?i)allow once", r"(?i)permission required"]),
@@ -349,6 +371,7 @@ pub fn wbudowane() -> Vec<Profil> {
             zgoda: None,
             odmowa: None,
             hooki: false,
+            acp: None,
             nowa_sesja: vec![],
             wznowienie: vec![],
             wzorce_czeka: vec![],
@@ -369,6 +392,7 @@ pub fn wbudowane() -> Vec<Profil> {
             zgoda: None,
             odmowa: None,
             hooki: false,
+            acp: None,
             nowa_sesja: vec![],
             wznowienie: vec![],
             wzorce_czeka: crate::ssh::wzorce_czeka(),
@@ -392,6 +416,7 @@ pub fn wbudowane() -> Vec<Profil> {
             zgoda: Some("1\r".into()),
             odmowa: Some("2\r".into()),
             hooki: false,
+            acp: None,
             nowa_sesja: vec![],
             wznowienie: vec![],
             wzorce_czeka: s(&[r"Zezwolić\? 1 = tak", r"Allow\? 1 = yes"]),
@@ -412,6 +437,7 @@ pub fn wbudowane() -> Vec<Profil> {
             zgoda: Some("1\r".into()),
             odmowa: Some("2\r".into()),
             hooki: false,
+            acp: acp(&program_czatu(), &["--udawany-acp"], None),
             nowa_sesja: vec![],
             wznowienie: vec![],
             wzorce_czeka: s(&[r"(?i)do you want to proceed"]),

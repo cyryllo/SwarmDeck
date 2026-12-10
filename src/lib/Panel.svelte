@@ -2,6 +2,7 @@
   import { deck, KOLORY_STANU, miejsceSesji } from "./deck.svelte";
   import TerminalDolny from "./TerminalDolny.svelte";
   import Szukaj from "./Szukaj.svelte";
+  import PanelOkienkowy from "./PanelOkienkowy.svelte";
   import { wepnij } from "./terminale";
   import { t } from "./i18n.svelte";
 
@@ -81,6 +82,9 @@
     >
       <span class="kropka" class:pulsuje={s.stan === "pracuje"} style:background={KOLORY_STANU[s.stan]}></span>
       <span class="nazwa">{s.nazwa}</span>
+      {#if s.okno}
+        <span class="rodzaj" title={t("Panel okienkowy - agent przez ACP")}><svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true"><path d="M3 5h18v14H3zM3 9h18" /></svg>{t(deck.profilSesji(s.id)?.nazwa ?? s.profil)}</span>
+      {/if}
       {#if s.model}<span class="model" title={t("Model")}>{s.model}</span>{/if}
       {#if s.dostep}
         <!-- przełączniki dostępu lokalnego modelu - zmiana działa od następnego kroku modelu -->
@@ -114,11 +118,17 @@
         class:wlaczona={deck.szukanie === s.id}
         aria-label={t("Szukaj w terminalu")}
         aria-pressed={deck.szukanie === s.id}
-        title={t("Szukaj w terminalu (Ctrl+Shift+F)")}
+        title={s.okno ? t("Szukaj w rozmowie (Ctrl+Shift+F)") : t("Szukaj w terminalu (Ctrl+Shift+F)")}
         onclick={() => deck.przelaczSzukanie(s.id)}
       >
         <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
       </button>
+      {#if deck.czyMozePrzelaczyc(s.id)}
+        <!-- ta sama rozmowa w drugim widoku (okno <-> terminal) -->
+        <button type="button" class="ikona" aria-label={s.okno ? t("Ta sama rozmowa w terminalu") : t("Ta sama rozmowa w oknie")} title={s.okno ? t("Ta sama rozmowa w terminalu") : t("Ta sama rozmowa w oknie")} onclick={() => deck.przelaczWidok(s.id)}>
+          <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d={s.okno ? "M4 5h16v14H4zM8 10l3 2-3 2M13 15h3" : "M3 5h18v14H3zM3 9h18"} /></svg>
+        </button>
+      {/if}
       <button
         type="button"
         class="ikona"
@@ -163,7 +173,11 @@
         onclick={zamknij}
       >{potwierdz ? t("Zakończyć?") : "✕"}</button>
     </div>
-    <div class="terminal" bind:this={kontener}></div>
+    {#if s.okno}
+      <PanelOkienkowy {s} />
+    {:else}
+      <div class="terminal" bind:this={kontener}></div>
+    {/if}
     {#if deck.szukanie === s.id}<Szukaj id={s.id} />{/if}
     {#if deck.terminalDolny[s.id]}<TerminalDolny {s} maly />{/if}
   </section>
@@ -228,6 +242,8 @@
     white-space: nowrap;
   }
   .dostep { display: flex; gap: 2px; }
+  .rodzaj { display: flex; align-items: center; gap: 4px; padding: 1px 6px; border-radius: 4px; background: #ffffff10; color: var(--tekst-2); font-size: 11px; white-space: nowrap; }
+  .rodzaj svg { fill: none; stroke: currentColor; stroke-width: 2; }
   .dostep-przycisk { width: 22px; height: 20px; display: grid; place-items: center; border-radius: 5px; border: 1px solid transparent; background: transparent; color: var(--szary-2); cursor: pointer; padding: 0; }
   .dostep-przycisk svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .dostep-przycisk.wlaczony { border-color: #3daee955; background: var(--akcent-tlo); color: var(--akcent-jasny); }

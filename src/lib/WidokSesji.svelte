@@ -6,6 +6,7 @@
   import Podglad from "./Podglad.svelte";
   import TerminalDolny from "./TerminalDolny.svelte";
   import Szukaj from "./Szukaj.svelte";
+  import PanelOkienkowy from "./PanelOkienkowy.svelte";
   import { deck, KOLORY_STANU, miejsceSesji } from "./deck.svelte";
   import { wepnij } from "./terminale";
   import { t } from "./i18n.svelte";
@@ -39,7 +40,7 @@
         class:wlaczony={deck.szukanie === s.id}
         aria-pressed={deck.szukanie === s.id}
         aria-label={t("Szukaj w terminalu")}
-        title={t("Szukaj w terminalu (Ctrl+Shift+F)")}
+        title={s.okno ? t("Szukaj w rozmowie (Ctrl+Shift+F)") : t("Szukaj w terminalu (Ctrl+Shift+F)")}
         onclick={() => deck.przelaczSzukanie(s.id)}
       ><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg></button>
       <button
@@ -58,7 +59,11 @@
       {/if}
       <span class="stan" style:color={KOLORY_STANU[s.stan]} style:border-color={KOLORY_STANU[s.stan] + "55"}>{t(s.zakonczona ? "zakończona" : s.stan)}</span>
     </div>
-    <div class="terminal" bind:this={kontener}></div>
+    {#if s.okno}
+      <PanelOkienkowy {s} />
+    {:else}
+      <div class="terminal" bind:this={kontener}></div>
+    {/if}
     {#if deck.szukanie === s.id}<Szukaj id={s.id} />{/if}
     {#if dolny}<TerminalDolny {s} />{/if}
     {#if s.stan === "czeka"}

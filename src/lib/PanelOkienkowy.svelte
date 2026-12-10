@@ -1,0 +1,545 @@
+<script lang="ts">
+  // Panel okienkowy: rozmowa z agentem przez ACP zamiast terminala (makieta: PanelOkienkowy.dc.html). Dymki, kroki
+  // agenta jako karty (klik rozwija wynik), plan, zmiany plików, prośby o zgodę; na dole pole wiadomości z „@” (pliki
+  // projektu) i „/” (polecenia agenta), tryb agenta, zajęty kontekst, Przerwij.
+  import { tick } from "svelte";
+  import DOMPurify from "dompurify";
+  import { marked } from "marked";
+  import { openUrl } from "@tauri-apps/plugin-opener";
+  import Pytania from "./Pytania.svelte";
+  import { zarejestrujRozmowe } from "./szukajOkno";
+  import { open } from "@tauri-apps/plugin-dialog";
+  import type { OpcjaAcp } from "./api";
+  import { api } from "./api";
+  import { deck, type Sesja } from "./deck.svelte";
+  import { rozmowa, roznice, type Element } from "./rozmowa.svelte";
+  import { t } from "./i18n.svelte";
+
+  let { s }: { s: Sesja } = $props();
+  const r = $derived(rozmowa(s.id));
+
+  let tekst = $state("");
+  let zalaczniki = $state<string[]>([]);
+  // obrazy do wiadomości (wklejone Ctrl+V albo wybrane z dysku), jeśli agent je przyjmuje
+  let obrazy = $state<{ typ: string; dane: string }[]>([]);
+  let wiecej = $state(false);
+  let lista: HTMLDivElement | undefined = $state();
+  let pole: HTMLTextAreaElement | undefined = $state();
+  let wDole = true;
+  let wysDolu = $state(90);
+
+  // podpowiedzi: „@” = pliki projektu, „/” na początku = polecenia agenta
+  let pliki = $state<string[] | null>(null);
+  let podpowiedzi = $state<{ rodzaj: "plik" | "polecenie"; slowo: string } | null>(null);
+  let wybrana = $state(0);
+
+  const IKONY: Record<string, string> = {
+    read: "M6 3h8l4 4v14H6zM14 3v4h4",
+    edit: "M4 20h4L19 9l-4-4L4 16zM14 6l4 4",
+    delete: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13",
+    move: "M4 12h16M14 6l6 6-6 6",
+    search: "M10 4a6 6 0 1 0 0 12a6 6 0 1 0 0-12zM20 20l-5.6-5.6",
+    execute: "M4 5h16v14H4zM8 10l3 2-3 2M13 15h3",
+    fetch: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18",
+    think: "M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3z",
+    other: "M12 8v8M8 12h8",
+  };
+  const STATUS: Record<string, [string, string]> = {
+    pending: ["…", "szary"],
+    in_progress: ["●", "niebieski"],
+    completed: ["✓", "zielony"],
+    failed: ["✕", "czerwony"],
+  };
+
+  /** Ścieżka w projekcie zamiast pełnej (krócej w kartach). */
+  function krotko(p: string) {
+    const k = s.katalog.replace(/[\\/]+$/, "");
+    return p.startsWith(k + "/") || p.startsWith(k + "\\") ? p.slice(k.length + 1) : p;
+  }
+
+  // nowa treść - przewiń na dół, jeśli użytkownik był na dole (czyta starsze - nie przeszkadzamy)
+  $effect(() => {
+    void r?.elementy.length;
+    void (r?.elementy.at(-1) as { tekst?: string } | undefined)?.tekst;
+    if (!lista || !wDole) return;
+    tick().then(() => lista && (lista.scrollTop = lista.scrollHeight));
+  });
+
+  function przewinieto() {
+    if (lista) wDole = lista.scrollHeight - lista.scrollTop - lista.clientHeight < 40;
+  }
+
+  const dopasowane = $derived.by(() => {
+    if (!podpowiedzi) return [];
+    const q = podpowiedzi.slowo.toLowerCase();
+    if (podpowiedzi.rodzaj === "polecenie") {
+      return (r?.polecenia ?? []).filter((c) => c.nazwa.toLowerCase().startsWith(q)).slice(0, 8).map((c) => ({ wartosc: c.nazwa, opis: c.opis }));
+    }
+    return (pliki ?? []).filter((p) => p.toLowerCase().includes(q)).slice(0, 8).map((p) => ({ wartosc: p, opis: "" }));
+  });
+
+  async function sprawdzPodpowiedzi() {
+    const przed = tekst.slice(0, pole?.selectionStart ?? tekst.length);
+    const malpa = przed.match(/(?:^|\s)@([^\s@]*)$/);
+    const ukosnik = przed.match(/^\/(\S*)$/);
+    if (malpa) {
+      podpowiedzi = { rodzaj: "plik", slowo: malpa[1] };
+      if (pliki === null) pliki = await api.plikiProjektu(s.katalog).catch(() => []);
+    } else if (ukosnik && r?.polecenia.length) podpowiedzi = { rodzaj: "polecenie", slowo: ukosnik[1] };
+    else podpowiedzi = null;
+    wybrana = 0;
+  }
+
+  function wybierz(wartosc: string) {
+    if (!podpowiedzi) return;
+    const kursor = pole?.selectionStart ?? tekst.length;
+    const przed = tekst.slice(0, kursor);
+    if (podpowiedzi.rodzaj === "plik") {
+      if (!zalaczniki.includes(wartosc)) zalaczniki = [...zalaczniki, wartosc];
+      tekst = przed.replace(/@[^\s@]*$/, "") + tekst.slice(kursor);
+    } else tekst = `/${wartosc} ` + tekst.slice(kursor);
+    podpowiedzi = null;
+    pole?.focus();
+  }
+
+  async function przyciskMalpy() {
+    if (podpowiedzi?.rodzaj === "plik") return (podpowiedzi = null);
+    podpowiedzi = { rodzaj: "plik", slowo: "" };
+    if (pliki === null) pliki = await api.plikiProjektu(s.katalog).catch(() => []);
+  }
+
+  function wyslij() {
+    if (!r || r.startuje || s.zakonczona || (!tekst.trim() && !zalaczniki.length && !obrazy.length)) return;
+    deck.wyslijOkno(s.id, tekst, zalaczniki, obrazy);
+    tekst = "";
+    zalaczniki = [];
+    obrazy = [];
+    podpowiedzi = null;
+    wDole = true;
+  }
+
+  function klawisz(e: KeyboardEvent) {
+    if (podpowiedzi && dopasowane.length) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        wybrana = (wybrana + (e.key === "ArrowDown" ? 1 : dopasowane.length - 1)) % dopasowane.length;
+        return;
+      }
+      if (e.key === "Enter" || e.key === "Tab") {
+        e.preventDefault();
+        wybierz(dopasowane[wybrana].wartosc);
+        return;
+      }
+    }
+    if (e.key === "Escape") {
+      e.preventDefault();
+      if (podpowiedzi) podpowiedzi = null;
+      else if (r?.pracuje) api.acpPrzerwij(s.id).catch(() => {});
+      return;
+    }
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      wyslij();
+    }
+  }
+
+  // pole rośnie z tekstem (do ~6 linii)
+  $effect(() => {
+    void tekst;
+    if (!pole) return;
+    pole.style.height = "auto";
+    pole.style.height = Math.min(pole.scrollHeight, 130) + "px";
+  });
+
+  function etykietaOpcji(o: { nazwa: string; rodzaj: string }) {
+    return { allow_once: t("Zezwól"), allow_always: t("Zawsze w tej sesji"), reject_once: t("Odrzuć"), reject_always: t("Nigdy") }[o.rodzaj] ?? o.nazwa;
+  }
+
+  // pasek szukania (lupa, Ctrl+Shift+F) szuka w tej rozmowie
+  let warstwa: HTMLDivElement | undefined = $state();
+  $effect(() => {
+    if (lista && warstwa) return zarejestrujRozmowe(s.id, lista, warstwa);
+  });
+
+  // pytania agenta czekające na odpowiedź - okno przyklejone nad polem wiadomości
+  const pytania = $derived(r?.elementy.find((e) => e.typ === "pytania"));
+
+  /** Markdown odpowiedzi agenta: sformatowany i oczyszczony (tekst modelu nie może sterować programem). */
+  function md(tekst: string) {
+    return DOMPurify.sanitize(marked.parse(tekst, { async: false, breaks: true, gfm: true }) as string);
+  }
+
+  // linki w odpowiedziach: WWW - przeglądarka, ścieżka pliku - podgląd SwarmDecka (nigdy nawigacja okna programu)
+  function klikLinku(e: MouseEvent) {
+    const a = (e.target as HTMLElement).closest("a");
+    if (!a) return;
+    e.preventDefault();
+    const href = a.getAttribute("href") ?? "";
+    if (/^(https?|mailto):/i.test(href)) openUrl(href).catch(() => {});
+    else if (href && !href.startsWith("#")) {
+      const sciezka = decodeURIComponent(href.replace(/^file:\/\/[^/]*/i, ""));
+      deck.otworzPlik(/^([a-z]:)?[\\/]/i.test(sciezka) ? sciezka : `${s.katalog.replace(/[\\/]+$/, "")}/${sciezka}`);
+    }
+  }
+
+  // --- obrazy: wklejenie ze schowka (zrzut ekranu) albo plik z dysku
+  function wklejanie(e: ClipboardEvent) {
+    if (!r?.obrazy) return;
+    const pliki = [...(e.clipboardData?.items ?? [])].filter((i) => i.type.startsWith("image/")).map((i) => i.getAsFile()).filter((f): f is File => !!f);
+    if (!pliki.length) return;
+    e.preventDefault();
+    for (const f of pliki) {
+      const czytnik = new FileReader();
+      czytnik.onload = () => {
+        const [naglowek, dane] = String(czytnik.result).split(",", 2);
+        obrazy = [...obrazy, { typ: naglowek.slice(5).replace(";base64", "") || f.type, dane }];
+      };
+      czytnik.readAsDataURL(f);
+    }
+  }
+
+  async function wybierzObraz() {
+    const wybrane = await open({ multiple: true, title: t("Obraz do wiadomości"), filters: [{ name: t("Obrazy"), extensions: ["png", "jpg", "jpeg", "gif", "webp"] }] });
+    for (const sciezka of Array.isArray(wybrane) ? wybrane : wybrane ? [wybrane] : []) {
+      try {
+        const [typ, dane] = await api.obrazBase64(sciezka);
+        obrazy = [...obrazy, { typ, dane }];
+      } catch (e) {
+        r?.info(String(e), "blad");
+      }
+    }
+  }
+
+  // --- opcje sesji od agenta: model, myślenie, tryb na wierzchu; reszta pod „⋯”
+  const GLOWNE = ["model", "thought_level", "mode"];
+  const opcjeGlowne = $derived((r?.opcje ?? []).filter((o) => GLOWNE.includes(o.category ?? "")).sort((a, b) => GLOWNE.indexOf(a.category ?? "") - GLOWNE.indexOf(b.category ?? "")));
+  const opcjeReszta = $derived((r?.opcje ?? []).filter((o) => !GLOWNE.includes(o.category ?? "")));
+  const ETYKIETY: Record<string, () => string> = { model: () => t("Model"), thought_level: () => t("Myślenie"), mode: () => t("Tryb") };
+
+  /** Nazwa wybranej wartości (krótko): „Default (recommended)” z opisem „Opus 5.5” -> „Domyślny (Opus 5.5)”. */
+  function nazwaWyboru(o: OpcjaAcp) {
+    const w = listaOpcji(o).find((x) => x.value === String(o.currentValue));
+    if (!w) return String(o.currentValue);
+    return w.value === "default" && w.description ? t("Domyślny ({nazwa})", { nazwa: w.description }) : w.name;
+  }
+
+  // kontekst rozmowy: ile zostało (tokeny i koszt w dymku)
+  const zostalo = $derived(r?.kontekst !== null && r?.kontekst !== undefined ? Math.max(0, 100 - r.kontekst) : null);
+  const tys = (n: number) => (n >= 1000 ? `${Math.round(n / 1000)} ${t("tys.")}` : String(n));
+  const dymekKontekstu = $derived(
+    r?.uzycie
+      ? t("Zajęte {uzyte} z {rozmiar} tokenów kontekstu.", { uzyte: tys(r.uzycie.uzyte), rozmiar: tys(r.uzycie.rozmiar) }) +
+          (r.uzycie.koszt !== null ? " " + t("Koszt rozmowy: {koszt} $ (przy planie Pro / Max to tylko szacunek).", { koszt: r.uzycie.koszt.toFixed(2) }) : "") +
+          " " + t("Gdy kontekst się kończy, agent skraca rozmowę (/compact).")
+      : "",
+  );
+
+  function listaOpcji(o: OpcjaAcp) {
+    return (o.options ?? []).flatMap((x) => ("group" in x ? x.options : [x]));
+  }
+
+  async function zmienOpcje(o: OpcjaAcp, wartosc: string | boolean) {
+    try {
+      const nowe = await api.acpOpcja(s.id, o.id, wartosc);
+      // agent zwykle oddaje wszystkie opcje (wybór modelu zmienia np. dostępne poziomy myślenia); pusto - tylko ta
+      if (r && Array.isArray(nowe) && nowe.length) r.opcje = nowe;
+      else o.currentValue = wartosc;
+    } catch (e) {
+      r?.info(String(e), "blad");
+    }
+  }
+
+  function krokOtwieralny(e: Extract<Element, { typ: "krok" }>) {
+    return !!e.tekst || e.diffy.length > 0;
+  }
+</script>
+
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="okno" onpointerdown={() => deck.aktywuj(s.id)}>
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <div class="rozmowa" bind:this={lista} onscroll={przewinieto} onclick={klikLinku}>
+    <!-- podświetlenia szukania (rysuje je szukajOkno.ts) -->
+    <div class="warstwa" bind:this={warstwa} aria-hidden="true"></div>
+    {#if r?.startuje}
+      <div class="info">{t("Uruchamiam agenta…")}</div>
+    {/if}
+    {#each r?.elementy ?? [] as e, i (i)}
+      {#if e.typ === "ty"}
+        <div class="ty">
+          {#if e.tekst}<div class="dymek">{e.tekst}</div>{/if}
+          {#if e.obrazy?.length}<span class="miniatury">{#each e.obrazy as o, j (j)}<img src={o} alt={t("Obraz {n}", { n: j + 1 })} />{/each}</span>{/if}
+          {#if e.pliki.length}<span class="pliki">{e.pliki.map((p) => "@" + p).join(" ")}</span>{/if}
+        </div>
+      {:else if e.typ === "tekst"}
+        {#if e.tekst.trim()}
+          {#if e.mysl}<div class="tekst mysl">{e.tekst.trim()}</div>
+          {:else}<div class="tekst md">{@html md(e.tekst.trim())}</div>{/if}
+        {/if}
+      {:else if e.typ === "krok"}
+        {@const st = STATUS[e.status] ?? STATUS.pending}
+        <div class="karta">
+          <button type="button" class="krok" disabled={!krokOtwieralny(e)} title={krokOtwieralny(e) ? t("Klik - pokaż / schowaj szczegóły") : ""} onclick={() => (e.otwarty = !e.otwarty)}>
+            <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d={IKONY[e.rodzaj] ?? IKONY.other} /></svg>
+            <span class="tytul">{e.tytul}</span>
+            {#if e.sciezka && !e.tytul.includes(krotko(e.sciezka))}<span class="sciezka">{krotko(e.sciezka)}</span>{/if}
+            <span class="status {st[1]}" class:pulsuje={e.status === "in_progress"}>{st[0]}</span>
+            {#if krokOtwieralny(e)}<span class="strzalka">{e.otwarty ? "▾" : "▸"}</span>{/if}
+          </button>
+          {#if e.otwarty}
+            {#each e.diffy as d, j (j)}
+              <div class="diff">
+                <div class="diff-gora">
+                  <span class="sciezka">{krotko(d.sciezka)}</span>
+                  {#if d.stary === null}<span class="nowy">{t("nowy plik")}</span>{/if}
+                  <button type="button" class="maly" title={t("Otwórz plik w podglądzie")} onclick={() => deck.otworzPlik(d.sciezka)}>{t("Podgląd")}</button>
+                </div>
+                <div class="linie">
+                  {#each roznice(d.stary, d.nowy) as [znak, l], k (k)}<div class="linia" class:plus={znak === "+"} class:minus={znak === "-"}>{znak} {l}</div>{/each}
+                </div>
+              </div>
+            {/each}
+            {#if e.tekst}<pre class="wynik">{e.tekst}</pre>{/if}
+          {/if}
+        </div>
+      {:else if e.typ === "plan"}
+        <div class="karta plan">
+          <span class="naglowek">{t("Plan agenta")}</span>
+          {#each e.punkty as p, j (j)}
+            <span class="punkt {p.status}"><span class="znak"></span>{p.tresc}</span>
+          {/each}
+        </div>
+      {:else if e.typ === "zgoda"}
+        <div class="zgoda">
+          <span>{t("Agent prosi o zgodę: {co}", { co: e.tytul })}</span>
+          <div class="przyciski">
+            {#each e.opcje as o (o.id)}
+              <button type="button" class={o.rodzaj} onclick={() => deck.zgodaOkno(s.id, e.numer, o)}>{etykietaOpcji(o)}</button>
+            {/each}
+          </div>
+        </div>
+      {:else if e.typ === "pytania"}
+        <div class="info czeka">? {t("Agent zadaje pytania - odpowiedz poniżej.")}</div>
+      {:else if e.typ === "info"}
+        <div class="info {e.rodzaj}">{e.tekst}</div>
+      {/if}
+    {/each}
+    {#if r?.pracuje && r.zgoda === null}
+      <div class="info niebieski">● {t("Agent pracuje…")}</div>
+    {/if}
+  </div>
+
+  {#if pytania?.typ === "pytania"}
+    {#key pytania.numer}<Pytania id={s.id} numer={pytania.numer} pytania={pytania.pytania} />{/key}
+  {/if}
+
+  {#if podpowiedzi && (dopasowane.length || podpowiedzi.rodzaj === "plik")}
+    <div class="podpowiedzi" style:bottom="{wysDolu + 4}px" role="listbox" aria-label={podpowiedzi.rodzaj === "plik" ? t("Dołącz plik") : t("Polecenia agenta")}>
+      {#each dopasowane as d, j (d.wartosc)}
+        <button type="button" role="option" aria-selected={j === wybrana} class:wybrana={j === wybrana} onmousedown={(ev) => (ev.preventDefault(), wybierz(d.wartosc))}>
+          <span class="wartosc">{podpowiedzi.rodzaj === "polecenie" ? "/" : ""}{d.wartosc}</span>{#if d.opis}<span class="opis">{d.opis}</span>{/if}
+        </button>
+      {:else}
+        <span class="pusto">{pliki === null ? t("Wczytuję pliki…") : t("Brak pasujących plików")}</span>
+      {/each}
+    </div>
+  {/if}
+
+  <div class="dol" bind:clientHeight={wysDolu}>
+    {#if zalaczniki.length || obrazy.length}
+      <div class="zalaczniki">
+        {#each obrazy as o, j (j)}
+          <span class="obraz"><img src="data:{o.typ};base64,{o.dane}" alt={t("Obraz {n}", { n: j + 1 })} /><button type="button" aria-label={t("Usuń załącznik")} onclick={() => (obrazy = obrazy.filter((_, k) => k !== j))}>✕</button></span>
+        {/each}
+        {#each zalaczniki as z (z)}
+          <span class="zalacznik">@{z}<button type="button" aria-label={t("Usuń załącznik")} onclick={() => (zalaczniki = zalaczniki.filter((x) => x !== z))}>✕</button></span>
+        {/each}
+      </div>
+    {/if}
+    <div class="pole">
+      <textarea
+        bind:this={pole}
+        bind:value={tekst}
+        rows="1"
+        spellcheck="false"
+        disabled={s.zakonczona}
+        placeholder={s.zakonczona ? t("Sesja zakończona - uruchom ją ponownie w nagłówku") : t("Napisz do agenta… (@ - plik, / - polecenia agenta)")}
+        aria-label={t("Wiadomość do agenta")}
+        oninput={sprawdzPodpowiedzi}
+        onkeydown={klawisz}
+        onpaste={wklejanie}
+        onfocus={() => deck.aktywuj(s.id)}
+      ></textarea>
+      {#if r?.pracuje}
+        <button type="button" class="przerwij" title={t("Przerwij pracę agenta (Esc)")} onclick={() => api.acpPrzerwij(s.id).catch(() => {})}>{t("Przerwij")}</button>
+      {/if}
+      <button type="button" class="wyslij" aria-label={t("Wyślij")} title={t("Wyślij (Enter, nowa linia: Shift+Enter)")} disabled={!r || r.startuje || s.zakonczona} onclick={wyslij}>
+        <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" /></svg>
+      </button>
+    </div>
+    <div class="opcje">
+      <button type="button" class="maly" class:wlaczony={podpowiedzi?.rodzaj === "plik"} title={t("Dołącz plik z projektu")} onclick={przyciskMalpy}>@ {t("plik")}</button>
+      {#if r?.obrazy}
+        <button type="button" class="maly" title={t("Dołącz obraz z dysku (albo wklej zrzut ekranu Ctrl+V)")} onclick={wybierzObraz}>+ {t("obraz")}</button>
+      {/if}
+      {#each opcjeGlowne as o (o.id)}
+        <label class="tryb" title={o.description ?? o.name}>
+          <span>{(ETYKIETY[o.category ?? ""] ?? (() => o.name))()}:</span>
+          {#if o.type === "boolean"}
+            <input type="checkbox" checked={o.currentValue === true} onchange={(ev) => zmienOpcje(o, ev.currentTarget.checked)} />
+          {:else}
+            <span class="wybor">{nazwaWyboru(o)}<span class="strzalka">▾</span>
+              <select value={String(o.currentValue)} onchange={(ev) => zmienOpcje(o, ev.currentTarget.value)}>
+                {#each listaOpcji(o) as w (w.value)}<option value={w.value} title={w.description ?? ""}>{w.name}{w.description && w.value !== "default" ? "" : w.description ? ` (${w.description})` : ""}</option>{/each}
+              </select>
+            </span>
+          {/if}
+        </label>
+      {/each}
+      {#if r && r.tryby.length && !(r.opcje ?? []).some((o) => o.category === "mode")}
+        <label class="tryb" title={t("Tryb agenta - kiedy pyta o zgodę")}>
+          <span>{t("Tryb")}:</span>
+          <span class="wybor">{r.tryby.find((m) => m.id === r?.tryb)?.nazwa ?? r.tryb}<span class="strzalka">▾</span>
+            <select value={r.tryb} onchange={(ev) => api.acpTryb(s.id, ev.currentTarget.value).then(() => r && (r.tryb = (ev.target as HTMLSelectElement).value)).catch(() => {})}>
+              {#each r.tryby as m (m.id)}<option value={m.id} title={m.opis}>{m.nazwa}</option>{/each}
+            </select>
+          </span>
+        </label>
+      {/if}
+      {#if opcjeReszta.length}
+        <button type="button" class="maly" class:wlaczony={wiecej} title={t("Więcej ustawień agenta")} onclick={() => (wiecej = !wiecej)}>⋯</button>
+      {/if}
+      <span class="odstep"></span>
+      {#if zostalo !== null}
+        <span class="kontekst" class:malo={zostalo < 20} class:krytycznie={zostalo < 10} title={dymekKontekstu}>
+          <span class="pasek"><span style:width="{100 - zostalo}%"></span></span>{t("zostało {n}%", { n: zostalo })}
+        </span>
+      {/if}
+    </div>
+    {#if wiecej && opcjeReszta.length}
+      <div class="opcje reszta">
+        {#each opcjeReszta as o (o.id)}
+          <label class="tryb" title={o.description ?? o.name}>
+            <span>{o.name}:</span>
+            {#if o.type === "boolean"}
+              <input type="checkbox" checked={o.currentValue === true} onchange={(ev) => zmienOpcje(o, ev.currentTarget.checked)} />
+            {:else}
+              <span class="wybor">{nazwaWyboru(o)}<span class="strzalka">▾</span>
+                <select value={String(o.currentValue)} onchange={(ev) => zmienOpcje(o, ev.currentTarget.value)}>
+                  {#each listaOpcji(o) as w (w.value)}<option value={w.value} title={w.description ?? ""}>{w.name}</option>{/each}
+                </select>
+              </span>
+            {/if}
+          </label>
+        {/each}
+      </div>
+    {/if}
+  </div>
+</div>
+
+<style>
+  .okno { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; background: #15181b; }
+  .warstwa { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 2; }
+  .warstwa :global(.trafienie) { position: absolute; border-radius: 2px; background: #f0b45355; }
+  .warstwa :global(.trafienie.biezace) { background: #f0b45399; outline: 1px solid var(--bursztyn); }
+  .rozmowa { position: relative; flex: 1; min-height: 0; overflow: auto; padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.55; }
+  .ty { align-self: flex-end; max-width: 78%; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+  .dymek { padding: 8px 12px; border-radius: 12px 12px 3px 12px; background: var(--akcent-tlo); border: 1px solid #2b5876; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .pliki { color: var(--szary); font-family: var(--mono); font-size: 11px; overflow-wrap: anywhere; }
+  .tekst { color: #d5dadf; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+  .tekst.md { white-space: normal; }
+  .md :global(p) { margin: 0 0 6px; }
+  .md :global(p:last-child) { margin-bottom: 0; }
+  .md :global(h1), .md :global(h2), .md :global(h3), .md :global(h4) { margin: 8px 0 4px; font-size: 13.5px; }
+  .md :global(ul), .md :global(ol) { margin: 2px 0 6px; padding-left: 20px; }
+  .md :global(li) { margin: 1px 0; }
+  .md :global(code) { padding: 1px 4px; border-radius: 4px; background: #ffffff12; font-family: var(--mono); font-size: 12px; }
+  .md :global(pre) { margin: 4px 0 8px; padding: 8px 10px; border-radius: 6px; background: #0f1114; overflow: auto; }
+  .md :global(pre code) { padding: 0; background: none; }
+  .md :global(a) { color: var(--akcent-jasny); }
+  .md :global(table) { border-collapse: collapse; margin: 4px 0 8px; font-size: 12.5px; }
+  .md :global(th), .md :global(td) { border: 1px solid #353b43; padding: 3px 8px; text-align: left; }
+  .md :global(blockquote) { margin: 4px 0; padding-left: 10px; border-left: 3px solid #353b43; color: var(--tekst-2); }
+  .tekst.mysl { color: var(--szary); font-size: 12px; font-style: italic; max-height: 4.8em; overflow: hidden; }
+  .karta { border-radius: 8px; border: 1px solid #2c3138; background: var(--tlo); min-width: 0; }
+  .krok { width: 100%; display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 4px 10px; border: none; background: transparent; color: #c9cfd6; font-size: 12.5px; text-align: left; cursor: pointer; }
+  .krok:disabled { cursor: default; }
+  .krok svg { flex: none; fill: none; stroke: var(--szary); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .tytul { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sciezka { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-size: 11.5px; color: var(--tekst-2); }
+  .krok .tytul + .status { margin-left: auto; }
+  .status { flex: none; font-size: 11.5px; }
+  .status.zielony { color: var(--zielony); }
+  .status.niebieski { color: var(--akcent); }
+  .status.czerwony { color: #f47c84; }
+  .status.szary { color: var(--szary); }
+  .pulsuje { animation: puls 1.2s ease-in-out infinite; }
+  @keyframes puls { 50% { opacity: 0.35; } }
+  .strzalka { flex: none; width: 10px; color: var(--szary-2); font-size: 10px; }
+  .wynik { margin: 0 10px 10px; padding: 8px 10px; border-radius: 6px; background: #0f1114; font-family: var(--mono); font-size: 11.5px; line-height: 1.6; color: #c9cfd6; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 260px; overflow: auto; user-select: text; }
+  .diff { margin: 0 10px 10px; border-radius: 6px; border: 1px solid #2c3138; overflow: hidden; }
+  .diff-gora { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 6px 0 10px; border-bottom: 1px solid #2c3138; }
+  .nowy { color: var(--zielony); font-size: 11px; }
+  .linie { padding: 4px 0; font-family: var(--mono); font-size: 11.5px; line-height: 1.6; max-height: 320px; overflow: auto; background: #0f1114; user-select: text; }
+  .linia { padding: 0 10px; white-space: pre; color: var(--szary); }
+  .linia.plus { color: var(--zielony); background: #5fd38d14; }
+  .linia.minus { color: #f47c84; background: #f47c8414; }
+  .plan { padding: 8px 12px; display: flex; flex-direction: column; gap: 3px; }
+  .plan .naglowek { color: var(--szary); font-size: 11.5px; font-weight: 600; }
+  .punkt { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--tekst-2); }
+  .punkt .znak { width: 10px; height: 10px; border-radius: 5px; flex: none; box-sizing: border-box; border: 1.5px solid var(--szary-2); }
+  .punkt.in_progress { color: var(--tekst); }
+  .punkt.in_progress .znak { border: 2px solid var(--akcent); }
+  .punkt.completed { color: var(--szary); text-decoration: line-through; }
+  .punkt.completed .znak { border: none; background: var(--zielony); }
+  .zgoda { padding: 10px 12px; border-radius: 8px; border: 1px solid #8a6a33; background: #2a2620; display: flex; flex-direction: column; gap: 8px; color: #f0d29a; overflow-wrap: anywhere; }
+  .przyciski { display: flex; flex-wrap: wrap; gap: 6px; }
+  .przyciski button { height: 28px; padding: 0 12px; border-radius: 6px; font-size: 12px; cursor: pointer; border: 1px solid #8a6a33; background: transparent; color: #f0d29a; }
+  .przyciski .allow_once { border: none; background: var(--bursztyn); color: #241a08; font-weight: 700; }
+  .przyciski .reject_once, .przyciski .reject_always { border-color: #6b3a3f; color: #f47c84; }
+  .info { font-size: 12px; color: var(--szary); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .info.ok { color: var(--zielony); }
+  .info.nie, .info.blad { color: #f47c84; }
+  .info.niebieski { color: var(--akcent); }
+  .info.czeka { color: var(--bursztyn); }
+  .podpowiedzi { position: absolute; left: 12px; right: 12px; max-width: 420px; max-height: 240px; overflow: auto; padding: 4px; border-radius: 8px; border: 1px solid var(--ramka-jasna); background: var(--karta); box-shadow: 0 10px 30px #0009; display: flex; flex-direction: column; z-index: 3; }
+  .podpowiedzi button { display: flex; align-items: center; gap: 10px; min-height: 26px; padding: 0 8px; border: none; border-radius: 5px; background: transparent; color: #c9cfd6; text-align: left; cursor: pointer; }
+  .podpowiedzi button.wybrana, .podpowiedzi button:hover { background: #ffffff10; }
+  .wartosc { font-family: var(--mono); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .podpowiedzi .opis { color: var(--szary); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pusto { color: var(--szary); font-size: 12px; padding: 4px 8px; }
+  .dol { flex: none; padding: 8px 10px 10px; border-top: 1px solid #2c3138; background: var(--tlo); display: flex; flex-direction: column; gap: 6px; }
+  .zalaczniki { display: flex; flex-wrap: wrap; gap: 4px; }
+  .zalacznik { display: flex; align-items: center; gap: 4px; height: 22px; padding: 0 4px 0 8px; border-radius: 5px; background: #ffffff10; font-family: var(--mono); font-size: 11.5px; color: #c9cfd6; }
+  .zalacznik button { width: 16px; height: 16px; border: none; background: transparent; color: var(--szary); font-size: 10px; cursor: pointer; }
+  .pole { display: flex; align-items: flex-end; gap: 6px; padding: 4px 4px 4px 10px; border-radius: 8px; border: 1px solid var(--ramka-jasna); background: #15181b; }
+  .pole:focus-within { border-color: var(--akcent); }
+  textarea { flex: 1; min-width: 0; min-height: 28px; max-height: 130px; padding: 5px 0; border: none; outline: none; resize: none; background: transparent; color: var(--tekst); font-family: inherit; font-size: 13px; line-height: 1.4; }
+  .wyslij { width: 30px; height: 28px; flex: none; border-radius: 6px; border: none; background: var(--akcent); color: #0b1a24; display: grid; place-items: center; cursor: pointer; }
+  .wyslij:disabled { opacity: 0.4; cursor: default; }
+  .wyslij svg { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .przerwij { height: 28px; flex: none; padding: 0 12px; border-radius: 6px; border: 1px solid #6b3a3f; background: transparent; color: #f47c84; font-size: 12px; cursor: pointer; }
+  .opcje { display: flex; align-items: center; gap: 6px; font-size: 11.5px; flex-wrap: wrap; }
+  .opcje.reszta { padding-top: 2px; }
+  .wybor { position: relative; display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 6px 0 8px; border-radius: 5px; border: 1px solid var(--ramka-jasna); background: var(--karta); color: #c9cfd6; white-space: nowrap; }
+  .wybor:hover { border-color: var(--szary); }
+  .wybor:focus-within { border-color: var(--akcent); }
+  .strzalka { color: var(--szary); font-size: 9px; }
+  .wybor select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: none; }
+  .kontekst { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; cursor: help; }
+  .kontekst .pasek { width: 40px; height: 5px; border-radius: 3px; background: #ffffff14; overflow: hidden; }
+  .kontekst .pasek span { display: block; height: 100%; background: var(--akcent); }
+  .kontekst.malo { color: var(--bursztyn); }
+  .kontekst.malo .pasek span { background: var(--bursztyn); }
+  .kontekst.krytycznie { color: #f47c84; }
+  .kontekst.krytycznie .pasek span { background: #f47c84; }
+  .miniatury { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+  .miniatury img { max-width: 160px; max-height: 110px; border-radius: 6px; border: 1px solid #2b5876; }
+  .obraz { position: relative; display: block; }
+  .obraz img { height: 44px; border-radius: 5px; border: 1px solid var(--ramka-jasna); display: block; }
+  .obraz button { position: absolute; top: -5px; right: -5px; width: 16px; height: 16px; padding: 0; border-radius: 8px; border: none; background: #000c; color: var(--tekst); font-size: 9px; cursor: pointer; }
+  .maly { height: 22px; padding: 0 8px; border-radius: 5px; border: 1px solid var(--ramka-jasna); background: var(--karta); color: #c9cfd6; font-size: 11.5px; cursor: pointer; flex: none; }
+  .maly.wlaczony { border-color: var(--akcent); background: var(--akcent-tlo); color: var(--akcent-jasny); }
+  .tryb { display: flex; align-items: center; gap: 4px; color: var(--szary); }
+  .odstep { flex: 1; }
+  .kontekst { color: var(--szary); }
+</style>

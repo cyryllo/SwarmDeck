@@ -36,6 +36,9 @@ pub const KATALOG: &[Agent] = &[
     Agent { id: "qwen", nazwa: "Qwen Code", opis_pl: "Agent Qwen, działa też na modelach lokalnych", opis_en: "Qwen's agent, also works with local models", program: "qwen", metoda: Metoda::Npm, paczka: "@qwen-code/qwen-code" },
     Agent { id: "copilot", nazwa: "GitHub Copilot CLI", opis_pl: "Agent GitHub - wymaga konta z Copilotem", opis_en: "GitHub's agent - needs an account with Copilot", program: "copilot", metoda: Metoda::Npm, paczka: "@github/copilot" },
     Agent { id: "opencode", nazwa: "OpenCode", opis_pl: "Otwarty agent, wielu dostawców modeli", opis_en: "Open agent, many model providers", program: "opencode", metoda: Metoda::Npm, paczka: "@opencode/cli" },
+    // nakładki ACP - panel okienkowy (rozmowa zamiast terminala) dla agentów, które nie mówią ACP same
+    Agent { id: "claude-acp", nazwa: "Claude Code (ACP)", opis_pl: "Nakładka do panelu okienkowego; korzysta z zainstalowanego Claude Code", opis_en: "Add-on for the window panel; uses the installed Claude Code", program: "claude-agent-acp", metoda: Metoda::Npm, paczka: "@agentclientprotocol/claude-agent-acp" },
+    Agent { id: "codex-acp", nazwa: "Codex (ACP)", opis_pl: "Nakładka do panelu okienkowego (zawiera własnego Codexa)", opis_en: "Add-on for the window panel (comes with its own Codex)", program: "codex-acp", metoda: Metoda::Npm, paczka: "@agentclientprotocol/codex-acp" },
 ];
 
 pub fn agent(id: &str) -> Option<&'static Agent> {

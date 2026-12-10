@@ -1,6 +1,6 @@
 [package]
 name = "swarmdeck"
-version = "0.5.5"
+version = "0.5.6"
 description = "SwarmDeck - wiele agentów AI w panelach"
 authors = ["Cyryl Sochacki <cyrylsochacki@gmail.com>"]
 homepage = "https://github.com/cyryllo/SwarmDeck"
@@ -35,6 +35,8 @@ tauri-plugin-dialog = "2"
 tauri-plugin-notification = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-single-instance = "2"
+tauri-plugin-clipboard-manager = "2"
+base64 = "0.22"
 
 # UWAGA: sekcja dla jednego systemu zawsze NA KOŃCU zależności - wszystko pod nią byłoby tylko dla Linuksa
 # (tak zepsuło się budowanie 0.4.0 na Windowsie: wtyczki zniknęły z budowania).

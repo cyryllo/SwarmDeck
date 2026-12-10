@@ -13,6 +13,7 @@ która **pracuje**, która **czeka** na Ciebie, która jest **gotowa**, a która
 - **Kolor i stan każdej sesji**, także w tle; `Ctrl+Tab` skacze do następnej czekającej.
 - **Panele, które nigdy nie zmieniają się same** - 1-4 kolumny, 2×2, 1+2, z regulowanym rozmiarem
   i pinezką; zestawy jako karty i szablony zestawów (także cały obszar pracy naraz).
+- **Panel okienkowy** - rozmowa zamiast terminala (ACP): kroki jako karty, różnice, przyciski Zezwól / Odrzuć.
 - **Pulpit** wszystkich sesji z **Zezwól / Odrzuć** prosto z kafelka i limitami planu Claude; powiadomienia
   i ikona w zasobniku.
 - **Dowolny agent** - instalacja i aktualizacje z programu, bez terminala i bez sudo.

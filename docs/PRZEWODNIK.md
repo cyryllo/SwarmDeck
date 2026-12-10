@@ -138,6 +138,32 @@ w którejś sesji. Twój własny pasek stanu Claude Code działa dalej - SwarmDe
 
 ![Jedna sesja](img/pl/sesja.png)
 
+## Panel okienkowy
+
+Zamiast terminala sesja może być **rozmową w oknie**. W **Nowej sesji** wybierz Widok: **Okno**. Działa
+z agentami mówiącymi ACP (Agent Client Protocol): Claude Code, Codex i Gemini CLI.
+
+- Twoja wiadomość to niebieski dymek z prawej. **@** dołącza plik z projektu, **/** podpowiada polecenia agenta.
+  Enter wysyła, Shift+Enter robi nową linię.
+- Kroki agenta (czyta, szuka, uruchamia, zmienia) to karty; klik pokazuje wynik. Zmiany pliku widać od razu
+  jako różnice, **Podgląd** otwiera plik.
+- Prośba o zgodę to bursztynowa karta: **Zezwól**, **Zawsze w tej sesji** albo **Odrzuć** - te same przyciski są
+  na Pulpicie.
+- Pytania agenta (np. Claude, zanim zacznie pracę) pokazują się **po kolei** w bursztynowym oknie nad polem
+  wiadomości: odpowiedzi jako przyciski (cyfry też wybierają), „Inna odpowiedź”, Wstecz / Dalej / Wyślij, Pomiń.
+- Zrzut ekranu wklejasz **Ctrl+V**, plik obrazu dodaje **+ obraz**.
+- Na dole: **Model**, **Myślenie**, **Tryb** (kiedy agent pyta o zgodę), pod „⋯” reszta ustawień agenta; po prawej
+  **ile zostało kontekstu** rozmowy (w dymku tokeny i szacowany koszt); **Przerwij** (albo Esc).
+- **Lupa** szuka w rozmowie. Ikona terminala w nagłówku (albo prawy klik) przenosi **tę samą rozmowę** do zwykłego
+  terminala - i z powrotem do okna.
+
+Nowa sesja domyślnie startuje w oknie (jeśli agent ma nakładkę okienkową); terminal wybierasz w „Widok”.
+
+Claude Code i Codex potrzebują do okna **nakładki** - zainstalujesz ją w Ustawienia → Agenci („Claude Code (ACP)”,
+„Codex (ACP)”). Nakładka Claude korzysta z zainstalowanego Claude Code i jego logowania.
+
+![Panel okienkowy](img/pl/okno.png)
+
 ## Pliki i podgląd
 
 Pod listą sesji jest **drzewo plików** projektu aktywnej sesji. Kropka w kolorze sesji oznacza, że ta sesja

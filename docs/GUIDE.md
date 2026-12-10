@@ -140,6 +140,33 @@ in any session. Your own Claude Code status line keeps working - SwarmDeck runs 
 
 ![Single session](img/en/sesja.png)
 
+## Window panel
+
+Instead of a terminal a session can be a **conversation in a window**. In **New session** pick View: **Window**.
+It works with agents that speak ACP (Agent Client Protocol): Claude Code, Codex and Gemini CLI.
+
+- Your message is a blue bubble on the right. **@** attaches a project file, **/** suggests the agent's commands.
+  Enter sends, Shift+Enter adds a line.
+- The agent's steps (reading, searching, running, changing) are cards; click one for its output. File changes show
+  right away as a diff, **Preview** opens the file.
+- A permission request is an amber card: **Allow**, **Always in this session** or **Deny** - the same buttons are on
+  the dashboard.
+- The agent's questions (e.g. Claude's, before it starts) appear **one by one** in an amber box above the message
+  field: answers as buttons (digits pick too), "Other answer", Back / Next / Send, Skip.
+- Paste a screenshot with **Ctrl+V**, add an image file with **+ image**.
+- At the bottom: **Model**, **Thinking**, **Mode** (when the agent asks for permission), the rest of the agent's
+  settings under "⋯"; on the right **how much context is left** (tokens and estimated cost in the tooltip); **Stop**
+  (or Esc).
+- The **magnifier** searches the conversation. The terminal icon in the header (or right-click) moves **the same
+  conversation** into a normal terminal - and back into the window.
+
+A new session starts in a window by default (if the agent has the window add-on); pick a terminal under "View".
+
+Claude Code and Codex need an **add-on** for the window - install it in Settings → Agents ("Claude Code (ACP)",
+"Codex (ACP)"). The Claude add-on uses your installed Claude Code and its sign-in.
+
+![Window panel](img/en/okno.png)
+
 ## Files and preview
 
 Under the session list is the **file tree** of the active session's project. A dot in a session's color means

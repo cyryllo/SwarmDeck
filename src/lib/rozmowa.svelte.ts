@@ -1,0 +1,313 @@
+// Rozmowa w panelu okienkowym (agent przez ACP): zdarzenia z backendu (acp.rs) zamienione na elementy do narysowania -
+// dymki, kroki agenta, plan, prośby o zgodę. Rozmowa żyje niezależnie od panelu (jak terminal), więc sesja w tle
+// dalej się zapisuje.
+import { SvelteMap } from "svelte/reactivity";
+import type { OpcjaAcp, StanSesji } from "./api";
+import { t } from "./i18n.svelte";
+
+export interface Diff {
+  sciezka: string;
+  stary: string | null;
+  nowy: string;
+}
+
+/** Jedno pytanie formularza agenta (elicitation): wybór jednej / wielu odpowiedzi, tekst, tak / nie, liczba. */
+export interface Pytanie {
+  klucz: string;
+  tytul: string;
+  opis: string;
+  rodzaj: "jeden" | "wiele" | "tekst" | "taknie" | "liczba";
+  opcje: { wartosc: string; tytul: string; opis: string }[];
+  /** pole „inna odpowiedź” do tego pytania (Claude: question_N_custom) */
+  inny?: string;
+}
+
+/** Pola formularza agenta (JSON Schema z elicitation/create) -> pytania po kolei. */
+export function pytaniaZeSchematu(schemat: any, wiadomosc: string): Pytanie[] {
+  const pola: Record<string, any> = schemat?.properties ?? {};
+  const klucze = Object.keys(pola);
+  const lista: Pytanie[] = [];
+  for (const k of klucze) {
+    // „inna odpowiedź” do innego pytania - nie osobny krok
+    if (k.endsWith("_custom") && klucze.includes(k.slice(0, -7))) continue;
+    const p = pola[k] ?? {};
+    const opcja = (o: any) => (typeof o === "object" ? { wartosc: String(o.const ?? o.title), tytul: String(o.title ?? o.const), opis: String(o.description ?? "") } : { wartosc: String(o), tytul: String(o), opis: "" });
+    let rodzaj: Pytanie["rodzaj"] = "tekst";
+    let opcje: Pytanie["opcje"] = [];
+    if (p.type === "array") {
+      rodzaj = "wiele";
+      opcje = (p.items?.anyOf ?? p.items?.oneOf ?? p.items?.enum ?? []).map(opcja);
+    } else if (p.oneOf || p.enum) {
+      rodzaj = "jeden";
+      opcje = (p.oneOf ?? p.enum).map(opcja);
+    } else if (p.type === "boolean") rodzaj = "taknie";
+    else if (p.type === "number" || p.type === "integer") rodzaj = "liczba";
+    const jedyne = klucze.filter((x) => !x.endsWith("_custom")).length === 1;
+    lista.push({
+      klucz: k,
+      // jedno pytanie - treść jest w wiadomości formularza; kilka - w opisie pola
+      tytul: String((jedyne ? wiadomosc : p.description) || p.title || k),
+      opis: jedyne || !p.description ? "" : String(p.title ?? ""),
+      rodzaj, opcje,
+      inny: klucze.includes(`${k}_custom`) ? `${k}_custom` : undefined,
+    });
+  }
+  return lista;
+}
+
+export type Element =
+  | { typ: "ty"; tekst: string; pliki: string[]; obrazy?: string[] }
+  | { typ: "tekst"; tekst: string; mysl: boolean }
+  | { typ: "krok"; id: string; tytul: string; rodzaj: string; status: string; tekst: string; diffy: Diff[]; sciezka: string; otwarty: boolean }
+  | { typ: "plan"; punkty: { tresc: string; status: string }[] }
+  | { typ: "zgoda"; numer: number; tytul: string; opcje: { id: string; nazwa: string; rodzaj: string }[] }
+  | { typ: "pytania"; numer: number; wiadomosc: string; pytania: Pytanie[] }
+  | { typ: "info"; tekst: string; rodzaj: "ok" | "nie" | "blad" };
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type Zdarzenie = any;
+
+export class Rozmowa {
+  elementy = $state<Element[]>([]);
+  tryby = $state<{ id: string; nazwa: string; opis: string }[]>([]);
+  tryb = $state("");
+  polecenia = $state<{ nazwa: string; opis: string }[]>([]);
+  /** zajęty kontekst w procentach (usage_update), jeśli agent go podaje */
+  kontekst = $state<number | null>(null);
+  /** zużycie kontekstu w tokenach i (jeśli agent podaje) koszt w USD - dymek przy „zostało …%” */
+  uzycie = $state<{ uzyte: number; rozmiar: number; koszt: number | null } | null>(null);
+  pracuje = $state(false);
+  startuje = $state(true);
+  /** numer prośby o zgodę czekającej na odpowiedź */
+  zgoda = $state<number | null>(null);
+  agent = $state("");
+  /** opcje sesji od agenta (model, wysiłek myślenia, tryb...) */
+  opcje = $state<OpcjaAcp[]>([]);
+  /** agent przyjmuje obrazy */
+  obrazy = $state(false);
+  /** zmiana stanu sesji (pracuje / czeka / gotowe) - ustawia ją deck */
+  naStan: (s: StanSesji) => void = () => {};
+  naKoniec: (blad: string) => void = () => {};
+
+  start(r: { modes?: { currentModeId?: string; availableModes?: { id: string; name: string; description?: string }[] } | null; agentInfo?: { title?: string; name?: string }; configOptions?: OpcjaAcp[] | null; obrazy?: boolean }) {
+    this.startuje = false;
+    this.opcje = r.configOptions ?? [];
+    this.obrazy = !!r.obrazy;
+    this.tryby = (r.modes?.availableModes ?? []).map((m) => ({ id: m.id, nazwa: m.name, opis: m.description ?? "" }));
+    this.tryb = r.modes?.currentModeId ?? "";
+    this.agent = r.agentInfo?.title || r.agentInfo?.name || "";
+  }
+
+  /** Wiadomość użytkownika - na ekran od razu, zanim agent odpowie. */
+  wyslana(tekst: string, pliki: string[], obrazy: string[] = []) {
+    this.elementy.push({ typ: "ty", tekst, pliki, obrazy });
+    this.pracuje = true;
+    this.naStan("pracuje");
+  }
+
+  info(tekst: string, rodzaj: "ok" | "nie" | "blad") {
+    this.elementy.push({ typ: "info", tekst, rodzaj });
+  }
+
+  private krok(id: string) {
+    return this.elementy.find((e): e is Extract<Element, { typ: "krok" }> => e.typ === "krok" && e.id === id);
+  }
+
+  zdarzenie(z: Zdarzenie) {
+    switch (z.typ) {
+      case "update":
+        return this.aktualizacja(z.update ?? {});
+      case "zgoda": {
+        const p = z.params ?? {};
+        const tc = p.toolCall ?? {};
+        this.elementy.push({
+          typ: "zgoda", numer: z.numer, tytul: tc.title || this.krok(tc.toolCallId)?.tytul || t("Agent prosi o zgodę"),
+          opcje: (p.options ?? []).map((o: any) => ({ id: o.optionId, nazwa: o.name, rodzaj: o.kind })),
+        });
+        this.zgoda = z.numer;
+        this.naStan("czeka");
+        return;
+      }
+      case "pytania": {
+        const p = z.params ?? {};
+        const wiadomosc = String(p.message ?? "");
+        this.elementy.push({ typ: "pytania", numer: z.numer, wiadomosc, pytania: pytaniaZeSchematu(p.requestedSchema, wiadomosc) });
+        this.zgoda = z.numer;
+        this.naStan("czeka");
+        return;
+      }
+      case "koniec_tury":
+        this.koniecTury(z.stopReason === "cancelled" ? t("Przerwano.") : z.stopReason === "refusal" ? t("Agent odmówił.") : "");
+        return;
+      case "blad":
+        this.info(String(z.tekst ?? ""), "blad");
+        this.koniecTury("");
+        return;
+      case "koniec":
+        this.pracuje = false;
+        this.zgoda = null;
+        this.info(t("Agent zakończył działanie.") + (z.blad ? `\n${z.blad}` : ""), "blad");
+        this.naKoniec(String(z.blad ?? ""));
+        return;
+    }
+  }
+
+  private koniecTury(uwaga: string) {
+    this.pracuje = false;
+    // niewykorzystane prośby o zgodę (anulowane przy przerwaniu) - już nieaktualne
+    if (this.zgoda !== null) this.elementy = this.elementy.filter((e) => e.typ !== "zgoda" && e.typ !== "pytania");
+    this.zgoda = null;
+    if (uwaga) this.info(uwaga, "nie");
+    this.naStan("gotowe");
+  }
+
+  private aktualizacja(u: any) {
+    const tekst = (c: any) => (c?.type === "text" ? String(c.text ?? "") : c?.type === "resource_link" ? `@${c.name ?? c.uri}` : "");
+    switch (u.sessionUpdate) {
+      case "agent_message_chunk":
+      case "agent_thought_chunk": {
+        const mysl = u.sessionUpdate === "agent_thought_chunk";
+        const ost = this.elementy.at(-1);
+        if (ost?.typ === "tekst" && ost.mysl === mysl) ost.tekst += tekst(u.content);
+        else this.elementy.push({ typ: "tekst", tekst: tekst(u.content), mysl });
+        return;
+      }
+      case "user_message_chunk": {
+        // historia wczytanej rozmowy (session/load)
+        const ost = this.elementy.at(-1);
+        if (ost?.typ === "ty") ost.tekst += tekst(u.content);
+        else this.elementy.push({ typ: "ty", tekst: tekst(u.content), pliki: [] });
+        return;
+      }
+      case "tool_call": {
+        const k = this.krok(u.toolCallId);
+        if (k) return this.zmienKrok(k, u);
+        this.elementy.push({ typ: "krok", id: u.toolCallId, tytul: u.title ?? "", rodzaj: u.kind ?? "other", status: u.status ?? "pending",
+          tekst: "", diffy: [], sciezka: u.locations?.[0]?.path ?? "", otwarty: false });
+        this.zmienKrok(this.krok(u.toolCallId)!, u);
+        return;
+      }
+      case "tool_call_update": {
+        const k = this.krok(u.toolCallId);
+        if (k) this.zmienKrok(k, u);
+        return;
+      }
+      case "plan": {
+        const punkty = (u.entries ?? []).map((e: any) => ({ tresc: String(e.content ?? ""), status: String(e.status ?? "pending") }));
+        const plan = this.elementy.find((e) => e.typ === "plan");
+        if (plan && plan.typ === "plan") plan.punkty = punkty;
+        else this.elementy.push({ typ: "plan", punkty });
+        return;
+      }
+      case "available_commands_update":
+        this.polecenia = (u.availableCommands ?? []).map((c: any) => ({ nazwa: String(c.name), opis: String(c.description ?? "") }));
+        return;
+      case "current_mode_update":
+        this.tryb = String(u.currentModeId ?? "");
+        return;
+      case "config_option_update":
+        if (Array.isArray(u.configOptions)) this.opcje = u.configOptions;
+        return;
+      case "usage_update":
+        if (u.size > 0) {
+          this.kontekst = Math.round((u.used / u.size) * 100);
+          this.uzycie = { uzyte: u.used, rozmiar: u.size, koszt: typeof u.cost?.amount === "number" ? u.cost.amount : null };
+        }
+        return;
+    }
+  }
+
+  private zmienKrok(k: Extract<Element, { typ: "krok" }>, u: any) {
+    if (u.title) k.tytul = u.title;
+    if (u.kind) k.rodzaj = u.kind;
+    if (u.status) k.status = u.status;
+    if (u.locations?.[0]?.path) k.sciezka = u.locations[0].path;
+    if (Array.isArray(u.content)) {
+      // content zastępuje całą zawartość kroku
+      k.tekst = u.content.filter((c: any) => c.type === "content").map((c: any) => (c.content?.type === "text" ? c.content.text : "")).join("\n").trim();
+      k.diffy = u.content.filter((c: any) => c.type === "diff").map((c: any) => ({ sciezka: String(c.path ?? ""), stary: c.oldText ?? null, nowy: String(c.newText ?? "") }));
+      if (k.diffy.length && !k.sciezka) k.sciezka = k.diffy[0].sciezka;
+      // zmiany pliku widać od razu (to o nie agent zwykle pyta); wynik polecenia - po kliknięciu
+      if (k.diffy.length) k.otwarty = true;
+    }
+  }
+
+  /** Odpowiedź na prośbę o zgodę - element znika, zostaje krótka informacja. */
+  odpowiedziano(numer: number, opcja: { nazwa: string; rodzaj: string } | null) {
+    this.elementy = this.elementy.filter((e) => !(e.typ === "zgoda" && e.numer === numer));
+    if (this.zgoda === numer) this.zgoda = null;
+    const tak = !!opcja && opcja.rodzaj.startsWith("allow");
+    this.info(tak ? (opcja!.rodzaj === "allow_always" ? t("✓ Zezwolono - zawsze w tej sesji") : t("✓ Zezwolono")) : t("✕ Odrzucono"), tak ? "ok" : "nie");
+    if (this.pracuje) this.naStan("pracuje");
+  }
+
+  /** Odpowiedzi na pytania wysłane (albo pominięte) - formularz znika, zostaje krótkie podsumowanie. */
+  odpowiedzianoPytania(numer: number, podsumowanie: string | null) {
+    this.elementy = this.elementy.filter((e) => !(e.typ === "pytania" && e.numer === numer));
+    if (this.zgoda === numer) this.zgoda = null;
+    this.info(podsumowanie === null ? t("Pominięto pytania.") : `✓ ${t("Odpowiedzi")}:\n${podsumowanie}`, podsumowanie === null ? "nie" : "ok");
+    if (this.pracuje) this.naStan("pracuje");
+  }
+
+  /** Dla Pulpitu i powiadomień: ostatnie polecenie, kilka ostatnich linii, opis prośby o zgodę. */
+  podsumowanie() {
+    const ostatnieTy = [...this.elementy].reverse().find((e) => e.typ === "ty");
+    const linie: string[] = [];
+    for (const e of this.elementy.slice(-6)) {
+      if (e.typ === "ty") linie.push(`> ${e.tekst}`);
+      else if (e.typ === "tekst" && !e.mysl) linie.push(...e.tekst.trim().split("\n").slice(-2));
+      else if (e.typ === "krok") linie.push(`● ${e.tytul}`);
+      else if (e.typ === "zgoda") linie.push(e.tytul);
+      else if (e.typ === "pytania") linie.push(e.pytania[0]?.tytul ?? e.wiadomosc);
+      else if (e.typ === "info") linie.push(e.tekst);
+    }
+    const prosba = this.elementy.find((e) => (e.typ === "zgoda" || e.typ === "pytania") && e.numer === this.zgoda);
+    return {
+      polecenie: ostatnieTy?.typ === "ty" ? ostatnieTy.tekst : "",
+      linie: linie.slice(-5),
+      komunikat: prosba?.typ === "zgoda" ? prosba.tytul : prosba?.typ === "pytania" ? t("Agent zadaje pytania ({n})", { n: prosba.pytania.length }) : "",
+    };
+  }
+}
+
+// mapa reaktywna: panel narysowany przed startem rozmowy (przywracanie sesji po uruchomieniu programu, ponowne
+// uruchomienie) musi zauważyć, że rozmowa doszła - inaczej zostaje pusty, choć agent oddał całą historię
+const rozmowy = new SvelteMap<string, Rozmowa>();
+
+export function rozmowa(id: string) {
+  return rozmowy.get(id);
+}
+
+/** Nowa (albo wyczyszczona przy ponownym starcie) rozmowa sesji. */
+export function nowaRozmowa(id: string) {
+  const r = new Rozmowa();
+  rozmowy.set(id, r);
+  return r;
+}
+
+export function usunRozmowe(id: string) {
+  rozmowy.delete(id);
+}
+
+/** Prosty diff linii (LCS) do kart zmian: [znak, linia], znak: " " / "+" / "-". Duże pliki - tylko nowa treść. */
+export function roznice(stary: string | null, nowy: string): [string, string][] {
+  const b = nowy.replace(/\n$/, "").split("\n");
+  if (stary === null) return b.map((l) => ["+", l]);
+  const a = stary.replace(/\n$/, "").split("\n");
+  if (a.length * b.length > 400_000) return b.map((l) => ["+", l]);
+  const n = a.length, m = b.length;
+  const d: number[][] = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) d[i][j] = a[i] === b[j] ? d[i + 1][j + 1] + 1 : Math.max(d[i + 1][j], d[i][j + 1]);
+  const wynik: [string, string][] = [];
+  let i = 0, j = 0;
+  while (i < n && j < m) {
+    if (a[i] === b[j]) (wynik.push([" ", a[i]]), i++, j++);
+    else if (d[i + 1][j] >= d[i][j + 1]) wynik.push(["-", a[i++]]);
+    else wynik.push(["+", b[j++]]);
+  }
+  while (i < n) wynik.push(["-", a[i++]]);
+  while (j < m) wynik.push(["+", b[j++]]);
+  // długie fragmenty bez zmian zwinięte do 2 linii kontekstu
+  const zmiany = wynik.map((w) => w[0] !== " ");
+  return wynik.filter((_, k) => zmiany.slice(Math.max(0, k - 2), k + 3).some(Boolean));
+}

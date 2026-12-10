@@ -24,6 +24,33 @@ export interface ProfilAgenta {
   dostepny: boolean;
   /** Agent umie wznowić swoją rozmowę po ponownym uruchomieniu SwarmDecka. */
   wznawia: boolean;
+  /** Panel okienkowy (ACP): polecenie i nakładka do zainstalowania (id z ekranu Agenci); null = tylko terminal. */
+  acp: { polecenie: string; argumenty: string[]; nakladka: string | null } | null;
+  /** Polecenie ACP / nakładka jest zainstalowana. */
+  okno_dostepne: boolean;
+}
+
+/** Start sesji w panelu okienkowym (ACP). */
+export interface StartOkna {
+  sessionId: string;
+  modes?: { currentModeId?: string; availableModes?: { id: string; name: string; description?: string }[] } | null;
+  agentInfo?: { name?: string; title?: string };
+  /** opcje sesji agenta: model, wysiłek myślenia, tryb... (ACP configOptions) */
+  configOptions?: OpcjaAcp[] | null;
+  /** agent przyjmuje obrazy w wiadomości */
+  obrazy?: boolean;
+  wczytana: boolean;
+}
+
+/** Opcja sesji agenta (ACP SessionConfigOption): lista wyboru albo przełącznik. */
+export interface OpcjaAcp {
+  id: string;
+  name: string;
+  description?: string;
+  category?: string;
+  type: "select" | "boolean";
+  currentValue: string | boolean;
+  options?: ({ value: string; name: string; description?: string } | { group: string; name: string; options: { value: string; name: string; description?: string }[] })[];
 }
 
 /** Okno limitu planu Claude: zużycie 0-100 i kiedy się odnowi (sekundy od 1970). */
@@ -257,6 +284,20 @@ export const api = {
   widziana: (id: string) => invoke<void>("oznacz_widziana", { id }),
   naStan: (f: (z: { id: string; stan: StanSesji }) => void) => listen<{ id: string; stan: StanSesji }>("stan-sesji", (e) => f(e.payload)),
   limity: () => invoke<LimityClaude | null>("limity"),
+  // panel okienkowy (ACP) - zdarzenia rozmowy idą kanałem do `naZdarzenie`
+  acpStart: (a: { id: string; profil: string; katalog: string; poprzednia?: string; naZdarzenie: (z: unknown) => void }) => {
+    const zdarzenia = new Channel<unknown>();
+    zdarzenia.onmessage = a.naZdarzenie;
+    return invoke<StartOkna>("acp_start", { id: a.id, profil: a.profil, katalog: a.katalog, poprzednia: a.poprzednia ?? null, zdarzenia });
+  },
+  acpWyslij: (id: string, tresc: unknown[]) => invoke<void>("acp_wyslij", { id, tresc }),
+  acpPrzerwij: (id: string) => invoke<void>("acp_przerwij", { id }),
+  acpZgoda: (id: string, numer: number, opcja: string | null) => invoke<void>("acp_zgoda", { id, numer, opcja }),
+  acpPytania: (id: string, numer: number, odpowiedz: unknown) => invoke<void>("acp_pytania", { id, numer, odpowiedz }),
+  acpOpcja: (id: string, opcja: string, wartosc: string | boolean) => invoke<OpcjaAcp[]>("acp_opcja", { id, opcja, wartosc }),
+  obrazBase64: (sciezka: string) => invoke<[string, string]>("obraz_base64", { sciezka }),
+  acpTryb: (id: string, tryb: string) => invoke<void>("acp_tryb", { id, tryb }),
+  plikiProjektu: (katalog: string) => invoke<string[]>("pliki_projektu", { katalog }),
   naLimity: (f: (l: LimityClaude) => void) => listen<LimityClaude>("limity", (e) => f(e.payload)),
   naSesjeAgenta: (f: (z: { id: string; sesja: string }) => void) => listen<{ id: string; sesja: string }>("sesja-agenta", (e) => f(e.payload)),
   naKoniec: (f: (z: { id: string; kod: number | null }) => void) => listen<{ id: string; kod: number | null }>("sesja-koniec", (e) => f(e.payload)),
