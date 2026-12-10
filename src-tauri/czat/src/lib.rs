@@ -48,6 +48,53 @@ pub fn zdarzenie() -> i32 {
     0
 }
 
+/// Własny pasek stanu użytkownika (polecenie z jego ustawień Claude Code) - `pasek()` woła go i oddaje jego wynik.
+pub const ZM_PASEK: &str = "SWARMDECK_PASEK";
+
+/// Tryb `swarmdeck-czat --pasek`: pasek stanu Claude Code (statusLine z `--settings` SwarmDecka). Z danych na wejściu
+/// bierzemy limity planu (`rate_limits`) i dopisujemy je do pliku zdarzeń sesji jako `{"swarmdeck_limity": ...}`.
+/// Nasz statusLine zastępuje ustawienie użytkownika, więc jego własny pasek (ZM_PASEK) wołamy sami z tym samym
+/// wejściem i oddajemy jego wynik - na ekranie Claude wszystko wygląda jak bez SwarmDecka. Zawsze kod 0.
+pub fn pasek() -> i32 {
+    use std::io::Read;
+    let mut wejscie = String::new();
+    if std::io::stdin().take(1 << 20).read_to_string(&mut wejscie).is_err() {
+        return 0;
+    }
+    if let (Some(plik), Ok(v)) = (std::env::var_os(ZM_ZDARZENIA), serde_json::from_str::<Value>(&wejscie))
+        && let Some(limity) = v.get("rate_limits").filter(|l| l.is_object())
+        && let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(plik)
+    {
+        let _ = writeln!(f, "{}", json!({ "swarmdeck_limity": limity }));
+    }
+    if let Some(polecenie) = std::env::var(ZM_PASEK).ok().filter(|p| !p.trim().is_empty()) {
+        pasek_uzytkownika(&polecenie, &wejscie);
+    }
+    0
+}
+
+/// Uruchamia pasek użytkownika tak jak Claude Code: polecenie powłoki, JSON na wejściu, wynik na ekran.
+fn pasek_uzytkownika(polecenie: &str, wejscie: &str) {
+    use std::process::{Command, Stdio};
+    // Windows: Claude Code wykonuje polecenia w Git Bash - najpierw bash, w razie braku cmd
+    let proby: Vec<(String, Vec<&str>)> = if cfg!(windows) {
+        let bash = std::env::var("CLAUDE_CODE_GIT_BASH_PATH").unwrap_or_else(|_| "bash".into());
+        vec![(bash, vec!["-c", polecenie]), ("cmd".into(), vec!["/C", polecenie])]
+    } else {
+        vec![("sh".into(), vec!["-c", polecenie])]
+    };
+    for (program, argumenty) in proby {
+        let Ok(mut dziecko) = Command::new(program).args(argumenty).stdin(Stdio::piped()).stdout(Stdio::inherit()).stderr(Stdio::null()).spawn() else {
+            continue;
+        };
+        if let Some(mut we) = dziecko.stdin.take() {
+            let _ = we.write_all(wejscie.as_bytes());
+        }
+        let _ = dziecko.wait();
+        return;
+    }
+}
+
 /// Zabezpieczenie przed modelem, który kręci się w kółko z narzędziami.
 const MAKS_KROKOW: usize = 25;
 

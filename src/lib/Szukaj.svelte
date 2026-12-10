@@ -44,7 +44,7 @@
 </div>
 
 <style>
-  .szukaj { position: absolute; top: 40px; right: 14px; z-index: 4; display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 10px; border-radius: 8px; border: 1px solid var(--ramka-jasna); background: var(--karta); box-shadow: 0 6px 20px #0008; }
+  .szukaj { position: absolute; top: var(--szukaj-gora, 40px); right: 14px; z-index: 4; display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 10px; border-radius: 8px; border: 1px solid var(--ramka-jasna); background: var(--karta); box-shadow: 0 6px 20px #0008; }
   .szukaj.brak { border-color: #6b3a3f; }
   svg { fill: none; stroke: var(--szary); stroke-width: 2; stroke-linecap: round; flex: none; }
   input { width: 190px; height: 26px; padding: 0 6px; border: none; outline: none; background: transparent; color: var(--tekst); font-family: var(--mono); font-size: 12px; }

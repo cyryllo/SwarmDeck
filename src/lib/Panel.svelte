@@ -111,6 +111,17 @@
       <button
         type="button"
         class="ikona"
+        class:wlaczona={deck.szukanie === s.id}
+        aria-label={t("Szukaj w terminalu")}
+        aria-pressed={deck.szukanie === s.id}
+        title={t("Szukaj w terminalu (Ctrl+Shift+F)")}
+        onclick={() => deck.przelaczSzukanie(s.id)}
+      >
+        <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
+      </button>
+      <button
+        type="button"
+        class="ikona"
         class:wlaczona={!!deck.terminalDolny[s.id]}
         aria-label={t("Terminal")}
         aria-pressed={!!deck.terminalDolny[s.id]}

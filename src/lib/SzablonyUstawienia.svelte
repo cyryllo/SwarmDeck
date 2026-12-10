@@ -57,13 +57,28 @@
   <div class="lista">
     {#each deck.szablony as sz (sz.id)}
       <div class="wiersz" class:edytowany={edytowany === sz.id}>
-        <span class="paski">{#each sz.sesje as s, i (i)}<span style:background={s.kolor}></span>{/each}</span>
+        <span class="paski">{#each deck.sesjeSzablonu(sz) as s, i (i)}<span style:background={s.kolor}></span>{/each}</span>
         <span class="nazwa">{sz.nazwa}</span>
         <span class="opis">{deck.opisSzablonu(sz)}</span>
         <button type="button" class="drugi" onclick={() => (edytowany === sz.id ? zapisz() : (edytowany = sz.id))}>{t("Edytuj")}</button>
         <button type="button" class="usun" class:pewne={usuwany === sz.id} onclick={() => usun(sz.id)}>{usuwany === sz.id ? t("Na pewno?") : t("Usuń")}</button>
       </div>
-      {#if edytowany === sz.id}
+      {#if edytowany === sz.id && sz.obszar}
+        <!-- szablon obszaru pracy: tylko nazwa; karty i sesje zapisuje się na nowo („Zapisz wszystkie jako szablon…”) -->
+        <div class="edycja">
+          <label><span>{t("Nazwa")}</span><input bind:value={sz.nazwa} spellcheck="false" /></label>
+          {#each sz.obszar as z, i (i)}
+            <span class="etykieta">{z.nazwa}</span>
+            {#each z.sesje as se, j (j)}
+              <div class="sesja-obszaru"><span class="znak" style:background={se.kolor}></span><span class="rosnie">{se.nazwa}</span><span class="opis">{se.ssh ? se.ssh.adres : se.katalog.replace(/^\/home\/[^/]+/, "~")}</span></div>
+            {/each}
+          {/each}
+          <div class="dol">
+            <span class="podpowiedz">{t("Obszar pracy - wszystkie karty z katalogami. Zmienisz go, zapisując na nowo: prawy klik na karcie → „Zapisz wszystkie jako szablon…”.")}</span>
+            <button type="button" class="glowny maly" onclick={zapisz}>{t("Zapisz")}</button>
+          </div>
+        </div>
+      {:else if edytowany === sz.id}
         <div class="edycja">
           <div class="siatka">
             <label><span>{t("Nazwa")}</span><input bind:value={sz.nazwa} spellcheck="false" /></label>
@@ -144,6 +159,10 @@
   .czat { display: grid; grid-template-columns: 24px 220px 220px; gap: 8px; }
   .czat label:first-child { grid-column: 2; }
   .dol { display: flex; align-items: center; gap: 8px; }
+  .sesja-obszaru { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+  .sesja-obszaru .znak { width: 4px; height: 16px; border-radius: 2px; flex: none; }
+  .sesja-obszaru .rosnie { width: 220px; flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sesja-obszaru .opis { font-family: var(--mono); font-size: 11.5px; }
   .podpowiedz { flex: 1; color: #6b737d; font-size: 11.5px; }
   button.drugi, button.usun { height: 28px; padding: 0 12px; border-radius: 6px; font-size: 12px; cursor: pointer; flex: none; }
   .drugi { border: 1px solid var(--ramka-jasna); background: #2c3138; }

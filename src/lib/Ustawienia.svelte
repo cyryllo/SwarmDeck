@@ -4,6 +4,7 @@
   import { getVersion } from "@tauri-apps/api/app";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import { onMount } from "svelte";
+  import { open, save } from "@tauri-apps/plugin-dialog";
   import Agenci from "./Agenci.svelte";
   // ta sama ikona co w menu systemu i na pasku zadań
   import logo from "../../packaging/ikona.svg";
@@ -54,6 +55,45 @@
     }
   }
 
+  // Kopia ustawień: eksport do pliku (klucze API tylko po zaznaczeniu) i import (zastępuje te części, które są w pliku).
+  let zKluczami = $state(false);
+  let wynikKopii = $state("");
+
+  const CZESCI_KOPII: Record<string, () => string> = {
+    program: () => t("ustawienia programu"), agenci: () => t("agenci"), szablony: () => t("szablony"), ssh: () => t("połączenia SSH"),
+    zrodla: () => t("adresy Ollama / LiteLLM"), internet: () => t("internet"), katalogi: () => t("ostatnie katalogi"),
+  };
+
+  async function eksportuj() {
+    wynikKopii = "";
+    const data = new Date().toISOString().slice(0, 10);
+    const sciezka = await save({ title: t("Eksportuj ustawienia"), defaultPath: `swarmdeck-ustawienia-${data}.json`, filters: [{ name: "JSON", extensions: ["json"] }] });
+    if (!sciezka) return;
+    try {
+      await api.eksportujUstawienia(sciezka, zKluczami, { jezyk: i18n.jezyk });
+      wynikKopii = "✔ " + t("zapisano: {plik}", { plik: sciezka });
+    } catch (e) {
+      wynikKopii = "✗ " + String(e);
+    }
+  }
+
+  async function importuj() {
+    wynikKopii = "";
+    const sciezka = await open({ title: t("Importuj ustawienia"), filters: [{ name: "JSON", extensions: ["json"] }] });
+    if (typeof sciezka !== "string") return;
+    try {
+      const w = await api.importujUstawienia(sciezka);
+      const j = w.interfejs?.jezyk;
+      if (j && JEZYKI.some((x) => x.kod === j) && j !== i18n.jezyk) ustawJezyk(j as Jezyk);
+      // odświeżenie tego, co program trzyma w oknie (reszta czytana jest z plików przy każdym użyciu)
+      await Promise.all([deck.wczytajSzablony(), deck.odswiezAgentow()]);
+      [internet, program] = await Promise.all([api.ustawieniaInternetu().catch(() => internet), api.ustawieniaProgramu().catch(() => program)]);
+      wynikKopii = "✔ " + t("przywrócono: {czesci}", { czesci: w.czesci.map((c) => CZESCI_KOPII[c]?.() ?? c).join(", ") });
+    } catch (e) {
+      wynikKopii = "✗ " + String(e);
+    }
+  }
+
   function otworz(url: string) {
     openUrl(url).catch(() => {});
   }
@@ -92,6 +132,17 @@
           <input type="checkbox" bind:checked={program.do_zasobnika} onchange={() => api.zapiszUstawieniaProgramu({ ...program }).catch(() => {})} />
           <span><b>{t("Minimalizuj program do zasobnika przy zamknięciu okna")}</b><span>{t("✕ nie zamyka programu - agenci pracują dalej. Okno wraca po kliknięciu ikony w zasobniku; program zamykasz przez „Zakończ” w menu zasobnika.")}</span></span>
         </label>
+        <h4>{t("Kopia ustawień")}</h4>
+        <p class="szary">{t("Szablony, połączenia SSH, agenci, adresy Ollama / LiteLLM, internet i ustawienia programu w jednym pliku - na wszelki wypadek albo na inny komputer. Haseł SSH SwarmDeck nie przechowuje. Otwarte sesje zapiszesz jako szablon: prawy klik na karcie → „Zapisz wszystkie jako szablon…”.")}</p>
+        <label class="opcja-zaznacz">
+          <input type="checkbox" bind:checked={zKluczami} />
+          <span><b>{t("Z kluczami API")}</b><span>{t("Klucze LiteLLM, konta Ollama i zmienne agentów typu *_KEY / *_TOKEN. Bez zaznaczenia kopia ich nie zawiera, a import zostawia klucze, które już są na tym komputerze.")}</span></span>
+        </label>
+        <div class="linki">
+          <button type="button" class="drugi" onclick={eksportuj}>{t("Eksportuj…")}</button>
+          <button type="button" class="drugi" title={t("Części z pliku zastąpią obecne ustawienia")} onclick={importuj}>{t("Importuj…")}</button>
+          {#if wynikKopii}<span class="wynik" class:blad={wynikKopii.startsWith("✗")} title={wynikKopii}>{wynikKopii}</span>{/if}
+        </div>
       {:else if sekcja === "internet"}
         <h3>{t("Internet dla lokalnych modeli")}</h3>
         <p class="szary">{t("Czym szuka model z Ollamy / LiteLLM, gdy ma włączony „Internet”. SwarmDeck niczego nie instaluje - łączy się z wyszukiwarką, którą już masz.")}</p>
@@ -179,6 +230,7 @@
   .opcja-zaznacz b { font-weight: 500; font-size: 13px; color: var(--tekst); }
   .opcja-zaznacz span span { color: var(--szary); font-size: 12px; }
   .linki { display: flex; gap: 8px; align-items: center; }
+  h4 { margin: 18px 0 0; font-size: 13.5px; }
   .wybor { display: flex; flex-direction: column; gap: 6px; }
   .opcja { flex-direction: row; align-items: center; gap: 8px; max-width: none; color: var(--tekst-2); font-size: 12.5px; cursor: pointer; }
   .opcja input { accent-color: var(--akcent); margin: 0; }

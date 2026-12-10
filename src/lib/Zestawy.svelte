@@ -122,7 +122,7 @@
       <div class="naglowek-menu">{t("Z SZABLONU")}</div>
       {#each deck.szablony as sz (sz.id)}
         <button type="button" role="menuitem" class="szablon" onclick={() => ((deck.oknoSzablonu = { tryb: "otworz", id: sz.id }), zamknijMenu())}>
-          <span class="paski">{#each sz.sesje as s, i (i)}<span style:background={s.kolor}></span>{/each}</span>
+          <span class="paski">{#each deck.sesjeSzablonu(sz) as s, i (i)}<span style:background={s.kolor}></span>{/each}</span>
           <span class="opis-szablonu"><span>{sz.nazwa}</span><small>{deck.opisSzablonu(sz)}</small></span>
         </button>
       {/each}
@@ -139,6 +139,7 @@
   <div class="menu" role="menu" tabindex="-1" style:left="{menuKarty.x}px" style:top="{menuKarty.y}px" onclick={(e) => e.stopPropagation()}>
     <button type="button" role="menuitem" onclick={() => (edytuj(id, deck.zestaw(id)?.nazwa ?? ""), zamknijMenu())}>{t("Zmień nazwę")}</button>
     <button type="button" role="menuitem" disabled={!deck.sesjeZestawu(id).length} onclick={() => ((deck.oknoSzablonu = { tryb: "zapisz", zestaw: id }), zamknijMenu())}>{t("Zapisz jako szablon…")}</button>
+    <button type="button" role="menuitem" disabled={!deck.sesje.length} title={t("Wszystkie karty z sesjami i katalogami projektów - obszar pracy wróci jednym kliknięciem")} onclick={() => ((deck.oknoSzablonu = { tryb: "zapisz-wszystkie" }), zamknijMenu())}>{t("Zapisz wszystkie jako szablon…")}</button>
     <button type="button" role="menuitem" disabled={nr <= 0} onclick={() => (deck.przesunZestaw(nr, nr - 1), zamknijMenu())}>← {t("Przesuń w lewo")}</button>
     <button type="button" role="menuitem" disabled={nr >= deck.zestawy.length - 1} onclick={() => (deck.przesunZestaw(nr, nr + 1), zamknijMenu())}>{t("Przesuń w prawo")} →</button>
     <button type="button" role="menuitem" class="usun-menu" disabled={!!deck.sesjeZestawu(id).length || deck.zestawy.length < 2} title={deck.sesjeZestawu(id).length ? t("Tylko pusty zestaw") : ""} onclick={() => (deck.usunZestaw(id), zamknijMenu())}>{t("Usuń zestaw")}</button>

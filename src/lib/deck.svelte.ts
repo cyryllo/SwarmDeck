@@ -1,8 +1,8 @@
 // Stan programu: zestawy, sesje, układy paneli, pinezki, widoki. Zasada: panele NIGDY nie zmieniają się same -
 // tylko po kliknięciu użytkownika (inaczej znowu myliłby okna).
-import { api, type StanAgenta, type Przelaczniki, type ZmienionyPlik, type Podsumowanie, type Polaczenie, type ProfilAgenta, type SesjaSsh, type StanSesji, type UstawieniaCzatu } from "./api";
+import { api, type LimityClaude, type StanAgenta, type Przelaczniki, type ZmienionyPlik, type Podsumowanie, type Polaczenie, type ProfilAgenta, type SesjaSsh, type StanSesji, type UstawieniaCzatu } from "./api";
 import { t } from "./i18n.svelte";
-import { KOLUMNY_STARTOWE, WIERSZE_STARTOWE, terminal, usunTerminal, utworzTerminal } from "./terminale";
+import { KOLUMNY_STARTOWE, WIERSZE_STARTOWE, koniecSzukania, terminal, usunTerminal, utworzTerminal } from "./terminale";
 
 export interface Sesja {
   id: string;
@@ -121,12 +121,28 @@ export interface SesjaSzablonu {
   ssh?: SesjaSsh & { adres: string };
 }
 
-/** Szablon zestawu: układ + sesje po kolei (kolejność = miejsca na panelach). */
+/** Sesja w szablonie całego obszaru pracy - pamięta też nazwę i katalog projektu. */
+export interface SesjaObszaru extends SesjaSzablonu {
+  nazwa: string;
+  katalog: string;
+}
+
+/** Zestaw (karta) w szablonie obszaru pracy. */
+export interface ZestawObszaru {
+  nazwa: string;
+  uklad: string;
+  sesje: SesjaObszaru[];
+}
+
+/** Szablon zestawu: układ + sesje po kolei (kolejność = miejsca na panelach). Z polem „obszar” - szablon WSZYSTKICH
+ *  zestawów naraz („Zapisz wszystkie jako szablon…”): karty z katalogami wracają 1:1, bez wybierania katalogu
+ *  (wtedy „uklad” i „sesje” są puste). */
 export interface Szablon {
   id: string;
   nazwa: string;
   uklad: string;
   sesje: SesjaSzablonu[];
+  obszar?: ZestawObszaru[];
 }
 
 /** Gotowe szablony na start (gdy użytkownik jeszcze żadnych nie zapisał) - można je zmienić albo usunąć. */
@@ -202,6 +218,8 @@ class Deck {
   oknoNowej = $state(false);
   /** Widok jednej sesji: czy dolny terminal (lokalna powłoka w katalogu projektu) jest pokazany - per sesja. */
   terminalDolny = $state<Record<string, boolean>>({});
+  /** Limity planu Claude (kafel na dole Pulpitu) - ostatnie zgłoszone przez pasek stanu którejś sesji Claude. */
+  limity = $state<LimityClaude | null>(null);
   /** Terminal z otwartym paskiem szukania (Ctrl+Shift+F) - id sesji albo jej dolnego terminala. */
   szukanie = $state<string | null>(null);
   /** Wysokość dolnego terminala (część wysokości panelu / widoku sesji) - przeciągana, zapamiętana w oknie. */
@@ -213,7 +231,7 @@ class Deck {
   private restartPo = new Set<string>();
   /** Szablony zestawów (szablony.json) i otwarte okno szablonu: otwieranie z katalogiem albo zapis zestawu. */
   szablony = $state<Szablon[]>([]);
-  oknoSzablonu = $state<{ tryb: "otworz"; id: string } | { tryb: "zapisz"; zestaw: string } | null>(null);
+  oknoSzablonu = $state<{ tryb: "otworz"; id: string } | { tryb: "zapisz"; zestaw: string } | { tryb: "zapisz-wszystkie" } | null>(null);
   /** Agent wybrany na start w „Nowej sesji” (np. SSH z Ustawień → Połączenia SSH). */
   profilNowej = $state<string | null>(null);
   profile = $state<ProfilAgenta[]>([]);
@@ -276,6 +294,18 @@ class Deck {
     const [z] = lista.splice(skad, 1);
     lista.splice(dokad, 0, z);
     this.zestawy = lista;
+  }
+
+  /** Zmiana kolejności sesji (przeciąganie kafelka na Pulpicie): sesja „id” staje na miejscu sesji „cel”. Kolejność
+   *  jest wspólna - Pulpit, lista sesji zestawu i pasek „Inne sesje” idą za nią; zapisuje się ze stanem. */
+  przesunSesje(id: string, cel: string) {
+    const skad = this.sesje.findIndex((x) => x.id === id);
+    const dokad = this.sesje.findIndex((x) => x.id === cel);
+    if (skad < 0 || dokad < 0 || skad === dokad) return;
+    const lista = [...this.sesje];
+    const [s] = lista.splice(skad, 1);
+    lista.splice(dokad, 0, s);
+    this.sesje = lista;
   }
 
   /** Usuwa pusty zestaw (z sesjami - nie, żeby nic nie zginęło przypadkiem). */
@@ -669,8 +699,16 @@ class Deck {
     api.zapiszSzablony(JSON.stringify(this.szablony)).catch(() => {});
   }
 
-  /** „3 kolumny · Claude, Codex, terminal” - do menu i listy szablonów. */
+  /** Wszystkie sesje szablonu po kolei (szablon obszaru - ze wszystkich zestawów) - kolorowe paski w listach. */
+  sesjeSzablonu(sz: Szablon): SesjaSzablonu[] {
+    return sz.obszar ? sz.obszar.flatMap((z) => z.sesje) : sz.sesje;
+  }
+
+  /** „3 kolumny · Claude, Codex, terminal” - do menu i listy szablonów; obszar: „Zestawy: blog, sklep · 5 sesji”. */
   opisSzablonu(sz: Szablon) {
+    if (sz.obszar) {
+      return `${t("Zestawy")}: ${sz.obszar.map((z) => z.nazwa).join(", ")} · ${t("sesji: {n}", { n: this.sesjeSzablonu(sz).length })}`;
+    }
     const u = UKLADY.find((x) => x.k === sz.uklad);
     return `${u ? t(u.opis).split(" - ")[0] : sz.uklad} · ${sz.sesje.map((s) => this.nazwaAgenta(s)).join(", ")}`;
   }
@@ -683,19 +721,83 @@ class Deck {
     return nazwa ? t(nazwa).split(" ")[0] : s.profil;
   }
 
-  /** Zapisuje zestaw jako szablon: układ, pinezki i sesje (najpierw te z paneli, po kolei, potem pozostałe). */
-  zapiszJakoSzablon(zestawId: string, nazwa: string) {
+  /** Sesje zestawu do szablonu: najpierw te z paneli (po kolei = miejsca), potem pozostałe; z nazwą i katalogiem
+   *  (szablon jednego zestawu ich nie zapisuje, szablon obszaru tak). */
+  sesjeZestawuDoSzablonu(zestawId: string): SesjaObszaru[] {
     const z = this.zestaw(zestawId);
-    if (!z) return;
+    if (!z) return [];
     const naPanelach = z.panele.slice(0, uklad(z).n).filter((id): id is string => !!id);
     const kolejnosc = [...naPanelach, ...this.sesjeZestawu(z.id).map((s) => s.id).filter((id) => !naPanelach.includes(id))];
-    const sesje = kolejnosc.map((id) => this.sesja(id)).filter((s): s is Sesja => !!s).map((s): SesjaSzablonu => ({
+    return kolejnosc.map((id) => this.sesja(id)).filter((s): s is Sesja => !!s).map((s): SesjaObszaru => ({
+      nazwa: s.nazwa, katalog: s.katalog,
       profil: s.profil, kolor: s.kolor, przypieta: z.przypiete.includes(s.id),
       model: s.model, adresCzatu: s.adresCzatu, dostep: s.dostep ? { ...s.dostep } : undefined,
       ssh: s.ssh ? { ...s.ssh } : undefined,
     }));
+  }
+
+  /** Zapisuje zestaw jako szablon: układ, pinezki i sesje (bez nazw i katalogu - ten wybiera się przy otwieraniu). */
+  zapiszJakoSzablon(zestawId: string, nazwa: string) {
+    const z = this.zestaw(zestawId);
+    if (!z) return;
+    const sesje = this.sesjeZestawuDoSzablonu(z.id).map(({ nazwa: _n, katalog: _k, ...reszta }): SesjaSzablonu => reszta);
     this.szablony = [...this.szablony, { id: noweId("sz"), nazwa: nazwa.trim() || z.nazwa, uklad: z.uklad, sesje }];
     this.zapiszSzablony();
+  }
+
+  /** Zestawy, które weszłyby do szablonu obszaru pracy (puste karty się pomija). */
+  get obszarDoZapisu(): ZestawObszaru[] {
+    return this.zestawy
+      .map((z) => ({ nazwa: z.nazwa, uklad: z.uklad, sesje: this.sesjeZestawuDoSzablonu(z.id) }))
+      .filter((z) => z.sesje.length);
+  }
+
+  /** „Zapisz wszystkie jako szablon…”: cały obszar pracy (karty, układy, pinezki, sesje z nazwami i katalogami). */
+  zapiszObszarJakoSzablon(nazwa: string) {
+    const obszar = this.obszarDoZapisu;
+    if (!obszar.length) return;
+    this.szablony = [...this.szablony, { id: noweId("sz"), nazwa: nazwa.trim() || t("Obszar pracy"), uklad: "", sesje: [], obszar }];
+    this.zapiszSzablony();
+  }
+
+  /** Otwiera szablon obszaru pracy: każda karta jako nowy zestaw, sesje w zapisanych katalogach i pod swoimi nazwami.
+   *  Pominięte: agent niezainstalowany, katalog, którego już nie ma (zwraca opisy pominiętych). */
+  async otworzObszar(id: string) {
+    const sz = this.szablony.find((x) => x.id === id);
+    if (!sz?.obszar) return [];
+    const zrodla = this.sesjeSzablonu(sz).some((s) => s.adresCzatu) ? await api.zrodla().catch(() => []) : [];
+    const pominiete: string[] = [];
+    let pierwszy: string | null = null;
+    for (const zo of sz.obszar) {
+      const zid = this.dodajZestaw(zo.nazwa);
+      pierwszy ??= zid;
+      const z = this.zestaw(zid)!;
+      z.uklad = zo.uklad;
+      const paneli = uklad(z).n;
+      let miejsce = 0;
+      for (const s of zo.sesje) {
+        const profil = this.profile.find((p) => p.id === s.profil);
+        if (!profil?.dostepny) {
+          pominiete.push(`${s.nazwa} (${t("agent niezainstalowany")})`);
+          continue;
+        }
+        if (!s.ssh && !(await api.czyKatalog(s.katalog).catch(() => false))) {
+          pominiete.push(`${s.nazwa} (${t("brak katalogu")})`);
+          continue;
+        }
+        const sid = await this.nowa({
+          nazwa: s.nazwa, profil: s.profil, katalog: s.katalog, kolor: s.kolor, zestaw: zid, wTle: miejsce >= paneli,
+          czat: s.adresCzatu ? { adres: s.adresCzatu, klucz: zrodla.find((x) => x.adres === s.adresCzatu)?.klucz ?? "", model: s.model ?? "" } : undefined,
+          dostep: s.dostep ? { ...s.dostep } : undefined,
+          ssh: s.ssh ? { ...s.ssh } : undefined,
+        });
+        miejsce++;
+        if (s.przypieta && this.naPanelu(sid)) this.przypnij(sid);
+      }
+    }
+    if (pierwszy) this.wybierzZestaw(pierwszy);
+    if (pominiete.length) this.komunikat = t("Pominięte: {sesje}", { sesje: pominiete.join(", ") });
+    return pominiete;
   }
 
   /** Otwiera szablon w katalogu projektu: nowy zestaw nazwany jak katalog, sesje na swoich miejscach. Agent
@@ -746,6 +848,14 @@ class Deck {
     s.odKiedy = Date.now();
     await this.uruchom(id, { klucz, wznow: !!s.sesjaAgenta });
     requestAnimationFrame(() => terminal(id)?.term.focus());
+  }
+
+  /** Lupa w nagłówku panelu / jednej sesji: otwiera pasek szukania w terminalu sesji, drugi klik zamyka. */
+  przelaczSzukanie(id: string) {
+    if (this.szukanie === id) {
+      this.szukanie = null;
+      koniecSzukania(id);
+    } else this.szukanie = id;
   }
 
   /** Pokaż / schowaj dolny terminal sesji. Powłoka startuje przy pierwszym pokazaniu i działa dalej po schowaniu. */

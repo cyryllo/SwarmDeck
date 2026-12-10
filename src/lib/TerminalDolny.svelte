@@ -55,7 +55,7 @@
 </div>
 
 <style>
-  .dolny { position: relative; min-height: 80px; flex: none; display: flex; flex-direction: column; border-top: 1px solid #353b43; background: #0b0d10; }
+  .dolny { position: relative; --szukaj-gora: 40px; min-height: 80px; flex: none; display: flex; flex-direction: column; border-top: 1px solid #353b43; background: #0b0d10; }
   /* uchwyt na górnej krawędzi - szerszy niż kreska, łatwiej trafić */
   .uchwyt { position: absolute; left: 0; right: 0; top: -4px; height: 8px; cursor: row-resize; z-index: 2; }
   .uchwyt:hover { background: color-mix(in srgb, var(--akcent) 35%, transparent); }

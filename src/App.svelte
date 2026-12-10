@@ -33,9 +33,11 @@
     return () => clearTimeout(czasomierz);
   });
 
-  // kropka na ikonie w zasobniku, gdy coś czeka
+  // ikona w zasobniku: kropka, gdy coś czeka; liczniki stanów w dymku / menu ikony (zakończone - jako bezczynne)
   $effect(() => {
-    api.stanZasobnika(czekajace.length).catch(() => {});
+    const l = { pracuje: 0, czeka: 0, gotowe: 0, bezczynna: 0 };
+    for (const s of deck.sesje) l[s.zakonczona ? "bezczynna" : s.stan]++;
+    api.stanZasobnika(l).catch(() => {});
   });
 
   /** Adres bez „/”, „/v1” i z http:// - jak w backendzie (zrodla::adres_bazowy). */
@@ -55,6 +57,7 @@
       api.naNastepnaCzekajaca(() => deck.nastepnaCzekajaca()),
       api.naPytanieZakonczenia((zajete) => (pytanieKonca = zajete)),
       api.naOtworzSesje((id) => deck.otworz(id)),
+      api.naLimity((l) => (deck.limity = l)),
       // nowa rozmowa agenta (np. po /clear) - po restarcie programu wznawiamy właśnie ją
       api.naSesjeAgenta(({ id, sesja }) => {
         const s = deck.sesja(id);
@@ -76,6 +79,7 @@
       }
       deck.profile = await api.profile();
       deck.wczytajSzablony();
+      api.limity().then((l) => (deck.limity = l)).catch(() => {});
       deck.odswiezAgentow(true); // w tle: wersje agentów i najnowsze z sieci (licznik aktualizacji)
       // nowa wersja SwarmDecka (Windows - na Linuksie apt): przy starcie i co 6 godzin
       getVersion().then((v) => {
@@ -111,6 +115,17 @@
             { profil: "udawany", kolor: "#4fd1c5", przypieta: false }, { profil: "codex", kolor: "#e8eaed", przypieta: false }] }];
           deck.otworzSzablon("pokaz", katalog);
         }, 3000);
+      }
+      // szablon obszaru pracy (wszystkie zestawy): okno zapisu / okno otwierania / otwarte (nowe karty) / lista w Ustawieniach
+      if (start.widok_pokazowy === "obszar-zapis") setTimeout(() => (deck.oknoSzablonu = { tryb: "zapisz-wszystkie" }), 4000);
+      if (start.widok_pokazowy?.startsWith("obszar-") && start.widok_pokazowy !== "obszar-zapis") {
+        setTimeout(() => {
+          deck.zapiszObszarJakoSzablon(t("Obszar pracy"));
+          const id = deck.szablony[deck.szablony.length - 1].id;
+          if (start.widok_pokazowy === "obszar-okno") deck.oknoSzablonu = { tryb: "otworz", id };
+          if (start.widok_pokazowy === "obszar-otworz") deck.otworzObszar(id);
+          if (start.widok_pokazowy === "obszar-ustawienia") deck.pokazUstawienia("szablony");
+        }, 4000);
       }
       // klik w ścieżkę pliku na ekranie agenta (jak link Claude Code) -> podgląd SwarmDecka
       if (start.widok_pokazowy === "klik-plik") setTimeout(() => {
@@ -164,10 +179,12 @@
         setTimeout(() => api.pisz(deck.sesje[2].id, "\x04"), 3000);
         if (start.widok_pokazowy === "restart-po") setTimeout(() => deck.uruchomPonownie(deck.sesje[2].id), 5000);
       }
-      // szukanie w terminalu: pasek + zaznaczone znalezione słowo
-      if (start.widok_pokazowy?.startsWith("szukaj:")) {
-        const slowo = start.widok_pokazowy.slice(7);
-        setTimeout(() => ((deck.szukanie = deck.sesje[0].id), szukaj(deck.sesje[0].id, slowo)), 4000);
+      // szukanie w terminalu (jak klik w lupę): pasek + zaznaczone znalezione słowo; „sesja-szukaj:” - w jednej sesji
+      if (start.widok_pokazowy?.startsWith("szukaj:") || start.widok_pokazowy?.startsWith("sesja-szukaj:")) {
+        const slowo = start.widok_pokazowy.split(":")[1];
+        const id = deck.sesje[0].id;
+        if (start.widok_pokazowy.startsWith("sesja-")) setTimeout(() => deck.pokazSesje(id), 3000);
+        setTimeout(() => (deck.przelaczSzukanie(id), szukaj(id, slowo)), 4000);
       }
       if (start.widok_pokazowy === "panele-terminal") setTimeout(() => deck.przelaczTerminalDolny(deck.sesje[0].id), 4000);
       // jedna sesja z plikiem w podglądzie i dolnym terminalem (zrzut)

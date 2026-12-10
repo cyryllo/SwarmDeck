@@ -26,6 +26,22 @@ export interface ProfilAgenta {
   wznawia: boolean;
 }
 
+/** Okno limitu planu Claude: zużycie 0-100 i kiedy się odnowi (sekundy od 1970). */
+export interface OknoLimitu {
+  procent: number;
+  odnowienie: number;
+}
+
+/** Limity planu Claude (Pro / Max) z paska stanu Claude Code - wspólne dla konta. */
+export interface LimityClaude {
+  piec_godzin: OknoLimitu | null;
+  tydzien: OknoLimitu | null;
+  /** kiedy przyszły (ms) */
+  czas: number;
+  /** sesja SwarmDecka, która je zgłosiła */
+  sesja: string;
+}
+
 /** Krótki obraz sesji dla Pulpitu: ostatnie wiersze ekranu, ostatnie polecenie, gałąź git. */
 export interface Podsumowanie {
   id: string;
@@ -183,6 +199,8 @@ export const api = {
   naPytanieZakonczenia: (f: (zajete: string[]) => void) => listen<{ zajete: string[] }>("pytanie-zakonczenia", (e) => f(e.payload.zajete)),
   zakoncz: () => invoke<void>("zakoncz_program"),
   ustawieniaProgramu: () => invoke<{ do_zasobnika: boolean }>("ustawienia_programu"),
+  eksportujUstawienia: (sciezka: string, klucze: boolean, interfejs: unknown) => invoke<void>("eksportuj_ustawienia", { sciezka, klucze, interfejs }),
+  importujUstawienia: (sciezka: string) => invoke<{ czesci: string[]; interfejs: { jezyk?: string } | null }>("importuj_ustawienia", { sciezka }),
   zapiszUstawieniaProgramu: (ustawienia: { do_zasobnika: boolean }) => invoke<void>("zapisz_ustawienia_programu", { ustawienia }),
   agenciStan: () => invoke<StanAgenta[]>("agenci_stan"),
   /** Najnowsze wydanie SwarmDecka (tylko Windows; null = nie sprawdzano / brak sieci). */
@@ -196,12 +214,13 @@ export const api = {
   ustawieniaAgentow: () => invoke<UstawieniaAgentow>("ustawienia_agentow"),
   zapiszUstawieniaAgentow: (ustawienia: UstawieniaAgentow) => invoke<void>("zapisz_ustawienia_agentow", { ustawienia }),
   powiadom: (id: string, tytul: string, tresc: string) => invoke<void>("powiadom", { id, tytul, tresc }),
-  stanZasobnika: (czekajace: number) => invoke<void>("stan_zasobnika", { czekajace }),
+  stanZasobnika: (l: { pracuje: number; czeka: number; gotowe: number; bezczynna: number }) => invoke<void>("stan_zasobnika", l),
   naNastepnaCzekajaca: (f: () => void) => listen("nastepna-czekajaca", () => f()),
   naOtworzSesje: (f: (id: string) => void) => listen<{ id: string }>("otworz-sesje", (e) => f(e.payload.id)),
   zmienNazwe: (sciezka: string, nazwa: string) => invoke<string>("zmien_nazwe_pliku", { sciezka, nazwa }),
   doKosza: (sciezka: string) => invoke<void>("plik_do_kosza", { sciezka }),
   czyPlik: (sciezka: string) => invoke<boolean>("czy_plik", { sciezka }),
+  czyKatalog: (sciezka: string) => invoke<boolean>("czy_katalog", { sciezka }),
   czasPliku: (sciezka: string) => invoke<number>("czas_pliku", { sciezka }),
   zmianyPliku: (sciezka: string) => invoke<string>("zmiany_pliku", { sciezka }),
   zmienionePliki: () => invoke<ZmienionyPlik[]>("zmienione_pliki"),
@@ -237,6 +256,8 @@ export const api = {
   zamknij: (id: string) => invoke<void>("zamknij_sesje", { id }),
   widziana: (id: string) => invoke<void>("oznacz_widziana", { id }),
   naStan: (f: (z: { id: string; stan: StanSesji }) => void) => listen<{ id: string; stan: StanSesji }>("stan-sesji", (e) => f(e.payload)),
+  limity: () => invoke<LimityClaude | null>("limity"),
+  naLimity: (f: (l: LimityClaude) => void) => listen<LimityClaude>("limity", (e) => f(e.payload)),
   naSesjeAgenta: (f: (z: { id: string; sesja: string }) => void) => listen<{ id: string; sesja: string }>("sesja-agenta", (e) => f(e.payload)),
   naKoniec: (f: (z: { id: string; kod: number | null }) => void) => listen<{ id: string; kod: number | null }>("sesja-koniec", (e) => f(e.payload)),
 };

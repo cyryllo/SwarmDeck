@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "SwarmDeck",
-  "version": "0.5.4",
+  "version": "0.5.5",
   "identifier": "pl.cyryllo.swarmdeck",
   "build": {
     "beforeDevCommand": "node scripts/czat-sidecar.mjs && npm run dev",
@@ -55,6 +55,13 @@
     "copyright": "© 2026 Cyryl Sochacki",
     "shortDescription": "Work with many AI coding agents at once, in panels",
     "longDescription": "Desktop app that puts several AI agent sessions side by side in panels: Claude Code, OpenAI Codex CLI, any console command, or a chat with your own model from Ollama or a LiteLLM router. Every session has its own color and a clear state (working, waiting, done, idle), a dashboard shows all sessions at once, and you can answer an agent waiting for permission straight from it.",
+    "linux": {
+      "deb": {
+        "recommends": [
+          "wl-clipboard"
+        ]
+      }
+    },
     "windows": {
       "nsis": {
         "installMode": "currentUser",

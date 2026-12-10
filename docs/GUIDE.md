@@ -79,7 +79,7 @@ The terminal icon in the header opens a **plain shell in the project folder** un
 
 ![Terminal in a panel](img/en/panel-terminal.png)
 
-**Ctrl+Shift+F** searches in the terminal you typed in last (also in the scrollback): Enter - next,
+The **magnifier** in a panel header searches in its terminal, **Ctrl+Shift+F** in the terminal you typed in last (also in the scrollback): Enter - next,
 Shift+Enter - previous, Esc closes.
 
 ![Search in the terminal](img/en/szukaj.png)
@@ -104,24 +104,33 @@ template…**.
 
 ![Saving a set as a template](img/en/zapis-szablonu.png)
 
+**The whole workspace at once:** right-click any tab → **Save all as a template…** saves every tab together
+with the project folders. Open such a template with **+** without picking a folder - all tabs come back
+exactly as they were (sessions whose folder no longer exists are skipped).
+
 Edit templates in Settings → **Templates** (name, layout, sessions: agent, color, pinned).
 
 ![Settings - templates](img/en/ustawienia-szablony.png)
 
 ## Dashboard
 
-The **Dashboard** (`Ctrl+Shift+D`) shows every session from every set. Waiting ones are on top. Each tile
+The **Dashboard** (`Ctrl+Shift+D`) shows every session from every set. You set the order yourself by
+dragging a tile onto another - tiles never move on their own, and waiting ones have an amber border. Each tile
 shows the task, the last lines of the screen, the git branch and how long the session has been in its state.
 The state counters at the top filter the tiles. When an agent asks for permission, answer **Allow / Deny**
 right from the tile.
 
 ![Dashboard](img/en/pulpit.png)
 
+At the bottom of the dashboard the **Claude limits** tile shows the use of the Pro / Max plan's 5-hour and weekly
+limits and when they reset (amber from 80%). The data comes from the Claude Code status line after each Claude reply
+in any session. Your own Claude Code status line keeps working - SwarmDeck runs it.
+
 `Ctrl+Tab` jumps to the next waiting session - from any view.
 
 ## Single session view
 
-**Go to session** on the dashboard or **□|** in a panel header shows one session full screen:
+**□|** (Go to session) on a dashboard tile or in a panel header shows one session full screen:
 
 - on the left - the **project files**,
 - on the right - the **file preview** as a column next to the terminal (drag its left edge to change the
@@ -202,7 +211,8 @@ settings stay untouched. The other agents are recognized from the screen.
 When a session starts waiting or finishes and you are not looking at it, you get a **notification**: what
 happened, what it is about, the set and the agent. On Linux, clicking it opens that session.
 
-The **tray icon** gets a dot when something waits. Closing the window (✕) hides SwarmDeck in the tray - the
+The **tray icon** gets a dot when something waits; the first item of its menu shows how many sessions are
+working, waiting and done (on Windows also the tooltip on hover). Closing the window (✕) hides SwarmDeck in the tray - the
 agents keep working (turn it off in Settings → General). Quit with **Quit** in the tray icon menu; if agents
 are working, SwarmDeck asks first.
 
@@ -210,7 +220,10 @@ are working, SwarmDeck asks first.
 
 ## Settings
 
-The gear at the top right. **General**: language (Polish / English) and minimizing to the tray. Other
+The gear at the top right. **General**: language (Polish / English), minimizing to the tray and the
+**settings backup** - Export… / Import… keeps templates, SSH connections, agents, Ollama / LiteLLM addresses and the
+rest of the settings in one file. API keys go into the backup only with "Include API keys" checked; importing a
+backup without keys keeps the keys you already have. Other
 sections: Agents, Templates, SSH connections, Internet, About, Support.
 
 ![Settings](img/en/ustawienia.png)

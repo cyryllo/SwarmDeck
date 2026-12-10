@@ -79,7 +79,7 @@ powłoka działa dalej.
 
 ![Terminal w panelu](img/pl/panel-terminal.png)
 
-**Ctrl+Shift+F** szuka w terminalu, w którym ostatnio pisałeś (także w przewiniętej historii): Enter -
+**Lupa** w nagłówku panelu szuka w jego terminalu, a **Ctrl+Shift+F** w terminalu, w którym ostatnio pisałeś (także w przewiniętej historii): Enter -
 następne, Shift+Enter - poprzednie, Esc zamyka.
 
 ![Szukanie w terminalu](img/pl/szukaj.png)
@@ -104,23 +104,31 @@ Własny szablon najłatwiej zrobić z gotowego zestawu: ułóż go tak, jak lubi
 
 ![Zapis zestawu jako szablonu](img/pl/zapis-szablonu.png)
 
+**Cały obszar pracy naraz:** prawy klik na dowolnej karcie → **Zapisz wszystkie jako szablon…** zapisuje
+wszystkie karty razem z katalogami projektów. Taki szablon otwierasz przez **+** bez wybierania katalogu -
+wszystkie karty wracają 1:1 (sesje, których katalogu już nie ma, są pominięte).
+
 Szablony zmienisz w Ustawienia → **Szablony** (nazwa, układ, sesje: agent, kolor, przypięta).
 
 ![Ustawienia - szablony](img/pl/ustawienia-szablony.png)
 
 ## Pulpit
 
-**Pulpit** (`Ctrl+Shift+D`) pokazuje wszystkie sesje ze wszystkich zestawów naraz. Czekające są na górze.
-Na kafelku: zadanie, ostatnie linie ekranu, gałąź git i jak długo sesja jest w obecnym stanie. Liczniki
+**Pulpit** (`Ctrl+Shift+D`) pokazuje wszystkie sesje ze wszystkich zestawów naraz. Kolejność ustawiasz sam,
+przeciągając kafelek na inny - kafelki same się nie przestawiają, a czekające wyróżnia bursztynowa ramka. Na kafelku: zadanie, ostatnie linie ekranu, gałąź git i jak długo sesja jest w obecnym stanie. Liczniki
 stanów u góry filtrują kafelki. Gdy agent pyta o zgodę, odpowiesz **Zezwól / Odrzuć** prosto z kafelka.
 
 ![Pulpit](img/pl/pulpit.png)
+
+Na dole Pulpitu kafel **Limity Claude** pokazuje zużycie limitu 5-godzinnego i tygodniowego planu Pro / Max oraz
+kiedy się odnowią (od 80% na bursztynowo). Dane przychodzą z paska stanu Claude Code po każdej odpowiedzi Claude
+w którejś sesji. Twój własny pasek stanu Claude Code działa dalej - SwarmDeck go wywołuje.
 
 `Ctrl+Tab` skacze do następnej czekającej sesji - z każdego widoku.
 
 ## Jedna sesja
 
-**Przejdź do sesji** na Pulpicie albo **□|** w nagłówku panelu pokazuje jedną sesję na cały ekran:
+**□|** (Przejdź do sesji) na kafelku Pulpitu albo w nagłówku panelu pokazuje jedną sesję na cały ekran:
 
 - po lewej - **pliki projektu**,
 - po prawej - **podgląd pliku** jako kolumna obok terminala (szerokość zmienisz, przeciągając jego lewą
@@ -200,7 +208,8 @@ zostają nietknięte. Pozostałych agentów program rozpoznaje po ekranie.
 Gdy sesja zaczyna czekać albo kończy pracę, a Ty na nią nie patrzysz, przychodzi **powiadomienie**: co się
 stało, czego dotyczy, zestaw i agent. Na Linuksie kliknięcie otwiera tę sesję.
 
-**Ikona w zasobniku** ma kropkę, gdy coś czeka. Zamknięcie okna (✕) chowa SwarmDeck do zasobnika - agenci
+**Ikona w zasobniku** ma kropkę, gdy coś czeka; ile sesji pracuje, czeka i skończyło, pokazuje pierwsza
+pozycja jej menu (na Windowsie także dymek po najechaniu). Zamknięcie okna (✕) chowa SwarmDeck do zasobnika - agenci
 pracują dalej (można to wyłączyć w Ustawienia → Ogólne). Program zamykasz przez **Zakończ** w menu ikony;
 jeśli agenci pracują, zapyta, czy na pewno.
 
@@ -208,8 +217,10 @@ jeśli agenci pracują, zapyta, czy na pewno.
 
 ## Ustawienia
 
-Zębatka u góry z prawej. **Ogólne**: język (polski / angielski) i minimalizowanie do zasobnika.
-Pozostałe sekcje: Agenci, Szablony, Połączenia SSH, Internet, O programie, Wesprzyj.
+Zębatka u góry z prawej. **Ogólne**: język (polski / angielski), minimalizowanie do zasobnika i
+**kopia ustawień** - Eksportuj… / Importuj… zapisuje w jednym pliku szablony, połączenia SSH, agentów, adresy Ollama /
+LiteLLM i resztę ustawień. Klucze API trafiają do kopii tylko po zaznaczeniu „Z kluczami API”; import kopii bez kluczy
+zostawia klucze, które już masz. Pozostałe sekcje: Agenci, Szablony, Połączenia SSH, Internet, O programie, Wesprzyj.
 
 ![Ustawienia](img/pl/ustawienia.png)
 

@@ -12,13 +12,14 @@ color and shows at a glance which one is **working**, **waiting** for you, **don
 
 - **A color and a state for every session**, also in the background; `Ctrl+Tab` jumps to the next waiting one.
 - **Panels that never change on their own** - 1-4 columns, 2×2, 1+2, resizable, pinnable; sets as tabs and
-  set templates.
-- **Dashboard** of all sessions with **Allow / Deny** right from the tile; desktop notifications and a tray icon.
+  set templates (also the whole workspace at once).
+- **Dashboard** of all sessions with **Allow / Deny** right from the tile and your Claude plan limits; desktop
+  notifications and a tray icon.
 - **Any agent** - install and update agents from the app, without a terminal or sudo.
 - **Local models** (Ollama, LiteLLM) with a built-in chat that can use files, a sandboxed terminal and the web.
 - **SSH sessions** from a saved list - passwords are never stored.
 - **Files and preview** - who changed which file, a code editor, diffs, a shell under every agent.
-- Polish and English; Linux and Windows.
+- Settings backup (export / import) and Polish or English; Linux and Windows.
 
 ## Install
 

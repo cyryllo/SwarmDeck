@@ -178,6 +178,8 @@ pub fn program_czatu() -> String {
 
 /// Ustawienia hooków dla `claude --settings`: każde ważne zdarzenie woła `swarmdeck-czat --zdarzenie`, które dopisuje je
 /// do pliku zdarzeń sesji. Hooki z --settings łączą się z własnymi hookami użytkownika (jego zostają).
+/// Do tego pasek stanu `swarmdeck-czat --pasek` - limity planu (kafel na Pulpicie); ten zastępuje pasek użytkownika,
+/// więc `--pasek` woła go sam (polecenie w zmiennej SWARMDECK_PASEK, patrz limity.rs).
 pub fn ustawienia_hookow(program_zdarzen: &str) -> String {
     let polecenie = format!("\"{program_zdarzen}\" --zdarzenie");
     let zdarzenia = ["UserPromptSubmit", "PreToolUse", "PostToolUse", "PermissionRequest", "Notification", "Stop", "StopFailure", "SessionStart"];
@@ -185,7 +187,8 @@ pub fn ustawienia_hookow(program_zdarzen: &str) -> String {
         .iter()
         .map(|z| (z.to_string(), serde_json::json!([{"hooks": [{"type": "command", "command": polecenie, "timeout": 10}]}])))
         .collect();
-    serde_json::json!({ "hooks": hooki }).to_string()
+    let pasek = format!("\"{program_zdarzen}\" --pasek");
+    serde_json::json!({ "hooks": hooki, "statusLine": { "type": "command", "command": pasek } }).to_string()
 }
 
 impl Profil {

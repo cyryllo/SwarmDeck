@@ -3,6 +3,8 @@
 mod agenci;
 mod git;
 mod jezyk;
+mod kopia;
+mod limity;
 mod pliki;
 mod profil;
 mod ssh;
@@ -152,6 +154,55 @@ async fn sprawdz_wyszukiwarke(ustawienia: UstawieniaInternetu) -> Result<String,
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+/// Ostatnie limity planu Claude (z paska stanu dowolnej sesji) - kafel na Pulpicie; zapamiętane w limity.json.
+#[derive(Default)]
+struct Limity(Mutex<Option<limity::Limity>>);
+
+fn plik_limitow(app: &AppHandle) -> Option<PathBuf> {
+    app.path().app_cache_dir().ok().map(|k| k.join("limity.json"))
+}
+
+/// Limity do kafla: ostatnie z tego uruchomienia albo zapamiętane z poprzedniego. Pokaz - przykładowe.
+#[tauri::command]
+fn limity(app: AppHandle, stan: State<Limity>) -> Option<limity::Limity> {
+    if tryb_pokazowy() {
+        let teraz = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+        let s = teraz.as_secs();
+        return Some(limity::Limity {
+            piec_godzin: Some(limity::Okno { procent: 42.0, odnowienie: s + 2 * 3600 + 14 * 60 }),
+            tydzien: Some(limity::Okno { procent: 83.0, odnowienie: s + 3 * 86400 + 5 * 3600 }),
+            czas: teraz.as_millis() as u64 - 3 * 60_000,
+            sesja: String::new(),
+        });
+    }
+    let mut l = stan.0.lock().unwrap();
+    if l.is_none() {
+        *l = plik_limitow(&app).and_then(|p| std::fs::read_to_string(p).ok()).and_then(|t| serde_json::from_str(&t).ok());
+    }
+    l.clone()
+}
+
+/// Nowe limity z paska stanu sesji `id`: zapamiętane i wysłane do okna (tylko gdy się zmieniły).
+fn nowe_limity(app: &AppHandle, id: &str, rate_limits: &serde_json::Value) {
+    let czas = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as u64;
+    let Some(nowe) = limity::z_paska(rate_limits, id, czas) else { return };
+    {
+        let stan = app.state::<Limity>();
+        let mut l = stan.0.lock().unwrap();
+        if l.as_ref().is_some_and(|s| s.piec_godzin == nowe.piec_godzin && s.tydzien == nowe.tydzien && czas.saturating_sub(s.czas) < 60_000) {
+            return; // to samo co przed chwilą - bez zapisu i zdarzenia
+        }
+        *l = Some(nowe.clone());
+    }
+    if let (Some(p), Ok(t)) = (plik_limitow(app), serde_json::to_string(&nowe)) {
+        if let Some(k) = p.parent() {
+            let _ = std::fs::create_dir_all(k);
+        }
+        let _ = std::fs::write(p, t);
+    }
+    let _ = app.emit("limity", nowe);
 }
 
 /// Pamięć, które sesje zmieniły które pliki (zbierana przy każdym odpytaniu - patrz pliki::przypisz).
@@ -328,12 +379,19 @@ fn pokaz_okno(app: &AppHandle) {
     }
 }
 
+/// Pierwsza (nieklikalna) pozycja menu zasobnika z licznikami stanów - na Linuksie zamiast dymku nad ikoną, którego
+/// appindicator nie obsługuje (tray-icon: set_tooltip nic nie robi, set_title to napis OBOK ikony na panelu).
+#[derive(Default)]
+struct MenuStanu(Mutex<Option<tauri::menu::MenuItem<tauri::Wry>>>);
+
 fn menu_zasobnika(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
     use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+    let stan = MenuItem::with_id(app, "stan", tr("Brak sesji", "No sessions"), false, None::<&str>)?;
+    *app.state::<MenuStanu>().0.lock().unwrap() = Some(stan.clone());
     let pokaz = MenuItem::with_id(app, "pokaz", tr("Pokaż SwarmDeck", "Show SwarmDeck"), true, None::<&str>)?;
     let nastepna = MenuItem::with_id(app, "nastepna", tr("Następna czekająca sesja", "Next waiting session"), true, None::<&str>)?;
     let koniec = MenuItem::with_id(app, "koniec", tr("Zakończ", "Quit"), true, None::<&str>)?;
-    Menu::with_items(app, &[&pokaz, &nastepna, &PredefinedMenuItem::separator(app)?, &koniec])
+    Menu::with_items(app, &[&stan, &PredefinedMenuItem::separator(app)?, &pokaz, &nastepna, &PredefinedMenuItem::separator(app)?, &koniec])
 }
 
 /// Ikona w zasobniku: klik pokazuje okno, menu - następna czekająca sesja; kropka, gdy coś czeka (stan_zasobnika).
@@ -388,12 +446,32 @@ fn ikona_z_kropka(app: &AppHandle) -> Option<tauri::image::Image<'static>> {
     Some(tauri::image::Image::new_owned(px, w as u32, h as u32))
 }
 
+/// „pracuje 3 · czeka 1 · gotowe 2” (tylko niezerowe; kolejność jak na Pulpicie: czeka pierwsze).
+fn liczniki_stanow(pracuje: u32, czeka: u32, gotowe: u32, bezczynna: u32) -> String {
+    let czesci: Vec<String> = [
+        (czeka, tr("czeka", "waiting")),
+        (pracuje, tr("pracuje", "working")),
+        (gotowe, tr("gotowe", "done")),
+        (bezczynna, tr("bezczynna", "idle")),
+    ]
+    .iter()
+    .filter(|(n, _)| *n > 0)
+    .map(|(n, nazwa)| format!("{nazwa} {n}"))
+    .collect();
+    if czesci.is_empty() { tr("Brak sesji", "No sessions").into() } else { czesci.join(" · ") }
+}
+
+/// Ikona w zasobniku: kropka, gdy coś czeka; liczniki stanów w dymku (Windows) i w pierwszej pozycji menu (wszędzie).
 #[tauri::command]
-fn stan_zasobnika(app: AppHandle, czekajace: u32) {
+fn stan_zasobnika(app: AppHandle, pracuje: u32, czeka: u32, gotowe: u32, bezczynna: u32) {
     let Some(tray) = app.tray_by_id("glowny") else { return };
-    let ikona = if czekajace > 0 { ikona_z_kropka(&app) } else { app.default_window_icon().cloned() };
+    let ikona = if czeka > 0 { ikona_z_kropka(&app) } else { app.default_window_icon().cloned() };
     let _ = tray.set_icon(ikona);
-    let _ = tray.set_tooltip(Some(if czekajace > 0 { format!("SwarmDeck - {} {czekajace}", tr("czeka:", "waiting:")) } else { "SwarmDeck".into() }));
+    let liczniki = liczniki_stanow(pracuje, czeka, gotowe, bezczynna);
+    let _ = tray.set_tooltip(Some(format!("SwarmDeck · {liczniki}")));
+    if let Some(m) = app.state::<MenuStanu>().0.lock().unwrap().as_ref() {
+        let _ = m.set_text(&liczniki);
+    }
 }
 
 #[derive(Clone, Serialize)]
@@ -811,6 +889,11 @@ fn uruchom_sesje(
         }
         let _ = std::fs::write(plik, ""); // od zera - stare zdarzenia nie należą do tej sesji
         zmienne.push((swarmdeck_czat::ZM_ZDARZENIA.into(), plik.to_string_lossy().into_owned()));
+        // własny pasek stanu użytkownika - `swarmdeck-czat --pasek` woła go sam (nasz pasek zastępuje jego ustawienie)
+        let katalog_claude = std::env::var_os("CLAUDE_CONFIG_DIR").map(PathBuf::from).or_else(|| app.path().home_dir().ok().map(|d| d.join(".claude")));
+        if let Some(pasek) = katalog_claude.and_then(|k| limity::pasek_uzytkownika(&katalog, &k)) {
+            zmienne.push((swarmdeck_czat::ZM_PASEK.into(), pasek));
+        }
         argumenty_wszystkie.extend(["--settings".to_string(), profil::ustawienia_hookow(&profil::program_czatu())]);
     }
     argumenty_wszystkie.extend(argumenty);
@@ -883,6 +966,11 @@ struct SesjaAgenta {
 
 /// Zdarzenie z hooka agenta (Claude Code) -> stan sesji, zadanie, zmienione pliki, komunikat, id rozmowy.
 fn obsluz_zdarzenie(app: &AppHandle, id: &str, t: &Terminal, z: &serde_json::Value) {
+    // limity planu z paska stanu (`swarmdeck-czat --pasek`), nie zdarzenie hooka
+    if let Some(l) = z.get("swarmdeck_limity") {
+        nowe_limity(app, id, l);
+        return;
+    }
     let tekst = |v: &serde_json::Value| v.as_str().unwrap_or("").to_string();
     let wejscie = &z["tool_input"];
     // czego dotyczy narzędzie - po polsku (powiadomienia, Pulpit): „Polecenie: npm test”, „Zapis pliku: src/a.txt”
@@ -1070,6 +1158,44 @@ fn czy_plik(sciezka: String) -> bool {
     Path::new(&sciezka).is_file()
 }
 
+#[derive(Serialize)]
+struct WynikImportu {
+    /// przywrócone części kopii (program, agenci, szablony, ssh, zrodla, internet, katalogi)
+    czesci: Vec<String>,
+    /// ustawienia okna z kopii (język) - stosuje interfejs
+    interfejs: serde_json::Value,
+}
+
+/// Ustawienia → Ogólne → Eksportuj: kopia ustawień do pliku wybranego przez użytkownika (klucze API tylko na życzenie).
+#[tauri::command]
+fn eksportuj_ustawienia(app: AppHandle, sciezka: String, klucze: bool, interfejs: serde_json::Value) -> Result<(), String> {
+    let katalog = app.path().app_config_dir().map_err(|e| e.to_string())?;
+    let kopia = kopia::eksport(&katalog, klucze, interfejs, &app.package_info().version.to_string());
+    let tekst = serde_json::to_string_pretty(&kopia).map_err(|e| e.to_string())?;
+    kopia::zapisz(Path::new(&sciezka), &tekst, true)
+}
+
+/// Ustawienia → Ogólne → Importuj: przywraca kopię (części z pliku zastępują obecne; puste klucze - zostają obecne).
+#[tauri::command]
+fn importuj_ustawienia(app: AppHandle, sciezka: String) -> Result<WynikImportu, String> {
+    if tryb_pokazowy() {
+        return Err("tryb pokazowy".into()); // pokaz nie nadpisuje ustawień użytkownika
+    }
+    let tekst = std::fs::read_to_string(&sciezka).map_err(|e| e.to_string())?;
+    let v: serde_json::Value = serde_json::from_str(&tekst).map_err(|_| tr("To nie jest plik kopii ustawień SwarmDecka.", "This is not a SwarmDeck settings backup file.").to_string())?;
+    let katalog = app.path().app_config_dir().map_err(|e| e.to_string())?;
+    let (czesci, interfejs) = kopia::import(&katalog, &v)?;
+    // ustawienie programu działające w tle (✕ do zasobnika) - od razu, bez ponownego uruchamiania
+    DO_ZASOBNIKA.store(wczytaj_program(&app).do_zasobnika, std::sync::atomic::Ordering::Relaxed);
+    Ok(WynikImportu { czesci, interfejs })
+}
+
+/// Czy katalog istnieje - szablon obszaru pracy pomija sesje, których katalogu projektu już nie ma.
+#[tauri::command]
+fn czy_katalog(sciezka: String) -> bool {
+    Path::new(&sciezka).is_dir()
+}
+
 #[tauri::command]
 fn czas_pliku(sciezka: String) -> u64 {
     pliki::czas(Path::new(&sciezka))
@@ -1150,8 +1276,8 @@ fn obserwuj_stany(app: AppHandle) {
 pub fn run() {
     let mut budowa = tauri::Builder::default();
     // drugie uruchomienie = pokaż okno działającego SwarmDecka (np. schowanego w zasobniku), bez drugiej kopii sesji;
-    // tryb pokazowy (zrzuty, testy) działa obok prawdziwego programu
-    if !tryb_pokazowy() {
+    // tryb pokazowy (zrzuty, testy) i SWARMDECK_OSOBNO (kopia do testów z osobnymi XDG_*) działają obok prawdziwego programu
+    if !tryb_pokazowy() && std::env::var_os("SWARMDECK_OSOBNO").is_none() {
         budowa = budowa.plugin(tauri_plugin_single_instance::init(|app, _argumenty, _katalog| pokaz_okno(app)));
     }
     budowa
@@ -1160,6 +1286,8 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .manage(Sesje::default())
         .manage(KtoZmienil::default())
+        .manage(Limity::default())
+        .manage(MenuStanu::default())
         .manage(Dostepy::default())
         .setup(|app| {
             let _ = sciezka_startowa(); // policz PATH od razu, nie przy pierwszej sesji
@@ -1170,7 +1298,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![zakoncz_program, ustawienia_programu, zapisz_ustawienia_programu, agenci_stan, najnowsze_wersje, najnowsze_wydanie, akcja_agenta, ustawienia_agentow, zapisz_ustawienia_agentow, stan_zasobnika, powiadom, zmien_nazwe_pliku, plik_do_kosza, ustaw_dostep, piaskownica, ustawienia_internetu, zapisz_ustawienia_internetu, sprawdz_wyszukiwarke, lista_plikow, czytaj_plik, zapisz_plik, czas_pliku, czy_plik, zmiany_pliku, zmienione_pliki, ustaw_jezyk, wczytaj_stan, zapisz_stan, wczytaj_szablony, zapisz_szablony, profile, start, zrodla, modele, ostatnie_katalogi, polaczenia_ssh, zapisz_polaczenia_ssh, podsumowanie, uruchom_sesje, pisz, zmien_rozmiar, zamknij_sesje, oznacz_widziana])
+        .invoke_handler(tauri::generate_handler![zakoncz_program, ustawienia_programu, zapisz_ustawienia_programu, agenci_stan, najnowsze_wersje, najnowsze_wydanie, akcja_agenta, ustawienia_agentow, zapisz_ustawienia_agentow, stan_zasobnika, powiadom, zmien_nazwe_pliku, plik_do_kosza, ustaw_dostep, piaskownica, ustawienia_internetu, zapisz_ustawienia_internetu, sprawdz_wyszukiwarke, lista_plikow, czytaj_plik, zapisz_plik, czas_pliku, czy_plik, czy_katalog, limity, eksportuj_ustawienia, importuj_ustawienia, zmiany_pliku, zmienione_pliki, ustaw_jezyk, wczytaj_stan, zapisz_stan, wczytaj_szablony, zapisz_szablony, profile, start, zrodla, modele, ostatnie_katalogi, polaczenia_ssh, zapisz_polaczenia_ssh, podsumowanie, uruchom_sesje, pisz, zmien_rozmiar, zamknij_sesje, oznacz_widziana])
         .on_window_event(|okno, zdarzenie| {
             // ✕ chowa okno do zasobnika (jeśli włączone i zasobnik jest) - agenci pracują dalej
             if let tauri::WindowEvent::CloseRequested { api, .. } = zdarzenie {
@@ -1202,4 +1330,16 @@ fn opis_narzedzia_po_polsku_i_wzgledna_sciezka() {
     assert_eq!(opis_narzedzia("Bash", &serde_json::json!({"command": "npm test\necho 2"}), k), "Polecenie: npm test");
     assert_eq!(opis_narzedzia("Write", &serde_json::json!({"file_path": "/home/x/projekt/src/a.txt"}), k), "Zapis pliku: src/a.txt");
     assert_eq!(opis_narzedzia("NowyTool", &serde_json::json!({}), k), "NowyTool");
+}
+
+#[cfg(test)]
+mod testy_zasobnika {
+    use super::liczniki_stanow;
+
+    #[test]
+    fn liczniki_tylko_niezerowe_czeka_pierwsze() {
+        assert_eq!(liczniki_stanow(3, 1, 2, 0), "czeka 1 · pracuje 3 · gotowe 2");
+        assert_eq!(liczniki_stanow(0, 0, 0, 4), "bezczynna 4");
+        assert_eq!(liczniki_stanow(0, 0, 0, 0), "Brak sesji");
+    }
 }

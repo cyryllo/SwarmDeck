@@ -97,6 +97,13 @@ impl Terminal {
         cmd.cwd(u.katalog);
         cmd.env("TERM", "xterm-256color");
         cmd.env("COLORTERM", "truecolor");
+        // kopia do testów obok zainstalowanego programu (SWARMDECK_OSOBNO, ustawienia w osobnych katalogach XDG_*):
+        // agenci w terminalach dostają zwykłe katalogi użytkownika, nie te testowe
+        if std::env::var_os("SWARMDECK_OSOBNO").is_some() {
+            for k in ["SWARMDECK_OSOBNO", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME"] {
+                cmd.env_remove(k);
+            }
+        }
         for (k, v) in u.zmienne {
             cmd.env(k, v);
         }

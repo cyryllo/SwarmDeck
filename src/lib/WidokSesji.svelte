@@ -36,6 +36,15 @@
       <button
         type="button"
         class="przelacznik"
+        class:wlaczony={deck.szukanie === s.id}
+        aria-pressed={deck.szukanie === s.id}
+        aria-label={t("Szukaj w terminalu")}
+        title={t("Szukaj w terminalu (Ctrl+Shift+F)")}
+        onclick={() => deck.przelaczSzukanie(s.id)}
+      ><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg></button>
+      <button
+        type="button"
+        class="przelacznik"
         class:wlaczony={dolny}
         aria-pressed={dolny}
         aria-label={t("Terminal")}
@@ -82,6 +91,8 @@
     overflow: hidden;
     border: 1px solid var(--ramka);
     background: var(--terminal);
+    /* pasek szukania pod wyższym (44 px) nagłówkiem */
+    --szukaj-gora: 52px;
   }
   section.czeka { border-color: #8a6a33; }
   .naglowek {

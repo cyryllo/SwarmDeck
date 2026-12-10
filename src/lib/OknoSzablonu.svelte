@@ -1,6 +1,8 @@
 <script lang="ts">
   // Okno szablonu zestawu: „otworz” = wybór katalogu projektu i podgląd sesji, które powstaną (brakujący agent =
   // pominięty); „zapisz” = nazwa nowego szablonu z bieżącego zestawu (układ, pinezki, sesje - bez katalogu).
+  // Szablon obszaru pracy (wszystkie zestawy): „otworz” bez wyboru katalogu - lista kart i sesji z ich katalogami;
+  // „zapisz-wszystkie” = nazwa szablonu i podgląd wszystkich kart.
   import { onMount } from "svelte";
   import { open } from "@tauri-apps/plugin-dialog";
   import { api } from "./api";
@@ -12,6 +14,22 @@
   const okno = $derived(deck.oknoSzablonu);
   const szablon = $derived(okno?.tryb === "otworz" ? deck.szablony.find((s) => s.id === okno.id) : undefined);
   const zestaw = $derived(okno?.tryb === "zapisz" ? deck.zestaw(okno.zestaw) : undefined);
+  const wszystkie = $derived(okno?.tryb === "zapisz-wszystkie");
+  const obszar = $derived(szablon?.obszar);
+  /** Szablon obszaru przy otwieraniu: brakujące katalogi (sprawdzane raz) - te sesje będą pominięte. */
+  let brakKatalogow = $state<Set<string>>(new Set());
+  $effect(() => {
+    const kat = (obszar ?? []).flatMap((z) => z.sesje.filter((s) => !s.ssh).map((s) => s.katalog));
+    Promise.all([...new Set(kat)].map(async (k) => [k, await api.czyKatalog(k).catch(() => false)] as const)).then(
+      (w) => (brakKatalogow = new Set(w.filter(([, jest]) => !jest).map(([k]) => k))),
+    );
+  });
+
+  function brakObszaru(s: { profil: string; katalog: string; ssh?: unknown }) {
+    if (!deck.profile.find((p) => p.id === s.profil)?.dostepny) return t("niezainstalowany - pominięta");
+    if (!s.ssh && brakKatalogow.has(s.katalog)) return t("brak katalogu - pominięta");
+    return "";
+  }
 
   let katalog = $state("");
   let ostatnie = $state<string[]>([]);
@@ -21,6 +39,7 @@
   onMount(() => {
     api.ostatnieKatalogi().then((k) => (ostatnie = k)).catch(() => {});
     if (zestaw) nazwa = zestaw.nazwa;
+    if (okno?.tryb === "zapisz-wszystkie") nazwa = t("Obszar pracy");
   });
 
   const nazwaKatalogu = $derived(katalog.trim().replace(/[\\/]+$/, "").split(/[\\/]/).pop() || "");
@@ -60,6 +79,14 @@
     if (okno?.tryb === "zapisz" && zestaw) {
       deck.zapiszJakoSzablon(zestaw.id, nazwa);
       zamknij();
+    } else if (wszystkie) {
+      deck.zapiszObszarJakoSzablon(nazwa);
+      zamknij();
+    } else if (szablon?.obszar && !otwieram) {
+      otwieram = true;
+      const id = szablon.id;
+      zamknij();
+      await deck.otworzObszar(id);
     } else if (szablon && katalog.trim() && !otwieram) {
       otwieram = true;
       const id = szablon.id;
@@ -76,10 +103,34 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="tlo" onclick={(e) => e.target === e.currentTarget && zamknij()} onkeydown={(e) => e.key === "Escape" && zamknij()}>
   <form class="okno" onsubmit={zatwierdz}>
-    {#if szablon}
+    {#if szablon && obszar}
+      <h2>{t("Obszar pracy z szablonu")}</h2>
+      <div class="szablon">
+        <span class="paski">{#each deck.sesjeSzablonu(szablon) as s, i (i)}<span style:background={s.kolor}></span>{/each}</span>
+        <span class="opis"><b>{szablon.nazwa}</b><small>{deck.opisSzablonu(szablon)}</small></span>
+      </div>
+      <div class="pole przewijane">
+        <span>{t("Powstaną zestawy z sesjami w zapisanych katalogach:")}</span>
+        {#each obszar as z, i (i)}
+          <div class="zestaw-obszaru">{z.nazwa}</div>
+          {#each z.sesje as s, j (j)}
+            {@const brak = brakObszaru(s)}
+            <div class="sesja" title={s.ssh ? `ssh ${s.ssh.adres}` : s.katalog}>
+              <span class="znak" style:background={s.kolor}></span>
+              <span class="rosnie">{s.nazwa}</span>
+              {#if brak}<span class="uwaga">{brak}</span>{:else}<span class="miejsce">{s.ssh ? s.ssh.adres : krotko(s.katalog)}</span>{/if}
+            </div>
+          {/each}
+        {/each}
+      </div>
+      <div class="przyciski">
+        <button type="button" class="drugi" onclick={zamknij}>{t("Anuluj")}</button>
+        <button type="submit" class="glowny" disabled={obszar.every((z) => z.sesje.every((s) => brakObszaru(s)))}>{t("Otwórz")}</button>
+      </div>
+    {:else if szablon}
       <h2>{t("Nowy zestaw z szablonu")}</h2>
       <div class="szablon">
-        <span class="paski">{#each szablon.sesje as s, i (i)}<span style:background={s.kolor}></span>{/each}</span>
+        <span class="paski">{#each deck.sesjeSzablonu(szablon) as s, i (i)}<span style:background={s.kolor}></span>{/each}</span>
         <span class="opis"><b>{szablon.nazwa}</b><small>{deck.opisSzablonu(szablon)}</small></span>
       </div>
       <div class="pole">
@@ -105,6 +156,26 @@
       <div class="przyciski">
         <button type="button" class="drugi" onclick={zamknij}>{t("Anuluj")}</button>
         <button type="submit" class="glowny" disabled={!katalog.trim() || podglad.every((p) => p.brak)}>{t("Otwórz")}</button>
+      </div>
+    {:else if wszystkie}
+      <h2>{t("Zapisz wszystkie zestawy jako szablon")}</h2>
+      <label class="pole">
+        <span>{t("Nazwa szablonu")}</span>
+        <!-- svelte-ignore a11y_autofocus -->
+        <input bind:value={nazwa} spellcheck="false" autofocus />
+      </label>
+      <div class="pole przewijane">
+        <span>{t("Zapiszą się wszystkie karty z układami, pinezkami i sesjami - razem z katalogami projektów, więc obszar pracy wróci jednym kliknięciem:")}</span>
+        {#each deck.obszarDoZapisu as z, i (i)}
+          <div class="zestaw-obszaru">{z.nazwa}</div>
+          {#each z.sesje as s, j (j)}
+            <div class="sesja" title={s.ssh ? `ssh ${s.ssh.adres}` : s.katalog}><span class="znak" style:background={s.kolor}></span><span class="rosnie">{s.nazwa}</span><span class="miejsce">{s.ssh ? s.ssh.adres : krotko(s.katalog)}</span></div>
+          {/each}
+        {/each}
+      </div>
+      <div class="przyciski">
+        <button type="button" class="drugi" onclick={zamknij}>{t("Anuluj")}</button>
+        <button type="submit" class="glowny" disabled={!nazwa.trim() || !deck.obszarDoZapisu.length}>{t("Zapisz szablon")}</button>
       </div>
     {:else if zestaw}
       <h2>{t("Zapisz zestaw „{nazwa}” jako szablon", { nazwa: zestaw.nazwa })}</h2>
@@ -148,7 +219,9 @@
   .sesja { display: flex; align-items: center; gap: 8px; height: 24px; font-size: 12.5px; }
   .znak { width: 4px; height: 16px; border-radius: 2px; flex: none; }
   .uwaga { color: var(--bursztyn); font-size: 11.5px; }
-  .miejsce { color: var(--szary); font-size: 11.5px; }
+  .miejsce { color: var(--szary); font-size: 11.5px; font-family: var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
+  .przewijane { max-height: 50vh; overflow: auto; }
+  .zestaw-obszaru { margin-top: 4px; font-size: 12px; font-weight: 600; color: var(--tekst-2); }
   .przyciski { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
   button.drugi, button.glowny { height: 32px; padding: 0 14px; border-radius: 7px; font-size: 12.5px; cursor: pointer; flex: none; }
   .drugi { border: 1px solid var(--ramka-jasna); background: #2c3138; }

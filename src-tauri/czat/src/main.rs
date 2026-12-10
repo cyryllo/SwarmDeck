@@ -1,8 +1,12 @@
 // swarmdeck-czat - czat z modelem z Ollamy / LiteLLM w terminalu panelu SwarmDecka (opis w lib.rs).
-// `swarmdeck-czat --zdarzenie` - hook agenta (Claude Code) zgłasza zdarzenie sesji do SwarmDecka.
+// `swarmdeck-czat --zdarzenie` - hook agenta (Claude Code) zgłasza zdarzenie sesji do SwarmDecka;
+// `swarmdeck-czat --pasek` - pasek stanu Claude Code (limity planu do SwarmDecka + pasek użytkownika).
 fn main() {
     if std::env::args().nth(1).as_deref() == Some("--zdarzenie") {
         std::process::exit(swarmdeck_czat::zdarzenie());
+    }
+    if std::env::args().nth(1).as_deref() == Some("--pasek") {
+        std::process::exit(swarmdeck_czat::pasek());
     }
     std::process::exit(swarmdeck_czat::uruchom());
 }
