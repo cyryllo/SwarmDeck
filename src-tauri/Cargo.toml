@@ -1,6 +1,6 @@
 [package]
 name = "swarmdeck"
-version = "0.5.7"
+version = "0.5.8"
 description = "SwarmDeck - wiele agentów AI w panelach"
 authors = ["Cyryl Sochacki <cyrylsochacki@gmail.com>"]
 homepage = "https://github.com/cyryllo/SwarmDeck"
@@ -43,6 +43,10 @@ base64 = "0.22"
 [target.'cfg(target_os = "linux")'.dependencies]
 # powiadomienia z akcją „Pokaż” (klik = przejście do sesji) - ta sama biblioteka, której używa wtyczka powiadomień
 notify-rust = "4.19"
+# klik w powiadomienie -> okno na wierzch: token aktywacji z serwera powiadomień (D-Bus) i okno GTK z tym tokenem
+# (Wayland / KDE nie pozwala oknu wyjść na wierzch bez niego); obie biblioteki są już w drzewie zależności
+zbus = "5"
+gtk = "0.19"
 
 [profile.release]
 codegen-units = 1

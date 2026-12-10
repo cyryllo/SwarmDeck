@@ -3787,9 +3787,10 @@ checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 
 [[package]]
 name = "swarmdeck"
-version = "0.5.7"
+version = "0.5.8"
 dependencies = [
  "base64 0.22.1",
+ "gtk",
  "ignore",
  "notify-rust",
  "portable-pty",
@@ -3807,11 +3808,12 @@ dependencies = [
  "trash",
  "ureq",
  "vt100",
+ "zbus 5.19.0",
 ]
 
 [[package]]
 name = "swarmdeck-czat"
-version = "0.5.7"
+version = "0.5.8"
 dependencies = [
  "ctrlc",
  "ignore",

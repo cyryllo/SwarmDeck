@@ -4,6 +4,7 @@
   import { api } from "./lib/api";
   import { deck, KOLORY_STANU, UKLADY, czySkrotProgramu, opisCzasu, type SekcjaUstawien } from "./lib/deck.svelte";
   import { i18n, t, zsynchronizujJezyk } from "./lib/i18n.svelte";
+  import { rozmowa } from "./lib/rozmowa.svelte";
   import { ostatniTerminal, szukaj, terminal, zaznaczWszystko } from "./lib/terminale";
   import Ustawienia from "./lib/Ustawienia.svelte";
   import NowaSesja from "./lib/NowaSesja.svelte";
@@ -197,6 +198,29 @@
           const pytania = start.widok_pokazowy === "okno-pytania";
           setTimeout(() => deck.wyslijOkno(id, pytania ? p("Zadaj mi pytania o projekt.", "Ask me questions about the project.") : p("Dodaj plik z kodami rabatowymi.", "Add a file with discount codes."), pytania ? [] : ["README.md"]), 1500);
           if (start.widok_pokazowy === "okno-zgoda") setTimeout(() => deck.odpowiedz(id, true), 4500);
+          // Pulpit z krokiem o wieloliniowym tytule (długie polecenie) - kafelek nie może się rozciągać
+          if (start.widok_pokazowy === "okno-pulpit") setTimeout(() => {
+            deck.odpowiedz(id, true);
+            setTimeout(() => {
+              const polecenie = "python3 - <<'EOF'\n" + Array.from({ length: 40 }, (_, i) => `linia ${i}`).join("\n") + "\nEOF";
+              rozmowa(id)?.zdarzenie({ typ: "update", update: { sessionUpdate: "tool_call", toolCallId: "dlugi", title: polecenie, kind: "execute", status: "in_progress" } });
+              deck.pokazPulpit();
+            }, 2000);
+          }, 4000);
+          // klik w nazwę pliku w odpowiedzi agenta (zwykły tekst) -> podgląd pliku
+          if (start.widok_pokazowy === "okno-klik") setTimeout(() => (deck.odpowiedz(id, true), setTimeout(() => {
+            const chodzik = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+            for (let w = chodzik.nextNode(); w; w = chodzik.nextNode()) {
+              const i = (w.nodeValue ?? "").indexOf("RABAT.md");
+              if (i < 0 || !(w.parentElement?.closest(".md"))) continue;
+              const r = document.createRange();
+              r.setStart(w, i + 2);
+              r.setEnd(w, i + 3);
+              const k = r.getBoundingClientRect();
+              w.parentElement.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: k.left + 1, clientY: k.top + k.height / 2 }));
+              break;
+            }
+          }, 2500)), 4000);
           // ponowne uruchomienie sesji okienkowej: nowa rozmowa w tym samym panelu + historia wczytana od agenta
           if (start.widok_pokazowy === "okno-restart") setTimeout(() => {
             const x = deck.sesja(id);

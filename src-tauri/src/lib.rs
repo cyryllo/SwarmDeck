@@ -6,6 +6,8 @@ mod git;
 mod jezyk;
 mod kopia;
 mod limity;
+#[cfg(target_os = "linux")]
+mod powiadomienia;
 mod pliki;
 mod profil;
 mod ssh;
@@ -382,6 +384,26 @@ fn pokaz_okno(app: &AppHandle) {
     }
 }
 
+/// Okno na wierzch po kliknięciu powiadomienia. Linux / Wayland: z tokenem aktywacji od serwera powiadomień (GTK
+/// przekazuje go kompozytorowi - xdg-activation), bez niego KDE nie pozwoli oknu wyjść przed inne.
+fn pokaz_okno_z_tokenem(app: &AppHandle, token: Option<String>) {
+    #[cfg(target_os = "linux")]
+    if let (Some(token), Some(w)) = (token, app.get_webview_window("main")) {
+        let _ = w.show();
+        let _ = w.unminimize();
+        let _ = app.run_on_main_thread(move || {
+            use gtk::prelude::GtkWindowExt;
+            if let Ok(okno) = w.gtk_window() {
+                okno.set_startup_id(&token);
+                okno.present();
+            }
+        });
+        return;
+    }
+    let _ = token;
+    pokaz_okno(app);
+}
+
 /// Pierwsza (nieklikalna) pozycja menu zasobnika z licznikami stanów - na Linuksie zamiast dymku nad ikoną, którego
 /// appindicator nie obsługuje (tray-icon: set_tooltip nic nie robi, set_title to napis OBOK ikony na panelu).
 #[derive(Default)]
@@ -493,14 +515,16 @@ fn powiadom(app: AppHandle, id: String, tytul: String, tresc: String) {
     #[cfg(target_os = "linux")]
     {
         std::thread::spawn(move || {
-            let wynik = notify_rust::Notification::new()
-                .appname("SwarmDeck")
-                .summary(&tytul)
-                .body(&tresc)
-                .icon("swarmdeck")
-                .action("default", tr("Pokaż", "Show"))
-                .show();
-            if let Ok(uchwyt) = wynik {
+            let app2 = app.clone();
+            let id2 = id.clone();
+            let wynik = powiadomienia::pokaz(&tytul, &tresc, tr("Pokaż", "Show"), move |token| {
+                pokaz_okno_z_tokenem(&app2, token);
+                let _ = app2.emit("otworz-sesje", OtworzSesje { id: id2 });
+            });
+            // brak usługi powiadomień przez D-Bus - jak dotąd, przez bibliotekę (bez wyciągania okna na wierzch)
+            if wynik.is_err()
+                && let Ok(uchwyt) = notify_rust::Notification::new().appname("SwarmDeck").summary(&tytul).body(&tresc).icon("swarmdeck").action("default", tr("Pokaż", "Show")).show()
+            {
                 uchwyt.wait_for_action(|akcja| {
                     if akcja == "default" {
                         pokaz_okno(&app);
@@ -1470,6 +1494,18 @@ pub fn run() {
             obserwuj_stany(app.handle().clone());
             if let Err(e) = utworz_zasobnik(app.handle()) {
                 eprintln!("brak ikony w zasobniku: {e}"); // np. pulpit bez zasobnika - program działa dalej
+            }
+            // test klikania w powiadomienie (tylko kopia do testów, SWARMDECK_OSOBNO): trzy powiadomienia co 30 s,
+            // pierwsze po 20 s - między nimi można przełączyć się na inne okno i kliknąć
+            if std::env::var_os("SWARMDECK_OSOBNO").is_some() && std::env::var_os("SWARMDECK_TEST_POWIADOMIEN").is_some() {
+                let app = app.handle().clone();
+                std::thread::spawn(move || {
+                    for n in 1..=3 {
+                        std::thread::sleep(Duration::from_secs(if n == 1 { 20 } else { 30 }));
+                        powiadom(app.clone(), String::new(), format!("{} {n}/3", tr("Test powiadomienia", "Notification test")),
+                            tr("Kliknij - okno SwarmDecka powinno wyjść na wierzch.", "Click - the SwarmDeck window should come to the front.").into());
+                    }
+                });
             }
             Ok(())
         })

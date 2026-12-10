@@ -252,18 +252,20 @@ export class Rozmowa {
   /** Dla Pulpitu i powiadomień: ostatnie polecenie, kilka ostatnich linii, opis prośby o zgodę. */
   podsumowanie() {
     const ostatnieTy = [...this.elementy].reverse().find((e) => e.typ === "ty");
+    // jedna linia na element (tytuł kroku bywa całym poleceniem wieloliniowym - kafelek Pulpitu się rozciągał)
+    const pierwsza = (t: string) => t.trim().split("\n")[0] ?? "";
     const linie: string[] = [];
     for (const e of this.elementy.slice(-6)) {
-      if (e.typ === "ty") linie.push(`> ${e.tekst}`);
-      else if (e.typ === "tekst" && !e.mysl) linie.push(...e.tekst.trim().split("\n").slice(-2));
-      else if (e.typ === "krok") linie.push(`● ${e.tytul}`);
-      else if (e.typ === "zgoda") linie.push(e.tytul);
-      else if (e.typ === "pytania") linie.push(e.pytania[0]?.tytul ?? e.wiadomosc);
-      else if (e.typ === "info") linie.push(e.tekst);
+      if (e.typ === "ty") linie.push(`> ${pierwsza(e.tekst)}`);
+      else if (e.typ === "tekst" && !e.mysl) linie.push(...e.tekst.trim().split("\n").filter((l) => l.trim()).slice(-2));
+      else if (e.typ === "krok") linie.push(`● ${pierwsza(e.tytul)}`);
+      else if (e.typ === "zgoda") linie.push(pierwsza(e.tytul));
+      else if (e.typ === "pytania") linie.push(pierwsza(e.pytania[0]?.tytul ?? e.wiadomosc));
+      else if (e.typ === "info") linie.push(pierwsza(e.tekst));
     }
     const prosba = this.elementy.find((e) => (e.typ === "zgoda" || e.typ === "pytania") && e.numer === this.zgoda);
     return {
-      polecenie: ostatnieTy?.typ === "ty" ? ostatnieTy.tekst : "",
+      polecenie: ostatnieTy?.typ === "ty" ? pierwsza(ostatnieTy.tekst) : "",
       linie: linie.slice(-5),
       komunikat: prosba?.typ === "zgoda" ? prosba.tytul : prosba?.typ === "pytania" ? t("Agent zadaje pytania ({n})", { n: prosba.pytania.length }) : "",
     };

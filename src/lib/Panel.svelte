@@ -123,12 +123,6 @@
       >
         <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
       </button>
-      {#if deck.czyMozePrzelaczyc(s.id)}
-        <!-- ta sama rozmowa w drugim widoku (okno <-> terminal) -->
-        <button type="button" class="ikona" aria-label={s.okno ? t("Ta sama rozmowa w terminalu") : t("Ta sama rozmowa w oknie")} title={s.okno ? t("Ta sama rozmowa w terminalu") : t("Ta sama rozmowa w oknie")} onclick={() => deck.przelaczWidok(s.id)}>
-          <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d={s.okno ? "M4 5h16v14H4zM8 10l3 2-3 2M13 15h3" : "M3 5h18v14H3zM3 9h18"} /></svg>
-        </button>
-      {/if}
       <button
         type="button"
         class="ikona"

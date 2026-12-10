@@ -114,16 +114,16 @@ Edit templates in Settings → **Templates** (name, layout, sessions: agent, col
 
 ## Dashboard
 
-The **Dashboard** (`Ctrl+Shift+D`) shows every session from every set. You set the order yourself by
-dragging a tile onto another - tiles never move on their own, and waiting ones have an amber border. Each tile
+The **Dashboard** (`Ctrl+Shift+D`) shows every session from every set. Tiles arrange themselves: waiting
+ones first (with an amber border), then working, done and idle. Each tile
 shows the task, the last lines of the screen, the git branch and how long the session has been in its state.
 The state counters at the top filter the tiles. When an agent asks for permission, answer **Allow / Deny**
 right from the tile.
 
 ![Dashboard](img/en/pulpit.png)
 
-At the bottom of the dashboard the **Claude limits** tile shows the use of the Pro / Max plan's 5-hour and weekly
-limits and when they reset (amber from 80%). The data comes from the Claude Code status line after each Claude reply
+At the top of the dashboard, next to the counters, a small **Claude** tile shows the use of the Pro / Max plan's
+5-hour and weekly limits (amber from 80%); when they reset is in its tooltip. The data comes from the Claude Code status line after each Claude reply
 in any session. Your own Claude Code status line keeps working - SwarmDeck runs it.
 
 `Ctrl+Tab` jumps to the next waiting session - from any view.
@@ -158,8 +158,8 @@ It works with agents that speak ACP (Agent Client Protocol): Claude Code, Codex 
 - At the bottom: **Model**, **Thinking**, **Mode** (when the agent asks for permission), the rest of the agent's
   settings under "⋯"; on the right **how much context is left** (tokens and estimated cost in the tooltip); **Stop**
   (or Esc).
-- The **magnifier** searches the conversation. The terminal icon in the header (or right-click) moves **the same
-  conversation** into a normal terminal - and back into the window.
+- The **magnifier** searches the conversation. Right-click a session → **Same conversation in a terminal** moves
+  the conversation into a normal terminal - and back into the window.
 
 A new session starts in a window by default (if the agent has the window add-on); pick a terminal under "View".
 You can change the view later too - in **Edit session…** (right-click) and for each template session in

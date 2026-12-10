@@ -114,14 +114,14 @@ Szablony zmienisz w Ustawienia → **Szablony** (nazwa, układ, sesje: agent, ko
 
 ## Pulpit
 
-**Pulpit** (`Ctrl+Shift+D`) pokazuje wszystkie sesje ze wszystkich zestawów naraz. Kolejność ustawiasz sam,
-przeciągając kafelek na inny - kafelki same się nie przestawiają, a czekające wyróżnia bursztynowa ramka. Na kafelku: zadanie, ostatnie linie ekranu, gałąź git i jak długo sesja jest w obecnym stanie. Liczniki
+**Pulpit** (`Ctrl+Shift+D`) pokazuje wszystkie sesje ze wszystkich zestawów naraz. Kafelki układają się same:
+najpierw czekające (z bursztynową ramką), potem pracujące, gotowe i bezczynne. Na kafelku: zadanie, ostatnie linie ekranu, gałąź git i jak długo sesja jest w obecnym stanie. Liczniki
 stanów u góry filtrują kafelki. Gdy agent pyta o zgodę, odpowiesz **Zezwól / Odrzuć** prosto z kafelka.
 
 ![Pulpit](img/pl/pulpit.png)
 
-Na dole Pulpitu kafel **Limity Claude** pokazuje zużycie limitu 5-godzinnego i tygodniowego planu Pro / Max oraz
-kiedy się odnowią (od 80% na bursztynowo). Dane przychodzą z paska stanu Claude Code po każdej odpowiedzi Claude
+U góry Pulpitu, obok liczników, mały kafel **Claude** pokazuje zużycie limitu 5-godzinnego i tygodniowego planu
+Pro / Max (od 80% na bursztynowo); kiedy się odnowią - w dymku. Dane przychodzą z paska stanu Claude Code po każdej odpowiedzi Claude
 w którejś sesji. Twój własny pasek stanu Claude Code działa dalej - SwarmDeck go wywołuje.
 
 `Ctrl+Tab` skacze do następnej czekającej sesji - z każdego widoku.
@@ -155,8 +155,8 @@ z agentami mówiącymi ACP (Agent Client Protocol): Claude Code, Codex i Gemini 
 - Zrzut ekranu wklejasz **Ctrl+V**, plik obrazu dodaje **+ obraz**.
 - Na dole: **Model**, **Myślenie**, **Tryb** (kiedy agent pyta o zgodę), pod „⋯” reszta ustawień agenta; po prawej
   **ile zostało kontekstu** rozmowy (w dymku tokeny i szacowany koszt); **Przerwij** (albo Esc).
-- **Lupa** szuka w rozmowie. Ikona terminala w nagłówku (albo prawy klik) przenosi **tę samą rozmowę** do zwykłego
-  terminala - i z powrotem do okna.
+- **Lupa** szuka w rozmowie. Prawy klik na sesji → **Ta sama rozmowa w terminalu** przenosi
+  rozmowę do zwykłego terminala - i z powrotem do okna.
 
 Nowa sesja domyślnie startuje w oknie (jeśli agent ma nakładkę okienkową); terminal wybierasz w „Widok”. Widok
 zmienisz też później - w **Edytuj sesję…** (prawy klik) i dla każdej sesji szablonu w Ustawienia → **Szablony**.

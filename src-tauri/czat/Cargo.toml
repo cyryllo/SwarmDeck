@@ -1,6 +1,6 @@
 [package]
 name = "swarmdeck-czat"
-version = "0.5.7"
+version = "0.5.8"
 description = "SwarmDeck - czat z modelem z Ollamy / LiteLLM w terminalu panelu"
 authors = ["Cyryl Sochacki"]
 license = "GPL-3.0-or-later"

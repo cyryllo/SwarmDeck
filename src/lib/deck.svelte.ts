@@ -307,18 +307,6 @@ class Deck {
     this.zestawy = lista;
   }
 
-  /** Zmiana kolejności sesji (przeciąganie kafelka na Pulpicie): sesja „id” staje na miejscu sesji „cel”. Kolejność
-   *  jest wspólna - Pulpit, lista sesji zestawu i pasek „Inne sesje” idą za nią; zapisuje się ze stanem. */
-  przesunSesje(id: string, cel: string) {
-    const skad = this.sesje.findIndex((x) => x.id === id);
-    const dokad = this.sesje.findIndex((x) => x.id === cel);
-    if (skad < 0 || dokad < 0 || skad === dokad) return;
-    const lista = [...this.sesje];
-    const [s] = lista.splice(skad, 1);
-    lista.splice(dokad, 0, s);
-    this.sesje = lista;
-  }
-
   /** Usuwa pusty zestaw (z sesjami - nie, żeby nic nie zginęło przypadkiem). */
   usunZestaw(id: string) {
     if (this.sesjeZestawu(id).length || this.zestawy.length < 2) return;
@@ -648,7 +636,7 @@ class Deck {
 
   /** Klik w ścieżkę na ekranie sesji: istniejący plik (względem katalogu projektu) otwiera się w podglądzie
    *  SwarmDecka. SSH - pliki są na serwerze, nic nie robimy. */
-  private async otworzPlikZTerminala(id: string, sciezka: string) {
+  async otworzPlikZTerminala(id: string, sciezka: string) {
     const s = this.sesja(id);
     if (!s || s.ssh) return;
     const katalog = s.katalog.replace(/[\\/]+$/, "");

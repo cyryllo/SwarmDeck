@@ -8,6 +8,7 @@
   import { openUrl } from "@tauri-apps/plugin-opener";
   import Pytania from "./Pytania.svelte";
   import { zarejestrujRozmowe } from "./szukajOkno";
+  import { sciezkaWLinii } from "./terminale";
   import { open } from "@tauri-apps/plugin-dialog";
   import type { OpcjaAcp } from "./api";
   import { api } from "./api";
@@ -166,13 +167,35 @@
 
   /** Markdown odpowiedzi agenta: sformatowany i oczyszczony (tekst modelu nie może sterować programem). */
   function md(tekst: string) {
-    return DOMPurify.sanitize(marked.parse(tekst, { async: false, breaks: true, gfm: true }) as string);
+    const html = DOMPurify.sanitize(marked.parse(tekst, { async: false, breaks: true, gfm: true }) as string);
+    // `ścieżka/do/pliku` w kodzie - wygląda na plik: klikalna (otwiera podgląd, jeśli plik istnieje)
+    return html.replace(/<code>([^<]{1,300})<\/code>/g, (cale, w) => (sciezkaWLinii(w, 0) === w.replace(/(:\d+)+$/, "") ? `<code class="plik">${w}</code>` : cale));
+  }
+
+  /** Słowo pod kliknięciem w tekście rozmowy: tekst węzła i pozycja (WebKitGTK: caretRangeFromPoint). */
+  function tekstPodKursorem(e: MouseEvent): { tekst: string; poz: number } | null {
+    const d = document as Document & { caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null };
+    const r = document.caretRangeFromPoint?.(e.clientX, e.clientY);
+    const w = r ? { wezel: r.startContainer, poz: r.startOffset } : (() => {
+      const p = d.caretPositionFromPoint?.(e.clientX, e.clientY);
+      return p ? { wezel: p.offsetNode, poz: p.offset } : null;
+    })();
+    if (!w || w.wezel.nodeType !== Node.TEXT_NODE) return null;
+    return { tekst: w.wezel.nodeValue ?? "", poz: w.poz };
   }
 
   // linki w odpowiedziach: WWW - przeglądarka, ścieżka pliku - podgląd SwarmDecka (nigdy nawigacja okna programu)
   function klikLinku(e: MouseEvent) {
     const a = (e.target as HTMLElement).closest("a");
-    if (!a) return;
+    if (!a) {
+      // ścieżka pliku w treści (zwykły tekst albo `kod`) - jak klik w ścieżkę w terminalu: podgląd SwarmDecka;
+      // nie przy zaznaczaniu tekstu i nie w przyciskach / polach
+      if ((e.target as HTMLElement).closest("button, input, textarea, select, .linie, pre") || !window.getSelection()?.isCollapsed) return;
+      const pod = tekstPodKursorem(e);
+      const sciezka = pod && sciezkaWLinii(pod.tekst, Math.min(pod.poz, Math.max(0, pod.tekst.length - 1)));
+      if (sciezka) deck.otworzPlikZTerminala(s.id, sciezka);
+      return;
+    }
     e.preventDefault();
     const href = a.getAttribute("href") ?? "";
     if (/^(https?|mailto):/i.test(href)) openUrl(href).catch(() => {});
@@ -452,6 +475,8 @@
   .md :global(h1), .md :global(h2), .md :global(h3), .md :global(h4) { margin: 8px 0 4px; font-size: 13.5px; }
   .md :global(ul), .md :global(ol) { margin: 2px 0 6px; padding-left: 20px; }
   .md :global(li) { margin: 1px 0; }
+  .md :global(code.plik) { cursor: pointer; }
+  .md :global(code.plik:hover) { text-decoration: underline; color: var(--akcent-jasny); }
   .md :global(code) { padding: 1px 4px; border-radius: 4px; background: #ffffff12; font-family: var(--mono); font-size: 12px; }
   .md :global(pre) { margin: 4px 0 8px; padding: 8px 10px; border-radius: 6px; background: #0f1114; overflow: auto; }
   .md :global(pre code) { padding: 0; background: none; }

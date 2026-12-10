@@ -1,6 +1,7 @@
 <script lang="ts">
-  // Kafel na dole Pulpitu: limity planu Claude (Pro / Max) - zużycie limitu 5-godzinnego i tygodniowego, kiedy się
-  // odnowią. Dane z paska stanu Claude Code (przychodzą po każdej odpowiedzi Claude w którejś sesji), wspólne dla konta.
+  // Zwarty kafel u góry Pulpitu, obok liczników stanów: limity planu Claude (Pro / Max) - zużycie limitu 5-godzinnego
+  // i tygodniowego; kiedy się odnowią i skąd dane - w dymku. Dane z paska stanu Claude Code (po każdej odpowiedzi
+  // Claude w którejś sesji), wspólne dla konta. Tu kiedyś staną też limity innych agentów (np. Codex).
   import type { OknoLimitu } from "./api";
   import { deck } from "./deck.svelte";
   import { t } from "./i18n.svelte";
@@ -41,45 +42,52 @@
 
   const wiek = $derived(l ? Math.max(0, Math.round((teraz - l.czas) / 60000)) : 0);
   const zrodlo = $derived(l ? deck.sesja(l.sesja)?.nazwa : undefined);
+
+  /** Dymek kafla: oba okna z czasem odnowienia, wiek danych i skąd są. */
+  const dymek = $derived.by(() => {
+    if (!l) return t("Brak danych - pojawią się po pierwszej odpowiedzi Claude (plan Pro / Max; przy kluczu API limitów planu nie ma).");
+    const linie = [t("Limity planu Claude (Pro / Max) - wspólne dla wszystkich sesji Claude.")];
+    for (const w of okna) if (w.o) linie.push(`${w.dymek}: ${w.o.odnowiony ? t("odnowiony") : `${w.o.procent}%`}${w.o.opis && !w.o.odnowiony ? ` · ${w.o.opis}` : ""}`);
+    const czas = wiek < 1 ? t("dane z tej chwili") : t("dane sprzed {czas}", { czas: wiek < 60 ? t("{n} min", { n: wiek }) : t("{h} h", { h: Math.floor(wiek / 60) }) });
+    linie.push(zrodlo ? `${czas} · ${t("Z sesji „{nazwa}”", { nazwa: zrodlo })}` : czas);
+    return linie.join("\n");
+  });
 </script>
 
 {#if l || saClaude}
-  <section class="limity" aria-label={t("Limity planu Claude")}>
-    <span class="tytul" title={t("Plan Pro / Max - wspólne dla wszystkich sesji Claude. Dane z paska stanu Claude Code, po każdej odpowiedzi.")}>{t("Limity Claude")}</span>
+  <!-- zwarty kafel obok liczników stanów: dwa paski z procentami, reszta w dymku -->
+  <section class="limity" aria-label={t("Limity planu Claude")} title={dymek}>
+    <span class="tytul">Claude</span>
     {#if l}
-      {#each okna as w (w.nazwa)}
-        {#if w.o}
-          <span class="okno" title={w.o.kiedy ? `${w.dymek} · ${t("odnowienie: {kiedy}", { kiedy: w.o.kiedy })}` : w.dymek}>
-            <span class="nazwa">{w.nazwa}</span>
-            <span class="pasek"><span class="wypelnienie {w.o.poziom}" style:width="{w.o.procent}%"></span></span>
-            <b class={w.o.poziom}>{w.o.odnowiony ? "—" : `${w.o.procent}%`}</b>
-            <span class="opis">{w.o.opis}</span>
-          </span>
-        {/if}
-      {/each}
-      <span class="odstep"></span>
-      <span class="wiek" title={zrodlo ? t("Z sesji „{nazwa}”", { nazwa: zrodlo }) : ""}>
-        {wiek < 1 ? t("dane z tej chwili") : t("dane sprzed {czas}", { czas: wiek < 60 ? t("{n} min", { n: wiek }) : t("{h} h", { h: Math.floor(wiek / 60) }) })}
+      <span class="okna">
+        {#each okna as w (w.nazwa)}
+          {#if w.o}
+            <span class="okno">
+              <span class="nazwa">{w.nazwa}</span>
+              <span class="pasek"><span class="wypelnienie {w.o.poziom}" style:width="{w.o.procent}%"></span></span>
+              <b class={w.o.poziom}>{w.o.odnowiony ? "—" : `${w.o.procent}%`}</b>
+            </span>
+          {/if}
+        {/each}
       </span>
     {:else}
-      <span class="brak">{t("Brak danych - pojawią się po pierwszej odpowiedzi Claude (plan Pro / Max; przy kluczu API limitów planu nie ma).")}</span>
+      <span class="brak">{t("brak danych")}</span>
     {/if}
   </section>
 {/if}
 
 <style>
-  .limity { flex: none; margin-top: auto; display: flex; align-items: center; gap: 22px; min-height: 44px; padding: 8px 16px; border-radius: 10px; background: var(--karta); border: 1px solid #353b43; }
-  .tytul { font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: help; }
-  .okno { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
-  .nazwa { color: var(--szary); font-size: 12px; }
-  .pasek { width: 140px; height: 6px; border-radius: 3px; background: #15181b; overflow: hidden; }
+  .limity { flex: none; height: 48px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 0 14px; border-radius: 10px; background: var(--karta); border: 1px solid #353b43; cursor: help; }
+  .tytul { font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .okna { display: flex; flex-direction: column; gap: 3px; }
+  .okno { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .nazwa { width: 44px; color: var(--szary); font-size: 11px; }
+  .pasek { width: 70px; height: 5px; border-radius: 3px; background: #15181b; overflow: hidden; }
   .wypelnienie { display: block; height: 100%; border-radius: 3px; background: var(--akcent); }
   .wypelnienie.wysoki { background: var(--bursztyn); }
   .wypelnienie.pelny { background: #f47c84; }
-  b { font-size: 13px; min-width: 34px; }
+  b { min-width: 30px; font-size: 11.5px; text-align: right; }
   b.wysoki { color: var(--bursztyn); }
   b.pelny { color: #f47c84; }
-  .opis, .wiek, .brak { color: var(--szary); font-size: 11.5px; }
-  .odstep { flex: 1; }
-  .wiek { white-space: nowrap; }
+  .brak { color: var(--szary); font-size: 11.5px; }
 </style>

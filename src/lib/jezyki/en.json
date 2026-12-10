@@ -63,8 +63,6 @@
   "Kliknij jeszcze raz, żeby zakończyć proces agenta": "Click again to end the agent's process",
   "Zakończyć?": "End it?",
   "albo kliknij sesję z listy po lewej": "or click a session in the list on the left",
-  "Wszystkie sesje naraz - przeciągnij kafelek, żeby zmienić kolejność.": "All sessions at once - drag a tile to change the order.",
-  "Przeciągnij na inny kafelek, żeby zmienić kolejność · prawy klik - menu sesji": "Drag onto another tile to change the order · right-click - session menu",
   "Pokaż tylko: {stan}": "Show only: {stan}",
   "(brak zadania)": "(no task)",
   "Zezwól": "Allow",
@@ -382,9 +380,6 @@
   "Tydzień": "Week",
   "Limit tygodniowy": "Weekly limit",
   "Limity planu Claude": "Claude plan limits",
-  "Plan Pro / Max - wspólne dla wszystkich sesji Claude. Dane z paska stanu Claude Code, po każdej odpowiedzi.": "Pro / Max plan - shared by all Claude sessions. Data from the Claude Code status line, after each reply.",
-  "Limity Claude": "Claude limits",
-  "odnowienie: {kiedy}": "resets: {kiedy}",
   "Z sesji „{nazwa}”": "From session \"{nazwa}\"",
   "dane z tej chwili": "data from just now",
   "dane sprzed {czas}": "data from {czas} ago",
@@ -470,5 +465,8 @@
   "zostało {n}%": "{n}% left",
   "w oknie": "in a window",
   "Okno (rozmowa zamiast terminala)": "Window (a conversation instead of a terminal)",
-  "ta sama rozmowa w drugim widoku": "the same conversation in the other view"
+  "ta sama rozmowa w drugim widoku": "the same conversation in the other view",
+  "Wszystkie sesje naraz - najpierw czekające.": "All sessions at once - waiting ones first.",
+  "Limity planu Claude (Pro / Max) - wspólne dla wszystkich sesji Claude.": "Claude plan limits (Pro / Max) - shared by all Claude sessions.",
+  "brak danych": "no data"
 }

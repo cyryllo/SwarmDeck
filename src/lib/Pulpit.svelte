@@ -1,6 +1,5 @@
 <script lang="ts">
-  // Pulpit: kafelki WSZYSTKICH sesji (ze wszystkich zestawów) w kolejności ustawionej przez użytkownika (przeciąganie).
-  // Kafelki same się nie przestawiają (jak panele) - czekające wyróżnia ramka, licznik „czeka” je filtruje.
+  // Pulpit: kafelki WSZYSTKICH sesji (ze wszystkich zestawów) - najpierw czekające, potem pracujące, gotowe, bezczynne.
   import type { StanSesji } from "./api";
   import { deck, KOLEJNOSC_STANOW, KOLORY_STANU, opisCzasu, miejsceSesji } from "./deck.svelte";
   import { t } from "./i18n.svelte";
@@ -14,34 +13,13 @@
     return () => clearInterval(t);
   });
 
-  const kafle = $derived(deck.sesje.filter((s) => !filtr || s.stan === filtr));
-
-  // Przeciąganie kafelka na inny kafelek = przestawienie na jego miejsce.
-  const TYP = "application/x-swarmdeck-kafel";
-  let ciagniety = $state<string | null>(null);
-  let cel = $state<string | null>(null);
-
-  function zacznij(e: DragEvent, id: string) {
-    if (!e.dataTransfer) return;
-    e.dataTransfer.setData(TYP, id);
-    e.dataTransfer.effectAllowed = "move";
-    ciagniety = id;
-  }
-
-  function nad(e: DragEvent, id: string) {
-    if (!e.dataTransfer?.types.includes(TYP)) return;
-    e.preventDefault();
-    e.dataTransfer.dropEffect = "move";
-    cel = id;
-  }
-
-  function upusc(e: DragEvent, id: string) {
-    const skad = e.dataTransfer?.getData(TYP);
-    cel = null;
-    if (!skad) return;
-    e.preventDefault();
-    deck.przesunSesje(skad, id);
-  }
+  // Kolejność automatyczna (decyzja użytkownika 2026-12-11): czeka, pracuje, gotowe, bezczynna; w grupie - dłużej
+  // w tym stanie wyżej. Kafelków nie przestawia się ręcznie.
+  const kafle = $derived(
+    deck.sesje
+      .filter((s) => !filtr || s.stan === filtr)
+      .sort((a, b) => KOLEJNOSC_STANOW.indexOf(a.stan) - KOLEJNOSC_STANOW.indexOf(b.stan) || a.odKiedy - b.odKiedy),
+  );
 
 </script>
 
@@ -49,8 +27,9 @@
   <div class="gora">
     <div class="tytul">
       <h1>{t("Pulpit")}</h1>
-      <p>{t("Wszystkie sesje naraz - przeciągnij kafelek, żeby zmienić kolejność.")}</p>
+      <p>{t("Wszystkie sesje naraz - najpierw czekające.")}</p>
     </div>
+    <LimityClaude {teraz} />
     {#each KOLEJNOSC_STANOW as st (st)}
       <button type="button" class="licznik" class:wybrany={filtr === st} title={t("Pokaż tylko: {stan}", { stan: t(st) })} onclick={() => (filtr = filtr === st ? null : st)}>
         <span class="kropka" style:background={KOLORY_STANU[st]}></span>
@@ -66,20 +45,7 @@
       {@const profil = deck.profilSesji(s.id)}
       {@const czeka = s.stan === "czeka"}
       <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-      <article
-        class:czeka
-        class:cel={cel === s.id && ciagniety !== s.id}
-        class:ciagniety={ciagniety === s.id}
-        aria-label={s.nazwa}
-        draggable="true"
-        title={t("Przeciągnij na inny kafelek, żeby zmienić kolejność · prawy klik - menu sesji")}
-        oncontextmenu={(e) => deck.pokazMenuSesji(e, s.id)}
-        ondragstart={(e) => zacznij(e, s.id)}
-        ondragover={(e) => nad(e, s.id)}
-        ondragleave={() => cel === s.id && (cel = null)}
-        ondrop={(e) => upusc(e, s.id)}
-        ondragend={() => ((ciagniety = null), (cel = null))}
-      >
+      <article class:czeka aria-label={s.nazwa} oncontextmenu={(e) => deck.pokazMenuSesji(e, s.id)}>
         <div class="pasek" style:background={s.kolor}></div>
         <div class="tresc">
           <div class="naglowek">
@@ -93,7 +59,7 @@
           <div class="zadanie">{p?.polecenie || t("(brak zadania)")}</div>
           <!-- Ostatnie wiersze ekranu: kroki agenta albo (gdy czeka) jego pytanie. -->
           <div class="ekran" class:pytanie={czeka}>
-            {#each p?.linie ?? [] as l, i (i)}<div>{l}</div>{/each}
+            {#each (p?.linie ?? []).slice(-5) as l, i (i)}<div>{l}</div>{/each}
           </div>
           <div class="przyciski">
             {#if czeka && profil?.zgoda}
@@ -116,7 +82,6 @@
     {/each}
   </div>
 
-  <LimityClaude {teraz} />
 </main>
 
 <style>
@@ -170,7 +135,9 @@
     min-height: 48px;
     border: 1px solid transparent;
   }
-  .ekran div { white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+  .ekran div { white-space: pre; overflow: hidden; text-overflow: ellipsis; max-height: 1.55em; }
+  /* najwyżej 5 linii - kafelek nigdy się nie rozciąga od długiego wyjścia agenta */
+  .ekran { max-height: calc(5 * 1.55em + 14px); overflow: hidden; }
   .ekran.pytanie { border-color: #8a6a33; background: #2a2620; color: #f0d29a; }
   .przyciski { display: flex; gap: 6px; margin-top: auto; }
   .przyciski button { height: 28px; padding: 0 12px; border-radius: 6px; font-size: 12px; cursor: pointer; }
@@ -179,9 +146,6 @@
   .przyciski .ikona { width: 30px; padding: 0; display: grid; place-items: center; border: 1px solid var(--ramka-jasna); background: #2c3138; color: var(--tekst-2); }
   .przyciski .ikona:hover { color: var(--tekst); border-color: var(--szary); }
   .ikona svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  article[draggable="true"] { cursor: grab; }
-  article.cel { outline: 2px dashed var(--akcent); outline-offset: -2px; }
-  article.ciagniety { opacity: 0.5; }
   .odstep { flex: 1; }
   .pusto { color: var(--szary); padding: 20px 0; }
 </style>
