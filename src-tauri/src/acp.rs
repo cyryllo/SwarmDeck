@@ -157,8 +157,11 @@ impl Klient {
         };
         let params = v.get("params").cloned().unwrap_or(Value::Null);
         let Some(id) = v.get("id").cloned() else {
-            if metoda == "session/update" {
-                (self.na_zdarzenie)(json!({ "typ": "update", "update": params["update"] }));
+            match metoda {
+                "session/update" => (self.na_zdarzenie)(json!({ "typ": "update", "update": params["update"] })),
+                // limity planu konta (nakładka Claude: zużycie okien 5 h / tydzień) - do kafla na Pulpicie
+                "quota/status_update" => (self.na_zdarzenie)(json!({ "typ": "limity", "status": params })),
+                _ => {}
             }
             return;
         };
@@ -281,20 +284,102 @@ pub fn rozpocznij(k: &Klient, wersja: &str, poprzednia: Option<&str>) -> Result<
 }
 
 /// Wysyła wiadomość użytkownika; koniec tury (albo błąd) przychodzi jako zdarzenie - prompt trwa całą turę.
+/// Po turze - świeże limity planu (jeśli agent je podaje).
 pub fn wyslij(k: &Arc<Klient>, tresc: Value) {
     let sesja = k.sesja.lock().unwrap().clone();
     let rx = k.zadanie("session/prompt", json!({ "sessionId": sesja, "prompt": tresc }));
     let k = k.clone();
-    std::thread::spawn(move || match rx.recv() {
-        Ok(Ok(r)) => k.zdarzenie(json!({ "typ": "koniec_tury", "stopReason": r["stopReason"] })),
-        Ok(Err(e)) => k.zdarzenie(json!({ "typ": "blad", "tekst": e.tekst })),
-        Err(_) => {}
+    std::thread::spawn(move || {
+        match rx.recv() {
+            Ok(Ok(r)) => k.zdarzenie(json!({ "typ": "koniec_tury", "stopReason": r["stopReason"] })),
+            Ok(Err(e)) => k.zdarzenie(json!({ "typ": "blad", "tekst": e.tekst })),
+            Err(_) => return,
+        }
+        odswiez_limity(&k);
     });
+}
+
+/// Pytanie o limity planu (`quota/status`, nakładka Claude) - wynik jako zdarzenie „limity”. Agent bez tej metody
+/// odpowie błędem - wtedy nic.
+pub fn odswiez_limity(k: &Arc<Klient>) {
+    let rx = k.zadanie("quota/status", json!({}));
+    let k = k.clone();
+    std::thread::spawn(move || {
+        if let Ok(Ok(status)) = rx.recv_timeout(Duration::from_secs(15)) {
+            k.zdarzenie(json!({ "typ": "limity", "status": status }));
+        }
+    });
+}
+
+/// Status limitów z ACP (`{pools: [{meters: [{meterId, usedPercent, resetsAt}]}]}`) -> format paska stanu Claude
+/// (`{five_hour: {used_percentage, resets_at}, seven_day: ...}`), który zna kafel limitów.
+pub fn limity_z_acp(status: &Value) -> Value {
+    let mut wynik = serde_json::Map::new();
+    let pule = status.get("pools").or_else(|| status.get("status").and_then(|s| s.get("pools")));
+    for pula in pule.and_then(Value::as_array).into_iter().flatten() {
+        if pula["poolId"].as_str().is_some_and(|p| p != "plan") {
+            continue;
+        }
+        for licznik in pula["meters"].as_array().into_iter().flatten() {
+            let Some(okno @ ("five_hour" | "seven_day")) = licznik["meterId"].as_str() else { continue };
+            let Some(procent) = licznik["usedPercent"].as_f64() else { continue };
+            let odnowienie = licznik["resetsAt"].as_str().and_then(sekundy_iso).unwrap_or(0);
+            wynik.insert(okno.into(), json!({ "used_percentage": procent, "resets_at": odnowienie }));
+        }
+    }
+    Value::Object(wynik)
+}
+
+/// „2026-12-11T15:00:00Z” / „…+01:00” -> sekundy od 1970 (bez dodatkowych bibliotek).
+fn sekundy_iso(t: &str) -> Option<u64> {
+    let (data, reszta) = t.split_once('T')?;
+    let mut d = data.split('-').map(|x| x.parse::<i64>().ok());
+    let (r, m, dz) = (d.next()??, d.next()??, d.next()??);
+    let (godz, strefa) = match reszta.find(['Z', '+', '-']) {
+        Some(i) => (&reszta[..i], &reszta[i..]),
+        None => (reszta, "Z"),
+    };
+    let mut g = godz.split(':').map(|x| x.split('.').next().unwrap_or("0").parse::<i64>().ok());
+    let (h, mi, s) = (g.next()??, g.next().flatten().unwrap_or(0), g.next().flatten().unwrap_or(0));
+    let przesuniecie = if strefa == "Z" || strefa.is_empty() {
+        0
+    } else {
+        let znak = if strefa.starts_with('-') { -1 } else { 1 };
+        let mut p = strefa[1..].split(':').map(|x| x.parse::<i64>().unwrap_or(0));
+        znak * (p.next().unwrap_or(0) * 3600 + p.next().unwrap_or(0) * 60)
+    };
+    // dni od 1970-01-01 (algorytm „days from civil”)
+    let (rr, mm) = if m <= 2 { (r - 1, m + 9) } else { (r, m - 3) };
+    let era = rr.div_euclid(400);
+    let rok_ery = rr - era * 400;
+    let dzien_roku = (153 * mm + 2) / 5 + dz - 1;
+    let dzien_ery = rok_ery * 365 + rok_ery / 4 - rok_ery / 100 + dzien_roku;
+    let dni = era * 146_097 + dzien_ery - 719_468;
+    u64::try_from(dni * 86_400 + h * 3600 + mi * 60 + s - przesuniecie).ok()
 }
 
 #[cfg(test)]
 mod testy {
     use super::*;
+
+    #[test]
+    fn limity_z_statusu_acp() {
+        let status = json!({ "pools": [
+            { "poolId": "plan", "meters": [
+                { "meterId": "five_hour", "usedPercent": 42.5, "resetsAt": "2026-12-11T15:00:00Z" },
+                { "meterId": "seven_day", "usedPercent": 18, "resetsAt": "2026-12-14T09:30:00+01:00" },
+            ] },
+            { "poolId": "seven_day_opus", "meters": [{ "meterId": "seven_day", "usedPercent": 99 }] },
+        ] });
+        let l = limity_z_acp(&status);
+        assert_eq!(l["five_hour"]["used_percentage"], 42.5);
+        assert_eq!(l["five_hour"]["resets_at"], 1_797_001_200u64);
+        assert_eq!(l["seven_day"]["used_percentage"], 18.0, "tygodniowy z planu, nie z puli modelu");
+        assert_eq!(l["seven_day"]["resets_at"], 1_797_237_000u64);
+        assert!(limity_z_acp(&json!({ "pools": [] })).as_object().unwrap().is_empty());
+        // tak podaje nakładka Claude (sprawdzone 2026-12-11): ISO z milisekundami
+        assert_eq!(sekundy_iso("2026-12-11T02:00:00.000Z"), Some(1_796_954_400));
+    }
 
     #[test]
     fn wycinek_pliku_linia_i_limit() {

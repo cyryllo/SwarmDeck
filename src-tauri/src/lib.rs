@@ -1115,7 +1115,16 @@ async fn acp_start(app: AppHandle, id: String, profil: String, katalog: String, 
     let app2 = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let kanal = zdarzenia.clone();
+        let (app3, id3) = (app2.clone(), id.clone());
         let k = acp::Klient::uruchom(&program, &a.argumenty, &katalog, &zmienne, Arc::new(move |v| {
+            // limity planu (nakładka Claude) - do wspólnego kafla na Pulpicie, nie do rozmowy
+            if v["typ"] == "limity" {
+                let l = acp::limity_z_acp(&v["status"]);
+                if l.as_object().is_some_and(|o| !o.is_empty()) {
+                    nowe_limity(&app3, &id3, &l);
+                }
+                return;
+            }
             let _ = kanal.send(v);
         }))?;
         let wynik = acp::rozpocznij(&k, &wersja, poprzednia.as_deref()).map_err(|e| {
@@ -1127,6 +1136,7 @@ async fn acp_start(app: AppHandle, id: String, profil: String, katalog: String, 
                 e.tekst
             }
         })?;
+        acp::odswiez_limity(&k);
         app2.state::<Okna>().0.lock().unwrap().insert(id, k);
         Ok::<_, String>(wynik)
     })
