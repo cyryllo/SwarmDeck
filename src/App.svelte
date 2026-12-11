@@ -166,6 +166,20 @@
       }, 4000);
       // edycja sesji i menu sesji (zrzuty) / zamiana paneli miejscami
       // zrzut do README i na stronę: panele 2×2 - dwa terminale i dwa panele okienkowe (zgoda z różnicami, pytania)
+      // tura zaczęta przez samego agenta (bez naszej wiadomości): tekst + krok, po 4 s zużycie = koniec tury
+      if (start.widok_pokazowy === "okno-samo" && start.katalog_pokazowy) {
+        const katalog = start.katalog_pokazowy;
+        setTimeout(async () => {
+          const id = await deck.nowa({ nazwa: "sklep · koszyk", profil: "udawany", katalog, kolor: "#4fd1c5", okno: true });
+          deck.pokazSesje(id);
+          setTimeout(() => {
+            const r = rozmowa(id);
+            r?.zdarzenie({ typ: "update", update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Zadanie w tle skończyło się - sprawdzam wynik." } } });
+            r?.zdarzenie({ typ: "update", update: { sessionUpdate: "tool_call", toolCallId: "sam-1", title: "Czytam wynik.log", kind: "read", status: "completed" } });
+            setTimeout(() => r?.zdarzenie({ typ: "update", update: { sessionUpdate: "usage_update", used: 1000, size: 200000 } }), 4000);
+          }, 3000);
+        }, 2500);
+      }
       if (start.widok_pokazowy === "panele-okna" && start.katalog_pokazowy) {
         const katalog = start.katalog_pokazowy;
         const p = (pl: string, ang: string) => (i18n.jezyk === "en" ? ang : pl);

@@ -82,6 +82,11 @@ export class Rozmowa {
   /** session/prompt w toku. Wiadomość wysłana w trakcie pracy to DRUGIE zapytanie - koniec pierwszego nie jest
    *  końcem pracy agenta (inaczej: „gotowe”, powiadomienie i brak „Przerwij”, choć agent dalej pracuje). */
   private wToku = 0;
+  /** Tura zaczęta przez samego agenta (np. Claude Code po zakończeniu zadania w tle) - bez naszego session/prompt,
+   *  więc bez odpowiedzi na nie. Początek = pierwsza aktywność; koniec = usage_update (nakładka Claude wysyła je na
+   *  końcu każdej tury) albo cisza bez trwających kroków i bez prośby o zgodę. */
+  private samodzielna = false;
+  private czasomierzCiszy = 0;
   startuje = $state(true);
   /** numer prośby o zgodę czekającej na odpowiedź */
   zgoda = $state<number | null>(null);
@@ -114,6 +119,8 @@ export class Rozmowa {
   wyslana(tekst: string, pliki: string[], obrazy: string[] = []) {
     this.elementy.push({ typ: "ty", tekst, pliki, obrazy });
     this.wToku++;
+    this.samodzielna = false;
+    clearTimeout(this.czasomierzCiszy);
     this.pracuje = true;
     this.naStan("pracuje");
   }
@@ -165,6 +172,8 @@ export class Rozmowa {
       }
       case "koniec":
         this.wToku = 0;
+        this.samodzielna = false;
+        clearTimeout(this.czasomierzCiszy);
         this.pracuje = false;
         this.zgoda = null;
         this.info(t("Agent zakończył działanie.") + (z.blad ? `\n${z.blad}` : ""), "blad");
@@ -188,7 +197,38 @@ export class Rozmowa {
     this.naStan("gotowe");
   }
 
+  /** Aktywność agenta, gdy nic od nas nie czeka na odpowiedź = tura zaczęta przez agenta. `nowa` - tekst, myśl
+   *  albo nowy krok (tylko one zaczynają turę: aktualizacja kroku czy planu dosłana po końcu zwykłej tury - nie). */
+  private aktywnosc(nowa: boolean) {
+    if (this.startuje) return; // historia wczytywanej rozmowy (session/load) to nie praca
+    if (nowa && this.wToku === 0 && !this.pracuje) {
+      this.samodzielna = true;
+      this.pracuje = true;
+      this.naStan("pracuje");
+    }
+    if (this.samodzielna) this.pilnujCiszy();
+  }
+
+  private pilnujCiszy() {
+    clearTimeout(this.czasomierzCiszy);
+    this.czasomierzCiszy = window.setTimeout(() => {
+      if (!this.samodzielna || this.wToku > 0) return;
+      const trwa = this.elementy.some((e) => e.typ === "krok" && (e.status === "in_progress" || e.status === "pending"));
+      if (trwa || this.zgoda !== null) return this.pilnujCiszy();
+      this.koniecSamodzielnej();
+    }, 20_000);
+  }
+
+  private koniecSamodzielnej() {
+    clearTimeout(this.czasomierzCiszy);
+    if (!this.samodzielna) return;
+    this.samodzielna = false;
+    if (this.wToku === 0) this.koniecTury("");
+  }
+
   private aktualizacja(u: any) {
+    if (["agent_message_chunk", "agent_thought_chunk", "tool_call", "tool_call_update", "plan"].includes(u.sessionUpdate))
+      this.aktywnosc(["agent_message_chunk", "agent_thought_chunk", "tool_call"].includes(u.sessionUpdate) && !(u.sessionUpdate === "tool_call" && this.krok(u.toolCallId)));
     const tekst = (c: any) => (c?.type === "text" ? String(c.text ?? "") : c?.type === "resource_link" ? `@${c.name ?? c.uri}` : "");
     switch (u.sessionUpdate) {
       case "agent_message_chunk":
@@ -246,6 +286,8 @@ export class Rozmowa {
           this.kontekst = Math.round((u.used / u.size) * 100);
           this.uzycie = { uzyte: u.used, rozmiar: u.size, koszt: typeof u.cost?.amount === "number" ? u.cost.amount : null };
         }
+        // koniec tury zaczętej przez agenta (zużycie przychodzi na końcu każdej tury)
+        if (this.samodzielna && this.wToku === 0) this.koniecSamodzielnej();
         return;
     }
   }
