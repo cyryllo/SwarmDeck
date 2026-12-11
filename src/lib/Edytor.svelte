@@ -14,7 +14,8 @@
     nazwaPliku,
     naZmiane,
     naZapis,
-  }: { tekst: string; nazwaPliku: string; naZmiane: (t: string) => void; naZapis: () => void } = $props();
+    linia = null,
+  }: { tekst: string; nazwaPliku: string; naZmiane: (t: string) => void; naZapis: () => void; linia?: number | null } = $props();
 
   let kontener: HTMLDivElement;
   let widok: EditorView | undefined;
@@ -59,6 +60,18 @@
       return;
     }
     opis.load().then((j) => widok?.dispatch({ effects: jezyk.reconfigure(j) }));
+  });
+
+  // Skok do linii (klik w krok agenta z numerem linii): kursor na początku linii, linia na środku ekranu.
+  // Raz na plik + linię - późniejsze zmiany treści (agent dalej pisze) nie przewijają z powrotem.
+  let skok = "";
+  $effect(() => {
+    const [l, t, plik] = [linia, tekst, nazwaPliku];
+    const klucz = `${plik}:${l}`;
+    if (!widok || !l || skok === klucz || widok.state.doc.lines < l || widok.state.doc.toString() !== t) return;
+    skok = klucz;
+    const poz = widok.state.doc.line(l).from;
+    widok.dispatch({ selection: { anchor: poz }, effects: EditorView.scrollIntoView(poz, { y: "center" }) });
   });
 
   // Nowa treść z zewnątrz (inny plik albo plik zmieniony na dysku).

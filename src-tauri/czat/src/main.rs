@@ -8,6 +8,10 @@ fn main() {
     if std::env::args().nth(1).as_deref() == Some("--udawany-acp") {
         std::process::exit(swarmdeck_czat::udawany_acp::uruchom());
     }
+    // czat z modelem w panelu okienkowym (ACP po stdio) zamiast w terminalu
+    if std::env::args().nth(1).as_deref() == Some("--acp") {
+        std::process::exit(swarmdeck_czat::acp::uruchom());
+    }
     if std::env::args().nth(1).as_deref() == Some("--pasek") {
         std::process::exit(swarmdeck_czat::pasek());
     }

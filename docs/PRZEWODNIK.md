@@ -142,7 +142,7 @@ w którejś sesji. Twój własny pasek stanu Claude Code działa dalej - SwarmDe
 ## Panel okienkowy
 
 Zamiast terminala sesja może być **rozmową w oknie**. W **Nowej sesji** wybierz Widok: **Okno**. Działa
-z agentami mówiącymi ACP (Agent Client Protocol): Claude Code, Codex i Gemini CLI.
+z agentami mówiącymi ACP (Agent Client Protocol): Claude Code, Codex, Gemini CLI, a także z czatem Ollama / LiteLLM.
 
 - Twoja wiadomość to niebieski dymek z prawej. **@** dołącza plik z projektu, **/** podpowiada polecenia agenta.
   Enter wysyła, Shift+Enter robi nową linię.
@@ -157,6 +157,15 @@ z agentami mówiącymi ACP (Agent Client Protocol): Claude Code, Codex i Gemini 
   **ile zostało kontekstu** rozmowy (w dymku tokeny i szacowany koszt); **Przerwij** (albo Esc).
 - Blok kodu w odpowiedzi ma przycisk **Kopiuj**; całą odpowiedź (Markdown) skopiujesz ikoną, która pojawia się
   po najechaniu.
+- **Historia** (na dole, gdy agent to umie - Claude Code, czat Ollama / LiteLLM): wcześniejsze rozmowy w tym projekcie
+  z tytułem i datą - klik wczytuje rozmowę w tym samym panelu, **+ Nowa rozmowa** zaczyna od zera.
+- Ścieżka pliku w karcie kroku i w odpowiedzi jest linkiem - klik otwiera plik w podglądzie, a gdy agent podał linię
+  (albo w tekście jest `plik.rs:42`) - od razu w widoku Kod na tej linii.
+- Po najechaniu na swoją wiadomość: **Kopiuj** i **Wyślij ponownie** (np. po błędzie albo przerwaniu).
+- Komunikaty agenta (np. „Zbliżasz się do limitu”) to osobne karty w rozmowie. Gdy agent nie jest zalogowany, nad
+  polem wiadomości pojawia się pasek z **Zaloguj** - otwiera terminal pod panelem z poleceniem logowania
+  (np. `claude /login`); konto widać w dymku nad nazwą agenta w nagłówku.
+- Sesja bez wpisanej nazwy dostaje nazwę od tytułu rozmowy, który nadaje agent („projekt · tytuł”).
 - **Lupa** szuka w rozmowie. Prawy klik na sesji → **Ta sama rozmowa w terminalu** przenosi
   rozmowę do zwykłego terminala - i z powrotem do okna.
 
@@ -236,6 +245,11 @@ jego serwery podpowiadają się same.
 
 ![Lokalny model](img/pl/lokalne.png)
 
+Czat z modelem działa w **oknie** (domyślnie) albo w terminalu - wybór „Widok” w „Nowej sesji”. W oknie wygląda jak
+rozmowa z Claude Code: odpowiedzi w Markdownie, „myślenie” modelu na szaro, każde narzędzie jako karta kroku (zapis
+i zmiana pliku z różnicami), zgoda przyciskami **Zezwól / Zawsze w tej sesji / Odrzuć**, wybór modelu na dole okna,
+`/nowa` - nowa rozmowa. Rozmowa wraca po ponownym uruchomieniu SwarmDecka.
+
 Model dostaje narzędzia z **przełącznikami** (w „Nowej sesji” i w nagłówku panelu):
 
 - **Pliki** - lista, odczyt i szukanie w katalogu projektu; zapis tylko za Twoją zgodą,
@@ -295,6 +309,7 @@ Sesje, zestawy i ustawienia wracają po ponownym uruchomieniu. Pliki ustawień: 
 | `Ctrl+Shift+D` | Pulpit / Panele |
 | `Ctrl+Shift+N` | nowa sesja |
 | `Ctrl+Shift+F` | szukaj w terminalu |
+| `Ctrl+Shift+K` | przejdź do… - wpisz kawałek nazwy sesji, zestawu, pliku albo akcji (też przycisk „Przejdź do…” u góry) |
 | `Ctrl+S` | zapisz plik w podglądzie |
 | `Esc` | zamknij podgląd / szukanie |
 

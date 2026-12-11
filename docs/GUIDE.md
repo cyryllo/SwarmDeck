@@ -144,7 +144,7 @@ in any session. Your own Claude Code status line keeps working - SwarmDeck runs 
 ## Window panel
 
 Instead of a terminal a session can be a **conversation in a window**. In **New session** pick View: **Window**.
-It works with agents that speak ACP (Agent Client Protocol): Claude Code, Codex and Gemini CLI.
+It works with agents that speak ACP (Agent Client Protocol): Claude Code, Codex, Gemini CLI and the Ollama / LiteLLM chat.
 
 - Your message is a blue bubble on the right. **@** attaches a project file, **/** suggests the agent's commands.
   Enter sends, Shift+Enter adds a line.
@@ -160,6 +160,16 @@ It works with agents that speak ACP (Agent Client Protocol): Claude Code, Codex 
   (or Esc).
 - A code block in an answer has a **Copy** button; copy the whole answer (Markdown) with the icon that appears on
   hover.
+- **History** (at the bottom, when the agent supports it - Claude Code, the Ollama / LiteLLM chat): earlier
+  conversations in this project with title and date - click one to load it in the same panel, **+ New conversation**
+  starts from scratch.
+- A file path in a step card or in an answer is a link - click it to open the file in the preview; when the agent gave
+  a line (or the text says `file.rs:42`) it opens in the Code view at that line.
+- Hover your own message for **Copy** and **Send again** (e.g. after an error or a stop).
+- The agent's notices (e.g. "Approaching your usage limit") are separate cards in the conversation. When the agent is
+  not signed in, a bar with **Sign in** appears above the message field - it opens the terminal under the panel with
+  the sign-in command (e.g. `claude /login`); the account is in the tooltip on the agent name in the header.
+- A session without a name you typed takes its name from the conversation title the agent gives ("project · title").
 - The **magnifier** searches the conversation. Right-click a session → **Same conversation in a terminal** moves
   the conversation into a normal terminal - and back into the window.
 
@@ -241,6 +251,11 @@ Ollama / LiteLLM themselves, which SwarmDeck only connects to. If you have
 
 ![Local model](img/en/lokalne.png)
 
+The chat runs in a **window** (default) or in a terminal - pick "View" in "New session". In the window it looks like a
+conversation with Claude Code: answers in Markdown, the model's "thinking" in grey, every tool as a step card (writing
+and changing files with diffs), permission with **Allow / Always in this session / Deny** buttons, the model picker at
+the bottom, `/nowa` for a new conversation. The conversation comes back after restarting SwarmDeck.
+
 The model gets tools with **switches** (in "New session" and in the panel header):
 
 - **Files** - list, read and search in the project folder; writing only with your approval,
@@ -301,6 +316,7 @@ Sessions, sets and settings come back after a restart. Settings files: on Linux
 | `Ctrl+Shift+D` | Dashboard / Panels |
 | `Ctrl+Shift+N` | new session |
 | `Ctrl+Shift+F` | search in the terminal |
+| `Ctrl+Shift+K` | go to… - type part of a session, set, file or action name (also the "Go to…" button at the top) |
 | `Ctrl+S` | save the file in the preview |
 | `Esc` | close the preview / search |
 

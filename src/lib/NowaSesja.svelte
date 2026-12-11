@@ -167,6 +167,7 @@
     if (maOkno) localStorage.setItem("widokNowej", okno ? "okno" : "terminal");
     deck.nowa({
       okno: wOknie,
+      nazwaAuto: !nazwa.trim(),
       nazwa: nazwa.trim() || domyslnaNazwa,
       profil,
       katalog: katalog.trim() || katalogDomowy,

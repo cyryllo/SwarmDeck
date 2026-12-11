@@ -3,6 +3,7 @@
   // agenta jako karty (klik rozwija wynik), plan, zmiany plików, prośby o zgodę; na dole pole wiadomości z „@” (pliki
   // projektu) i „/” (polecenia agenta), tryb agenta, zajęty kontekst, Przerwij.
   import { tick } from "svelte";
+  import HistoriaRozmow from "./HistoriaRozmow.svelte";
   import DOMPurify from "dompurify";
   import { marked } from "marked";
   import { openUrl } from "@tauri-apps/plugin-opener";
@@ -18,6 +19,7 @@
   import { t } from "./i18n.svelte";
 
   let { s }: { s: Sesja } = $props();
+  let historiaOtwarta = $state(false);
   const r = $derived(rozmowa(s.id));
 
   let tekst = $state("");
@@ -292,9 +294,20 @@
       // agent zwykle oddaje wszystkie opcje (wybór modelu zmienia np. dostępne poziomy myślenia); pusto - tylko ta
       if (r && Array.isArray(nowe) && nowe.length) r.opcje = nowe;
       else o.currentValue = wartosc;
+      // czat Ollama / LiteLLM: wybrany model widać w nagłówku i wraca po ponownym uruchomieniu
+      if (o.id === "model" && s.adresCzatu && typeof wartosc === "string") s.model = wartosc;
     } catch (e) {
       r?.info(String(e), "blad");
     }
+  }
+
+  /** Ta sama wiadomość jeszcze raz - z plikami i obrazami (obrazy trzymane jako data:...;base64,...). */
+  function wyslijPonownie(e: Extract<Element, { typ: "ty" }>) {
+    const obrazy = (e.obrazy ?? []).map((u) => {
+      const m = u.match(/^data:([^;]+);base64,(.*)$/);
+      return m ? { typ: m[1], dane: m[2] } : null;
+    }).filter((o): o is { typ: string; dane: string } => !!o);
+    deck.wyslijOkno(s.id, e.tekst, e.pliki, obrazy);
   }
 
   function krokOtwieralny(e: Extract<Element, { typ: "krok" }>) {
@@ -312,9 +325,9 @@
     return null;
   }
 
-  function otworzZKroku(ev: Event, sciezka: string) {
+  function otworzZKroku(ev: Event, sciezka: string, linia?: number | null) {
     ev.stopPropagation();
-    deck.otworzPlikZTerminala(s.id, sciezka);
+    deck.otworzPlikZTerminala(s.id, sciezka, linia ?? null);
   }
 </script>
 
@@ -330,7 +343,20 @@
     {#each r?.elementy ?? [] as e, i (i)}
       {#if e.typ === "ty"}
         <div class="ty">
-          {#if e.tekst}<div class="dymek">{e.tekst}</div>{/if}
+          {#if e.tekst}
+            <div class="wiersz-ty">
+              <!-- po najechaniu: kopiuj tekst / wyślij jeszcze raz (np. po błędzie albo przerwaniu) -->
+              <span class="akcje-ty">
+                <button type="button" title={t("Wyślij ponownie")} aria-label={t("Wyślij ponownie")} onclick={() => wyslijPonownie(e)}>
+                  <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 4v7h-7" /></svg>
+                </button>
+                <button type="button" title={t("Kopiuj")} aria-label={t("Kopiuj")} onclick={(ev) => kopiuj(e.tekst, ev.currentTarget)}>
+                  <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></svg>
+                </button>
+              </span>
+              <div class="dymek">{e.tekst}</div>
+            </div>
+          {/if}
           {#if e.obrazy?.length}<span class="miniatury">{#each e.obrazy as o, j (j)}<img src={o} alt={t("Obraz {n}", { n: j + 1 })} />{/each}</span>{/if}
           {#if e.pliki.length}<span class="pliki">{e.pliki.map((p) => "@" + p).join(" ")}</span>{/if}
         </div>
@@ -354,10 +380,10 @@
           <button type="button" class="krok" class:nieaktywny={!krokOtwieralny(e)} aria-disabled={!krokOtwieralny(e)} title={krokOtwieralny(e) ? t("Klik - pokaż / schowaj szczegóły") : ""} onclick={() => krokOtwieralny(e) && (e.otwarty = !e.otwarty)}>
             <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d={IKONY[e.rodzaj] ?? IKONY.other} /></svg>
             <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-            <span class="tytul">{#if cz}{cz[0]}<span class="link-pliku" title={t("Otwórz plik w podglądzie")} onclick={(ev) => otworzZKroku(ev, e.sciezka)}>{cz[1]}</span>{cz[2]}{:else}{e.tytul}{/if}</span>
+            <span class="tytul">{#if cz}{cz[0]}<span class="link-pliku" title={t("Otwórz plik w podglądzie")} onclick={(ev) => otworzZKroku(ev, e.sciezka, e.linia)}>{cz[1]}</span>{cz[2]}{:else}{e.tytul}{/if}</span>
             {#if e.sciezka && !cz}
               <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-              <span class="sciezka link-pliku" title={t("Otwórz plik w podglądzie")} onclick={(ev) => otworzZKroku(ev, e.sciezka)}>{krotko(e.sciezka)}</span>
+              <span class="sciezka link-pliku" title={t("Otwórz plik w podglądzie")} onclick={(ev) => otworzZKroku(ev, e.sciezka, e.linia)}>{krotko(e.sciezka)}</span>
             {/if}
             <span class="status {st[1]}" class:pulsuje={e.status === "in_progress"}>{st[0]}</span>
             {#if krokOtwieralny(e)}<span class="strzalka">{e.otwarty ? "▾" : "▸"}</span>{/if}
@@ -398,6 +424,11 @@
         <div class="info czeka">? {t("Agent zadaje pytania - odpowiedz poniżej.")}</div>
       {:else if e.typ === "info"}
         <div class="info {e.rodzaj}">{e.tekst}</div>
+      {:else if e.typ === "komunikat"}
+        <div class="komunikat {e.waga}" role="note">
+          <span class="ikona-kom">{e.waga === "error" ? "✕" : e.waga === "warning" ? "⚠" : "ℹ"}</span>
+          <span><b>{e.tytul}</b>{#if e.opis}<span class="opis-kom">{e.opis}</span>{/if}</span>
+        </div>
       {/if}
     {/each}
     {#if r?.pracuje && r.zgoda === null}
@@ -422,6 +453,15 @@
   {/if}
 
   <div class="dol" bind:clientHeight={wysDolu}>
+    {#if r?.konto?.stan === "unauthenticated"}
+      <!-- agent zgłosił brak logowania: logowanie w terminalu pod panelem, potem kolejna wiadomość już działa -->
+      <div class="logowanie">
+        <span>{t("Agent nie jest zalogowany - zaloguj się, potem wyślij wiadomość jeszcze raz.")}</span>
+        {#if deck.polecenieLogowania(s.id)}
+          <button type="button" onclick={() => deck.zalogujAgenta(s.id)} title={deck.polecenieLogowania(s.id) ?? ""}>{t("Zaloguj")}</button>
+        {/if}
+      </div>
+    {/if}
     {#if zalaczniki.length || obrazy.length}
       <div class="zalaczniki">
         {#each obrazy as o, j (j)}
@@ -454,6 +494,14 @@
       </button>
     </div>
     <div class="opcje">
+      {#if r?.historia}
+        <span class="kotwica">
+          <button type="button" class="maly" class:wlaczony={historiaOtwarta} disabled={r.pracuje} title={r.pracuje ? t("Dostępne, gdy agent skończy") : t("Wcześniejsze rozmowy w tym projekcie")} onclick={() => (historiaOtwarta = !historiaOtwarta)}>
+            <svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5M12 7v5l3 2" /></svg>{t("Historia")}
+          </button>
+          {#if historiaOtwarta}<HistoriaRozmow {s} zamknij={() => (historiaOtwarta = false)} />{/if}
+        </span>
+      {/if}
       <button type="button" class="maly" class:wlaczony={podpowiedzi?.rodzaj === "plik"} title={t("Dołącz plik z projektu")} onclick={przyciskMalpy}>@ {t("plik")}</button>
       {#if r?.obrazy}
         <button type="button" class="maly" title={t("Dołącz obraz z dysku (albo wklej zrzut ekranu Ctrl+V)")} onclick={wybierzObraz}>+ {t("obraz")}</button>
@@ -520,6 +568,13 @@
   .warstwa :global(.trafienie.biezace) { background: #f0b45399; outline: 1px solid var(--bursztyn); }
   .rozmowa { position: relative; flex: 1; min-height: 0; overflow: auto; padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.55; }
   .ty { align-self: flex-end; max-width: 78%; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+  .wiersz-ty { display: flex; align-items: flex-start; gap: 4px; min-width: 0; }
+  .akcje-ty { display: flex; gap: 2px; padding-top: 4px; opacity: 0; flex: none; }
+  .wiersz-ty:hover .akcje-ty, .akcje-ty:has(:global(.skopiowano)) { opacity: 1; }
+  .akcje-ty button { height: 22px; min-width: 24px; display: grid; place-items: center; padding: 0 4px; border-radius: 5px; border: 1px solid transparent; background: transparent; color: var(--szary); cursor: pointer; }
+  .akcje-ty button:hover { border-color: var(--ramka-jasna); background: var(--karta); color: var(--tekst); }
+  .akcje-ty button:global(.skopiowano) { color: var(--zielony); font-size: 11px; }
+  .akcje-ty svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .dymek { padding: 8px 12px; border-radius: 12px 12px 3px 12px; background: var(--akcent-tlo); border: 1px solid #2b5876; white-space: pre-wrap; overflow-wrap: anywhere; }
   .pliki { color: var(--szary); font-family: var(--mono); font-size: 11px; overflow-wrap: anywhere; }
   .tekst { color: #d5dadf; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
@@ -587,6 +642,15 @@
   .przyciski button { height: 28px; padding: 0 12px; border-radius: 6px; font-size: 12px; cursor: pointer; border: 1px solid #8a6a33; background: transparent; color: #f0d29a; }
   .przyciski .allow_once { border: none; background: var(--bursztyn); color: #241a08; font-weight: 700; }
   .przyciski .reject_once, .przyciski .reject_always { border-color: #6b3a3f; color: #f47c84; }
+  .logowanie { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; padding: 6px 8px 6px 12px; border-radius: 7px; border: 1px solid #6b5426; background: #2a2418; color: #f3d39a; font-size: 12.5px; }
+  .logowanie span { flex: 1; }
+  .logowanie button { height: 26px; padding: 0 12px; border: none; border-radius: 6px; background: var(--bursztyn); color: #241a08; font-weight: 700; font-size: 12px; cursor: pointer; }
+  .komunikat { display: flex; gap: 10px; align-items: flex-start; padding: 8px 12px; border-radius: 8px; border: 1px solid #2f4a5c; background: #18242d; font-size: 12.5px; color: var(--tekst-2); }
+  .komunikat.warning { border-color: #6b5426; background: #2a2418; color: #f3d39a; }
+  .komunikat.error { border-color: #6b2f35; background: #2a1719; color: #f4b4b9; }
+  .komunikat b { font-weight: 600; }
+  .opis-kom { display: block; margin-top: 2px; color: inherit; opacity: 0.85; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+  .ikona-kom { flex: none; width: 14px; text-align: center; }
   .info { font-size: 12px; color: var(--szary); white-space: pre-wrap; overflow-wrap: anywhere; }
   .info.ok { color: var(--zielony); }
   .info.nie, .info.blad { color: #f47c84; }
@@ -628,6 +692,9 @@
   .obraz { position: relative; display: block; }
   .obraz img { height: 44px; border-radius: 5px; border: 1px solid var(--ramka-jasna); display: block; }
   .obraz button { position: absolute; top: -5px; right: -5px; width: 16px; height: 16px; padding: 0; border-radius: 8px; border: none; background: #000c; color: var(--tekst); font-size: 9px; cursor: pointer; }
+  .kotwica { position: relative; display: flex; }
+  .maly svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; margin-right: 4px; vertical-align: -1px; }
+  .maly:disabled { opacity: 0.5; cursor: default; }
   .maly { height: 22px; padding: 0 8px; border-radius: 5px; border: 1px solid var(--ramka-jasna); background: var(--karta); color: #c9cfd6; font-size: 11.5px; cursor: pointer; flex: none; }
   .maly.wlaczony { border-color: var(--akcent); background: var(--akcent-tlo); color: var(--akcent-jasny); }
   .tryb { display: flex; align-items: center; gap: 4px; color: var(--szary); }

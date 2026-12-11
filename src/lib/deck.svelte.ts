@@ -24,6 +24,10 @@ export interface Sesja {
   ssh?: SesjaSsh & { adres: string };
   /** Panel okienkowy: agent przez ACP (rozmowa zamiast terminala). */
   okno?: boolean;
+  /** Nazwa nadana automatycznie (nie wpisana) - w oknie zastępuje ją tytuł rozmowy od agenta. */
+  nazwaAuto?: boolean;
+  /** Tytuł rozmowy od agenta (ACP session_info_update) - w dymku nagłówka. */
+  tytulRozmowy?: string;
   stan: StanSesji;
   /** Od kiedy sesja jest w obecnym stanie (ms) - „czeka 2 min” na Pulpicie. */
   odKiedy: number;
@@ -65,7 +69,7 @@ interface ZapisanyStan {
   wersja: 1;
   zestawId: string;
   zestawy: Zestaw[];
-  sesje: Pick<Sesja, "id" | "nazwa" | "kolor" | "profil" | "katalog" | "zestaw" | "model" | "adresCzatu" | "sesjaAgenta" | "dostep" | "ssh" | "okno">[];
+  sesje: Pick<Sesja, "id" | "nazwa" | "kolor" | "profil" | "katalog" | "zestaw" | "model" | "adresCzatu" | "sesjaAgenta" | "dostep" | "ssh" | "okno" | "nazwaAuto" | "tytulRozmowy">[];
 }
 
 export const KOLORY_SESJI = ["#c792ea", "#4fd1c5", "#fb7185", "#facc15", "#60a5fa", "#f6a35b", "#e879a8", "#a3e635", "#8fb8ff"];
@@ -113,6 +117,8 @@ export interface NowaSesja {
   wTle?: boolean;
   /** Panel okienkowy (ACP) zamiast terminala. */
   okno?: boolean;
+  /** Nazwa nie wpisana przez użytkownika - tytuł rozmowy od agenta może ją zastąpić. */
+  nazwaAuto?: boolean;
 }
 
 /** Sesja w szablonie zestawu: agent i wygląd, bez katalogu (ten wybiera się przy otwieraniu szablonu). */
@@ -236,6 +242,8 @@ class Deck {
   /** Menu sesji pod prawym klikiem (lista, nagłówek panelu, kafelek Pulpitu) i okno edycji sesji. */
   menuSesji = $state<{ x: number; y: number; id: string } | null>(null);
   edycjaSesji = $state<string | null>(null);
+  /** Okno szybkiego przełączania (Ctrl+Shift+K). */
+  przelacznik = $state(false);
   /** Pulpit: pokazywany tylko ten stan (klik w licznik albo w stan w menu zasobnika). */
   filtrPulpitu = $state<StanSesji | null>(null);
   /** Wołane, gdy agent skończył turę (pracuje -> gotowe) - baza wiedzy na NAS-ie synchronizuje się wtedy. */
@@ -262,7 +270,7 @@ class Deck {
   /** Zmienione pliki (ścieżka -> kto zmienił) - kropki w drzewie i ostrzeżenie w podglądzie. */
   zmienionePliki = $state<Record<string, ZmienionyPlik>>({});
   /** Podgląd pliku: domyślnie pływa nad panelami z prawej; przypięty = kolumna (terminale się zwężają). */
-  podglad = $state<{ otwarty: boolean; sciezka: string | null; przypiety: boolean }>({ otwarty: false, sciezka: null, przypiety: false });
+  podglad = $state<{ otwarty: boolean; sciezka: string | null; przypiety: boolean; linia?: number | null }>({ otwarty: false, sciezka: null, przypiety: false });
   private uzycie: Record<string, number> = {};
   /** Sesje wznowione przy starcie: id -> chwila startu (wznowienie nieudane = szybki koniec procesu). */
   private wznowione = new Map<string, number>();
@@ -501,7 +509,7 @@ class Deck {
     this.sesje.push({
       id, nazwa: d.nazwa, kolor: d.kolor, profil: d.profil, katalog: d.katalog, zestaw, model: d.czat?.model,
       adresCzatu: d.czat?.adres, sesjaAgenta: wznawia ? crypto.randomUUID() : undefined, dostep: d.czat ? d.dostep : undefined,
-      ssh: d.ssh, stan: "bezczynna", odKiedy: Date.now(), zakonczona: false,
+      ssh: d.ssh, stan: "bezczynna", odKiedy: Date.now(), zakonczona: false, nazwaAuto: d.nazwaAuto,
       ...(d.okno ? { okno: true, sesjaAgenta: undefined } : {}),
     });
     if (!d.okno) this.terminalSesji(id);
@@ -514,7 +522,7 @@ class Deck {
   private async uruchom(id: string, o: { argumenty?: string[]; klucz: string; wznow: boolean }) {
     const s = this.sesja(id);
     if (!s) return;
-    if (s.okno) return this.uruchomOkno(id);
+    if (s.okno) return this.uruchomOkno(id, o.klucz);
     s.zakonczona = false;
     const w = this.terminalSesji(id);
     if (o.wznow) this.wznowione.set(id, Date.now());
@@ -537,7 +545,7 @@ class Deck {
 
   /** Panel okienkowy: agent przez ACP. Rozmowa od nowa (albo wczytana od agenta, jeśli umie - session/load);
    *  stan sesji liczy rozmowa: wiadomość = pracuje, prośba o zgodę = czeka, koniec tury = gotowe. */
-  private async uruchomOkno(id: string) {
+  private async uruchomOkno(id: string, klucz = "") {
     const s = this.sesja(id);
     if (!s) return;
     s.zakonczona = false;
@@ -546,13 +554,16 @@ class Deck {
     s.odKiedy = Date.now();
     const r = nowaRozmowa(id);
     r.naStan = (st) => this.ustawStan(id, st);
+    r.naTytul = (tytul) => this.tytulRozmowy(id, tytul);
     r.naKoniec = () => {
       // koniec STAREGO procesu (ponowne uruchomienie, przełączenie na terminal) nie kończy nowej sesji
       const x = this.sesja(id);
       if (x && rozmowa(id) === r) x.zakonczona = true;
     };
     try {
-      const start = await api.acpStart({ id, profil: s.profil, katalog: s.katalog, poprzednia: s.sesjaAgenta, naZdarzenie: (z) => r.zdarzenie(z) });
+      // Ollama / LiteLLM w oknie: adres, klucz, model i przełączniki dostępu jak w terminalu
+      const czat = s.adresCzatu ? { adres: s.adresCzatu, klucz, model: s.model ?? "" } : undefined;
+      const start = await api.acpStart({ id, profil: s.profil, katalog: s.katalog, poprzednia: s.sesjaAgenta, czat, dostep: s.dostep ? { ...s.dostep } : undefined, naZdarzenie: (z) => r.zdarzenie(z) });
       s.sesjaAgenta = start.sessionId;
       r.start(start);
     } catch (e) {
@@ -560,6 +571,20 @@ class Deck {
       r.info(t("Nie udało się uruchomić sesji: {blad}", { blad: String(e) }), "blad");
       s.zakonczona = true;
     }
+  }
+
+  /** „Historia” w oknie: inna rozmowa agenta w tym samym panelu (null = nowa). Proces agenta startuje od nowa
+   *  i wczytuje wybraną rozmowę (session/load). */
+  async wznowRozmowe(id: string, sesjaAgenta: string | null) {
+    const s = this.sesja(id);
+    if (!s?.okno) return;
+    const klucz = s.adresCzatu ? ((await api.zrodla().catch(() => [])).find((z) => z.adres === s.adresCzatu)?.klucz ?? "") : "";
+    await api.zamknij(id).catch(() => {});
+    usunRozmowe(id);
+    s.sesjaAgenta = sesjaAgenta ?? undefined;
+    s.tytulRozmowy = undefined; // nowy tytuł przyjdzie od agenta
+    s.zakonczona = false;
+    await this.uruchomOkno(id, klucz);
   }
 
   /** Wiadomość w panelu okienkowym: tekst + dołączone pliki (odnośniki file://). */
@@ -640,13 +665,16 @@ class Deck {
 
   /** Klik w ścieżkę na ekranie sesji: istniejący plik (względem katalogu projektu) otwiera się w podglądzie
    *  SwarmDecka. SSH - pliki są na serwerze, nic nie robimy. */
-  async otworzPlikZTerminala(id: string, sciezka: string) {
+  async otworzPlikZTerminala(id: string, sciezka: string, linia: number | null = null) {
     const s = this.sesja(id);
     if (!s || s.ssh) return;
+    // „src/a.rs:42” albo „src/a.rs:42:7” (kompilatory, agenci) - plik w tej linii
+    const zLinia = sciezka.match(/^(.*?):(\d+)(?::\d+)?$/);
+    if (zLinia && !linia) [sciezka, linia] = [zLinia[1], Number(zLinia[2])];
     const katalog = s.katalog.replace(/[\\/]+$/, "");
     const pelna = /^([a-z]:)?[\\/]/i.test(sciezka) ? sciezka : `${katalog}/${sciezka.replace(/^\.[\\/]/, "")}`;
     // tylko istniejący plik - katalog (np. „src/lib”) albo słowo, które tylko wygląda na plik, nic nie robi
-    if (await api.czyPlik(pelna).catch(() => false)) this.otworzPlik(pelna);
+    if (await api.czyPlik(pelna).catch(() => false)) this.otworzPlik(pelna, linia);
   }
 
   /** Stan do zapisania - zestawy i sesje (procesy nie przeżyją zamknięcia, ale ich opis tak). */
@@ -655,8 +683,8 @@ class Deck {
       wersja: 1,
       zestawId: this.zestawId,
       zestawy: this.zestawy,
-      sesje: this.sesje.map(({ id, nazwa, kolor, profil, katalog, zestaw, model, adresCzatu, sesjaAgenta, dostep, ssh, okno }) =>
-        ({ id, nazwa, kolor, profil, katalog, zestaw, model, adresCzatu, sesjaAgenta, dostep, ssh, okno })),
+      sesje: this.sesje.map(({ id, nazwa, kolor, profil, katalog, zestaw, model, adresCzatu, sesjaAgenta, dostep, ssh, okno, nazwaAuto, tytulRozmowy }) =>
+        ({ id, nazwa, kolor, profil, katalog, zestaw, model, adresCzatu, sesjaAgenta, dostep, ssh, okno, nazwaAuto, tytulRozmowy })),
     };
     return JSON.stringify(stan);
   }
@@ -686,6 +714,35 @@ class Deck {
     }
   }
 
+  /** Polecenie logowania agenta w terminalu (dla „Zaloguj” w oknie) - null, gdy nie znamy. */
+  polecenieLogowania(id: string): string | null {
+    const p = this.sesja(id)?.profil;
+    return p === "claude" ? "claude /login" : p === "codex" ? "codex login" : p === "gemini" ? "gemini" : null;
+  }
+
+  /** „Zaloguj” w oknie: terminal pod panelem (powłoka w katalogu projektu) z poleceniem logowania agenta. */
+  async zalogujAgenta(id: string) {
+    const polecenie = this.polecenieLogowania(id);
+    if (!polecenie) return;
+    const tid = idTerminalaDolnego(id);
+    const byl = !!terminal(tid);
+    if (!this.terminalDolny[id]) await this.przelaczTerminalDolny(id);
+    // świeża powłoka potrzebuje chwili na monit
+    setTimeout(() => api.pisz(tid, polecenie + "\r").catch(() => {}), byl ? 0 : 700);
+  }
+
+  /** Tytuł rozmowy od agenta: w dymku nagłówka; sesja z nazwą nadaną automatycznie - „projekt · tytuł”. */
+  tytulRozmowy(id: string, tytul: string) {
+    const s = this.sesja(id);
+    const t = tytul.trim();
+    if (!s || !t) return;
+    s.tytulRozmowy = t;
+    if (s.nazwaAuto) {
+      const projekt = s.katalog.replace(/[\\/]+$/, "").split(/[\\/]/).pop();
+      s.nazwa = projekt ? `${projekt} · ${t}` : t;
+    }
+  }
+
   ustawStan(id: string, stan: StanSesji) {
     const s = this.sesja(id);
     if (!s || s.zakonczona || s.stan === stan) return;
@@ -710,6 +767,7 @@ class Deck {
   zmienSesje(id: string, z: { nazwa: string; kolor: string; zestaw: string; dostep?: Przelaczniki; model?: string }) {
     const s = this.sesja(id);
     if (!s) return;
+    if (z.nazwa.trim() && z.nazwa.trim() !== s.nazwa) s.nazwaAuto = false;
     s.nazwa = z.nazwa.trim() || s.nazwa;
     s.kolor = z.kolor;
     if (z.zestaw !== s.zestaw) this.przeniesDoZestawu(id, z.zestaw.startsWith("+") ? this.dodajZestaw(z.zestaw.slice(1)) : z.zestaw);
@@ -1050,8 +1108,10 @@ class Deck {
     this.widok = "ustawienia";
   }
 
-  otworzPlik(sciezka: string) {
+  /** Plik w podglądzie; `linia` (od 1) - widok Kod przewinięty do tej linii. */
+  otworzPlik(sciezka: string, linia: number | null = null) {
     this.podglad.sciezka = sciezka;
+    this.podglad.linia = linia;
     this.podglad.otwarty = true;
   }
 
@@ -1126,7 +1186,7 @@ export function czySkrotProgramu(e: KeyboardEvent) {
   if (!e.ctrlKey || e.altKey) return false;
   if (e.key === "Tab") return true;
   if (!e.shiftKey && /^[1-9]$/.test(e.key)) return true; // Ctrl+1..9 - zestawy
-  return e.shiftKey && ["n", "d", "f"].includes(e.key.toLowerCase());
+  return e.shiftKey && ["n", "d", "f", "k"].includes(e.key.toLowerCase());
 }
 
 export const deck = new Deck();

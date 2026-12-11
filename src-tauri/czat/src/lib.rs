@@ -7,6 +7,7 @@
 //! Osobny program, a nie tryb głównego: na Windowsie program okienkowy (bez konsoli) nie dostałby
 //! wejścia/wyjścia w terminalu panelu (ConPTY).
 
+pub mod acp;
 pub mod narzedzia;
 pub mod piaskownica;
 pub mod udawany_acp;
@@ -97,7 +98,7 @@ fn pasek_uzytkownika(polecenie: &str, wejscie: &str) {
 }
 
 /// Zabezpieczenie przed modelem, który kręci się w kółko z narzędziami.
-const MAKS_KROKOW: usize = 25;
+pub(crate) const MAKS_KROKOW: usize = 25;
 
 pub(crate) const SZARY: &str = "\x1b[90m";
 pub(crate) const ZOLTY: &str = "\x1b[33m";
@@ -123,6 +124,26 @@ pub(crate) fn tr(pl: &'static str, en: &'static str) -> &'static str {
     if *EN.get_or_init(|| std::env::var(ZM_JEZYK).is_ok_and(|j| j == "en")) { en } else { pl }
 }
 
+/// Milisekundy od 1970 (identyfikatory rozmów).
+pub(crate) fn teraz_ms() -> u128 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis())
+}
+
+/// Czas (sekundy od 1970) jako ISO 8601 UTC, np. 2026-12-11T18:00:09Z (algorytm „civil from days”).
+pub(crate) fn iso(sek: u64) -> String {
+    let z = (sek / 86_400) as i64 + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let r = yoe + era * 400 + i64::from(m <= 2);
+    let s = sek % 86_400;
+    format!("{r:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z", s / 3600, s % 3600 / 60, s % 60)
+}
+
 /// Dzisiejsza data RRRR-MM-DD (model nie zna daty, a bez niej uważa swoją wiedzę za aktualną).
 pub(crate) fn dzisiaj() -> String {
     let dni = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() / 86400) as i64;
@@ -139,7 +160,7 @@ pub(crate) fn dzisiaj() -> String {
     format!("{r:04}-{m:02}-{d:02}")
 }
 
-fn wczytaj_dostep() -> Dostep {
+pub(crate) fn wczytaj_dostep() -> Dostep {
     std::env::var_os(ZM_DOSTEP)
         .and_then(|p| std::fs::read_to_string(p).ok())
         .and_then(|t| serde_json::from_str(&t).ok())
@@ -269,6 +290,8 @@ pub struct Wywolanie {
 pub struct Odpowiedz {
     pub tekst: String,
     pub wywolania: Vec<Wywolanie>,
+    /// użytkownik przerwał w trakcie odpowiedzi
+    pub przerwano: bool,
 }
 
 #[derive(Debug)]
@@ -336,6 +359,45 @@ pub fn wyslij(
     wyjscie: &mut impl Write,
     krecioł: bool,
 ) -> Result<Odpowiedz, Blad> {
+    let kreci = std::cell::RefCell::new(krecioł.then(Krecioł::start));
+    let mut mysli = false; // modele „myślące” wysyłają rozumowanie osobno - pokazujemy je na szaro
+    let wynik = strumien(url, klucz, model, historia, narzedzia, przerwij, &mut |mysl, t| {
+        drop(kreci.borrow_mut().take());
+        if mysl {
+            if !mysli {
+                let _ = write!(wyjscie, "{SZARY}");
+                mysli = true;
+            }
+        } else if mysli {
+            let _ = write!(wyjscie, "{ZWYKLY}\n\n");
+            mysli = false;
+        }
+        let _ = write!(wyjscie, "{t}");
+        let _ = wyjscie.flush();
+    });
+    drop(kreci.borrow_mut().take());
+    let wynik = wynik?;
+    if wynik.przerwano {
+        let _ = write!(wyjscie, "{ZWYKLY}\n{SZARY}{}{ZWYKLY}", tr("[przerwano]", "[stopped]"));
+    }
+    if !wynik.tekst.is_empty() || mysli {
+        let _ = writeln!(wyjscie, "{ZWYKLY}");
+    }
+    Ok(wynik)
+}
+
+/// Sama rozmowa z serwerem (strumień SSE): kawałki odpowiedzi idą do `na_kawalek(myśl?, tekst)` na bieżąco.
+/// Wspólne dla terminala (`wyslij`) i panelu okienkowego (`--acp`).
+#[allow(clippy::too_many_arguments)]
+pub fn strumien(
+    url: &str,
+    klucz: &str,
+    model: &str,
+    historia: &[Value],
+    narzedzia: &[Value],
+    przerwij: &AtomicBool,
+    na_kawalek: &mut dyn FnMut(bool, &str),
+) -> Result<Odpowiedz, Blad> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_connect(Some(Duration::from_secs(5)))
         .http_status_as_error(false) // treść błędu (np. „does not support tools”) jest potrzebna
@@ -351,14 +413,12 @@ pub fn wyslij(
     }
     // Zwarty JSON (send_json w ureq formatuje z wcięciami - przy długiej rozmowie to sporo zbędnych bajtów).
     let cialo = serde_json::to_vec(&cialo).map_err(|e| e.to_string())?;
-    let mut kreci = krecioł.then(Krecioł::start);
     let mut odp = zapytanie
         .header("Content-Type", "application/json")
         .send(&cialo[..])
         .map_err(|e| Blad::Inny(format!("{}: {e}", tr("Brak połączenia", "No connection"))))?;
     let status = odp.status().as_u16();
     if status >= 400 {
-        drop(kreci.take());
         let tresc = odp.body_mut().read_to_string().unwrap_or_default();
         if !narzedzia.is_empty() && tresc.to_lowercase().contains("support") && tresc.to_lowercase().contains("tool") {
             return Err(Blad::BezNarzedzi);
@@ -370,12 +430,10 @@ pub fn wyslij(
         }));
     }
     let mut wynik = Odpowiedz::default();
-    let mut mysli = false; // modele „myślące” wysyłają rozumowanie osobno - pokazujemy je na szaro
     let mut wywolania: Vec<Wywolanie> = vec![];
     for linia in BufReader::new(odp.into_body().into_reader()).lines() {
         if przerwij.load(Ordering::SeqCst) {
-            drop(kreci.take());
-            let _ = write!(wyjscie, "{ZWYKLY}\n{SZARY}{}{ZWYKLY}", tr("[przerwano]", "[stopped]"));
+            wynik.przerwano = true;
             break;
         }
         let linia = linia.map_err(|e| format!("{}: {e}", tr("Przerwane połączenie", "Connection broken")))?;
@@ -406,29 +464,13 @@ pub fn wyslij(
         }
         let rozumowanie = d["reasoning"].as_str().or(d["reasoning_content"].as_str()).unwrap_or("");
         let tresc = d["content"].as_str().unwrap_or("");
-        if !rozumowanie.is_empty() || !tresc.is_empty() {
-            drop(kreci.take());
-        }
         if !rozumowanie.is_empty() {
-            if !mysli {
-                let _ = write!(wyjscie, "{SZARY}");
-                mysli = true;
-            }
-            let _ = write!(wyjscie, "{rozumowanie}");
+            na_kawalek(true, rozumowanie);
         }
         if !tresc.is_empty() {
-            if mysli {
-                let _ = write!(wyjscie, "{ZWYKLY}\n\n");
-                mysli = false;
-            }
-            let _ = write!(wyjscie, "{tresc}");
+            na_kawalek(false, tresc);
             wynik.tekst.push_str(tresc);
         }
-        let _ = wyjscie.flush();
-    }
-    drop(kreci.take());
-    if !wynik.tekst.is_empty() || mysli {
-        let _ = writeln!(wyjscie, "{ZWYKLY}");
     }
     for (i, w) in wywolania.iter_mut().enumerate() {
         if w.id.is_empty() {

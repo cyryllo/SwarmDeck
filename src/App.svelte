@@ -20,6 +20,7 @@
   import Podglad from "./lib/Podglad.svelte";
   import Podzialy from "./lib/Podzialy.svelte";
   import OknoWiedzy from "./lib/OknoWiedzy.svelte";
+  import Przelacznik from "./lib/Przelacznik.svelte";
   import PytanieWiedzy from "./lib/PytanieWiedzy.svelte";
   import { wiedza } from "./lib/wiedza.svelte";
 
@@ -164,6 +165,40 @@
         }, 500);
       }, 4000);
       // edycja sesji i menu sesji (zrzuty) / zamiana paneli miejscami
+      // zrzut do README i na stronę: panele 2×2 - dwa terminale i dwa panele okienkowe (zgoda z różnicami, pytania)
+      if (start.widok_pokazowy === "panele-okna" && start.katalog_pokazowy) {
+        const katalog = start.katalog_pokazowy;
+        const p = (pl: string, ang: string) => (i18n.jezyk === "en" ? ang : pl);
+        setTimeout(async () => {
+          const a = await deck.nowa({ nazwa: p("sklep · koszyk", "shop · cart"), profil: "udawany", katalog, kolor: "#4fd1c5", okno: true });
+          const b = await deck.nowa({ nazwa: p("sklep · magazyn", "shop · stock"), profil: "udawany", katalog, kolor: "#f6a35b", okno: true });
+          setTimeout(() => deck.wyslijOkno(a, p("Dodaj plik z kodami rabatowymi.", "Add a file with discount codes."), ["README.md"]), 1200);
+          setTimeout(() => deck.wyslijOkno(b, p("Zadaj mi pytania o projekt.", "Ask me questions about the project."), []), 1400);
+          deck.otworz(deck.sesje.find((x) => x.ssh)?.id ?? deck.sesje[0].id);
+          // aktywna sesja z lokalnym projektem - drzewo plików po lewej
+          setTimeout(() => deck.otworz(deck.sesje[0].id), 800);
+          deck.komunikat = "";
+        }, 2500);
+      }
+      // kopia testowa: wiadomość do pierwszej sesji w oknie zaraz po starcie (np. wyslij:Opisz projekt)
+      if (start.widok_pokazowy?.startsWith("wyslij:")) setTimeout(() => {
+        const okno = deck.sesje.find((x) => x.okno);
+        if (okno) deck.wyslijOkno(okno.id, start.widok_pokazowy!.slice(7), []);
+      }, 6000);
+      // szybkie przełączanie z wpisanym tekstem (np. przelacznik:sklep)
+      if (start.widok_pokazowy?.startsWith("przelacznik")) setTimeout(async () => {
+        deck.przelacznik = true;
+        await new Promise((r) => setTimeout(r, 300));
+        const pole = document.querySelector<HTMLInputElement>(".szukaj input");
+        const q = start.widok_pokazowy!.split(":")[1] ?? "";
+        if (pole && q) (pole.value = q), pole.dispatchEvent(new Event("input", { bubbles: true }));
+      }, 4000);
+      // kopia testowa: lista „Historia” w pierwszej sesji w oknie
+      if (start.widok_pokazowy?.startsWith("historia")) setTimeout(() => {
+        document.querySelector<HTMLButtonElement>(".kotwica .maly")?.click();
+        // historia-wczytaj: klik w drugą (starszą) rozmowę na liście
+        if (start.widok_pokazowy === "historia-wczytaj") setTimeout(() => document.querySelectorAll<HTMLButtonElement>(".historia .rozmowa")[1]?.click(), 1500);
+      }, 9000);
       if (start.widok_pokazowy === "wiedza-polacz") setTimeout(() => (wiedza.oknoPolaczenia = deck.sesje[deck.sesje.length - 1]?.katalog ?? null), 4000);
       if (start.widok_pokazowy === "edycja") setTimeout(() => (deck.edycjaSesji = deck.sesje[0].id), 3000);
       if (start.widok_pokazowy === "menu-sesji") setTimeout(() => (deck.menuSesji = { x: 980, y: 115, id: deck.sesje[0].id }), 3000);
@@ -248,9 +283,11 @@
           // krok „Read <ścieżka>” - klik w ścieżkę w tytule karty -> podgląd pliku
           if (start.widok_pokazowy === "okno-krok") setTimeout(() => {
             const plik = `${katalog}/README.md`;
-            rozmowa(id)?.zdarzenie({ typ: "update", update: { sessionUpdate: "tool_call", toolCallId: "czytaj-readme", title: `Read ${plik}`, kind: "read", status: "completed", locations: [{ path: plik }] } });
-            setTimeout(() => (document.querySelector(".link-pliku") as HTMLElement | null)?.click(), 800);
+            rozmowa(id)?.zdarzenie({ typ: "update", update: { sessionUpdate: "tool_call", toolCallId: "czytaj-readme", title: `Read ${plik}`, kind: "read", status: "completed", locations: [{ path: plik, line: 40 }] } });
+            setTimeout(() => [...document.querySelectorAll<HTMLElement>(".link-pliku")].at(-1)?.click(), 800);
           }, 4000);
+          // agent zgłasza brak logowania - pasek „Zaloguj” nad polem wiadomości
+          if (start.widok_pokazowy === "okno-logowanie") setTimeout(() => (rozmowa(id)?.zdarzenie({ typ: "logowanie", status: { state: "unauthenticated" } }), deck.pokazSesje(id)), 5000);
           // ponowne uruchomienie sesji okienkowej: nowa rozmowa w tym samym panelu + historia wczytana od agenta
           if (start.widok_pokazowy === "okno-restart") setTimeout(() => {
             const x = deck.sesja(id);
@@ -326,6 +363,7 @@
       const id = deck.aktywna && deck.sesja(deck.aktywna)?.okno ? deck.aktywna : ostatniTerminal();
       if (id) deck.szukanie = id;
     } else if (k === "n") deck.oknoNowej = true;
+    else if (k === "k") deck.przelacznik = !deck.przelacznik;
     else if (k === "d") deck.widok = deck.widok === "pulpit" ? "panele" : "pulpit";
   }
 
@@ -390,6 +428,11 @@
       {/if}
     {/if}
     <div class="odstep"></div>
+    <button type="button" class="przejdz" title={t("Szybkie przełączanie: sesja, zestaw, plik albo akcja (Ctrl+Shift+K)")} onclick={() => (deck.przelacznik = true)}>
+      <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
+      <span>{t("Przejdź do…")}</span>
+      <kbd>Ctrl+Shift+K</kbd>
+    </button>
     <button type="button" class="ustawienia" class:wybrany={deck.widok === "ustawienia"} title={[t("Ustawienia"), deck.aktualizacje ? `${t("Dostępne aktualizacje")}: ${deck.aktualizacje}` : "", deck.nowyProgram ? t("Nowa wersja SwarmDecka: {wersja}", { wersja: deck.nowyProgram.wersja }) : ""].filter(Boolean).join(" · ")} aria-label={t("Ustawienia")} onclick={() => (deck.widok === "ustawienia" ? (deck.widok = "panele") : deck.pokazUstawienia())}>
       {#if deck.aktualizacje || deck.nowyProgram}<span class="kropka-aktualizacji"></span>{/if}
       <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
@@ -461,7 +504,7 @@
       <span>{t("Żadna sesja nie czeka.")}</span>
     {/if}
     <span class="odstep"></span>
-    <span>{t("Ctrl+Tab - następna czekająca · Ctrl+1…9 - zestaw · Ctrl+Shift+D - Pulpit · Ctrl+Shift+F - szukaj w terminalu · Ctrl+Shift+N - nowa sesja")}</span>
+    <span>{t("Ctrl+Tab - następna czekająca · Ctrl+1…9 - zestaw · Ctrl+Shift+D - Pulpit · Ctrl+Shift+F - szukaj w terminalu · Ctrl+Shift+K - przejdź do… · Ctrl+Shift+N - nowa sesja")}</span>
   </footer>
 </div>
 
@@ -488,6 +531,7 @@
 {/if}
 
 <MenuSesji />
+{#if deck.przelacznik}<Przelacznik />{/if}
 {#if wiedza.oknoPolaczenia}
   {#key wiedza.oknoPolaczenia}<OknoWiedzy katalog={wiedza.oknoPolaczenia} />{/key}
 {/if}
@@ -580,6 +624,10 @@
   .inna .kropka.pulsuje { animation: puls-kropki 1.6s ease-in-out infinite; }
   @keyframes puls-kropki { 50% { box-shadow: 0 0 0 4px transparent; opacity: 0.45; } }
   .odstep { flex: 1; }
+  .przejdz { height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 10px; border-radius: 7px; border: 1px solid var(--ramka); background: #15181b; color: var(--szary); font-size: 12.5px; cursor: pointer; flex: none; }
+  .przejdz:hover { border-color: var(--ramka-jasna); color: var(--tekst-2); }
+  .przejdz svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  .przejdz kbd { font-family: var(--mono); font-size: 10px; color: var(--szary-2); border: 1px solid var(--ramka-jasna); border-radius: 4px; padding: 0 4px; }
   .ustawienia { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border: none; border-radius: 7px; background: transparent; color: var(--szary); cursor: pointer; }
   .ustawienia:hover { background: #ffffff10; color: var(--tekst); }
   .ustawienia { position: relative; }

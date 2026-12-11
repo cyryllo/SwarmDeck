@@ -416,7 +416,8 @@ pub fn wbudowane() -> Vec<Profil> {
             zgoda: Some("1\r".into()),
             odmowa: Some("2\r".into()),
             hooki: false,
-            acp: None,
+            // ten sam czat w panelu okienkowym (ACP) - bez nakładki do instalowania
+            acp: acp(&czat, &["--acp"], None),
             nowa_sesja: vec![],
             wznowienie: vec![],
             wzorce_czeka: s(&[r"Zezwolić\? 1 = tak", r"Allow\? 1 = yes"]),

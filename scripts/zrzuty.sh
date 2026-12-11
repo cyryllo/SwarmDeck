@@ -10,7 +10,7 @@ PROGRAM="$PWD/src-tauri/target/debug/swarmdeck"
 
 # nazwa zrzutu = widok pokazowy (SWARMDECK_DEMO_WIDOK, obsługa w src/App.svelte)
 declare -A WIDOKI=(
-  [panele]=""
+  [panele]="panele-okna"
   [pulpit]="pulpit"
   [sesja]="sesja-pelna:src/lib/deck.svelte.ts"
   [nowa-sesja]="nowa"
@@ -40,7 +40,7 @@ for jezyk in pl en; do
     [ "$nazwa" = szukaj ] && [ "$jezyk" = en ] && widok="szukaj:discount"
     plik="docs/img/$jezyk/$nazwa.png"
     SWARMDECK_DEMO=1 SWARMDECK_DEMO_JEZYK="$jezyk" SWARMDECK_DEMO_KATALOG="$PWD" SWARMDECK_DEMO_WIDOK="$widok" GDK_BACKEND=x11 \
-      xvfb-run -a -s "-screen 0 1600x900x24" bash -c "\"$PROGRAM\" & sleep 10; import -window root \"$plik\"; kill %1" >/dev/null 2>&1
+      xvfb-run -a -s "-screen 0 1600x900x24" bash -c "\"$PROGRAM\" & sleep 12; import -window root \"$plik\"; kill %1" >/dev/null 2>&1
     echo "$plik"
   done
 done

@@ -4,6 +4,7 @@
   import Szukaj from "./Szukaj.svelte";
   import PanelOkienkowy from "./PanelOkienkowy.svelte";
   import ZnakWiedzy from "./ZnakWiedzy.svelte";
+  import { rozmowa } from "./rozmowa.svelte";
   import { wepnij } from "./terminale";
   import { t } from "./i18n.svelte";
 
@@ -82,9 +83,9 @@
       ondragstart={zacznijPrzeciaganie}
     >
       <span class="kropka" class:pulsuje={s.stan === "pracuje"} style:background={KOLORY_STANU[s.stan]}></span>
-      <span class="nazwa">{s.nazwa}</span>
+      <span class="nazwa" title={s.tytulRozmowy ? `${s.nazwa}\n${t("Rozmowa:")} ${s.tytulRozmowy}` : s.nazwa}>{s.nazwa}</span>
       {#if s.okno}
-        <span class="rodzaj" title={t("Panel okienkowy - agent przez ACP")}><svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true"><path d="M3 5h18v14H3zM3 9h18" /></svg>{t(deck.profilSesji(s.id)?.nazwa ?? s.profil)}</span>
+        <span class="rodzaj" title={[t("Panel okienkowy - agent przez ACP"), rozmowa(s.id)?.konto?.opis ? `${t("Konto:")} ${rozmowa(s.id)?.konto?.opis}` : ""].filter(Boolean).join("\n")}><svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true"><path d="M3 5h18v14H3zM3 9h18" /></svg>{t(deck.profilSesji(s.id)?.nazwa ?? s.profil)}</span>
       {/if}
       {#if s.model}<span class="model" title={t("Model")}>{s.model}</span>{/if}
       {#if s.dostep}

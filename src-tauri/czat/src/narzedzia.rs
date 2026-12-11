@@ -82,11 +82,19 @@ pub fn definicje(d: &Dostep, terminal_dziala: bool) -> Vec<Value> {
 
 /// Wiadomość systemowa: data, katalog roboczy, co model może.
 pub fn polecenie_systemowe(d: &Dostep, ctx: &Kontekst, terminal_dziala: bool) -> String {
-    let mut s = format!(
-        "You are a helpful assistant running in a terminal panel of SwarmDeck. Today's date: {}. Reply in the language \
-         the user writes in. Your answers are shown as plain text in a terminal - keep formatting simple.",
-        crate::dzisiaj()
-    );
+    let mut s = if W_OKNIE.load(std::sync::atomic::Ordering::Relaxed) {
+        format!(
+            "You are a helpful assistant running in a window panel of SwarmDeck. Today's date: {}. Reply in the language \
+             the user writes in. Your answers are rendered as Markdown (headings, lists, tables, code blocks).",
+            crate::dzisiaj()
+        )
+    } else {
+        format!(
+            "You are a helpful assistant running in a terminal panel of SwarmDeck. Today's date: {}. Reply in the language \
+             the user writes in. Your answers are shown as plain text in a terminal - keep formatting simple.",
+            crate::dzisiaj()
+        )
+    };
     if d.pliki || d.terminal {
         s += &format!(" The working folder is {}.", ctx.katalog.display());
     }
@@ -144,10 +152,73 @@ pub enum Decyzja {
     Nie,
 }
 
+/// Jak narzędzia rozmawiają z użytkownikiem: w terminalu (wypisują kroki, pytają o zgodę na klawiaturze) albo
+/// w panelu okienkowym (`--acp`: kroki są kartami ACP, zgoda - prośbą `session/request_permission`).
+pub trait Interfejs: Send + Sync {
+    /// Krótki opis kroku („● Czytam plik”).
+    fn krok(&self, opis: &str);
+    /// Zgoda użytkownika na zapis / polecenie; `linie` - co dokładnie się stanie.
+    fn zgoda(&self, linie: &[String], z_opcja_sesji: bool) -> Decyzja;
+    /// Polecenie w piaskownicy zaczęło (true) albo skończyło (false) działać.
+    fn polecenie_dziala(&self, _dziala: bool) {}
+    /// Ostatnie linie wyjścia polecenia (do podglądu - model dostaje całość osobno).
+    fn wyjscie_polecenia(&self, _linie: &[&str]) {}
+    /// Błąd narzędzia (model i tak go dostaje jako tekst).
+    fn blad(&self, _e: &str) {}
+}
+
+/// Terminal panelu - zachowanie zwykłego `swarmdeck-czat`.
+pub struct Terminal;
+
+impl Interfejs for Terminal {
+    fn krok(&self, opis: &str) {
+        println!("{SZARY}● {opis}{ZWYKLY}");
+    }
+    fn zgoda(&self, linie: &[String], z_opcja_sesji: bool) -> Decyzja {
+        zgoda_w_terminalu(linie, z_opcja_sesji)
+    }
+    fn polecenie_dziala(&self, dziala: bool) {
+        // linia „pracuje” na dole ekranu - SwarmDeck widzi pracę, choć polecenie może długo milczeć
+        if dziala {
+            print!("{SZARY}⏳ {}{ZWYKLY}", tr("polecenie działa… (Ctrl+C przerywa)", "command running… (Ctrl+C stops it)"));
+        } else {
+            print!("\r\x1b[K");
+        }
+        let _ = std::io::stdout().flush();
+    }
+    fn wyjscie_polecenia(&self, linie: &[&str]) {
+        for l in linie {
+            println!("{SZARY}  │ {}{ZWYKLY}", l.chars().take(160).collect::<String>());
+        }
+    }
+    fn blad(&self, e: &str) {
+        println!("{SZARY}  {e}{ZWYKLY}");
+    }
+}
+
+static INTERFEJS: std::sync::OnceLock<Box<dyn Interfejs>> = std::sync::OnceLock::new();
+/// Czat w panelu okienkowym - odpowiedzi renderowane jako Markdown (polecenie systemowe mówi o tym modelowi).
+static W_OKNIE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Ustawia interfejs na cały program (raz, na starcie trybu `--acp` - panel okienkowy); domyślnie terminal.
+pub fn ustaw_interfejs(i: Box<dyn Interfejs>) {
+    W_OKNIE.store(true, std::sync::atomic::Ordering::Relaxed);
+    let _ = INTERFEJS.set(i);
+}
+
+fn ui() -> &'static dyn Interfejs {
+    INTERFEJS.get_or_init(|| Box::new(Terminal)).as_ref()
+}
+
+/// Zgoda przez bieżący interfejs (terminal albo panel okienkowy).
+pub fn zgoda(linie: &[String], z_opcja_sesji: bool) -> Decyzja {
+    ui().zgoda(linie, z_opcja_sesji)
+}
+
 /// Pyta użytkownika w terminalu. Odpowiedzi: 1/t/y = tak, 3 = tak do końca sesji (tylko zapis), reszta = nie.
 /// Pytanie znika po odpowiedzi (inaczej SwarmDeck dalej widziałby „czeka” na dole ekranu).
 /// Tekst „Zezwolić? 1 = tak” / „Allow? 1 = yes” rozpoznaje profil agenta jako stan „czeka”.
-pub fn zgoda(linie: &[String], z_opcja_sesji: bool) -> Decyzja {
+fn zgoda_w_terminalu(linie: &[String], z_opcja_sesji: bool) -> Decyzja {
     let mut out = std::io::stdout();
     for l in linie {
         let _ = writeln!(out, "{ZOLTY}{l}{ZWYKLY}");
@@ -174,7 +245,7 @@ pub fn zgoda(linie: &[String], z_opcja_sesji: bool) -> Decyzja {
 }
 
 fn krok(opis: impl std::fmt::Display) {
-    println!("{SZARY}● {opis}{ZWYKLY}");
+    ui().krok(&opis.to_string());
 }
 
 /// Skraca długi wynik: początek i koniec (tam zwykle są błędy).
@@ -215,7 +286,7 @@ pub fn wykonaj(nazwa: &str, a: &Value, d: &Dostep, ctx: &mut Kontekst, przerwij:
     match wynik {
         Ok(t) => t,
         Err(e) => {
-            println!("{SZARY}  {e}{ZWYKLY}");
+            ui().blad(&e);
             format!("Error: {e}")
         }
     }
@@ -360,11 +431,9 @@ fn polecenie(ctx: &Kontekst, cmd: &str, cel: &str, siec: bool, przerwij: &Atomic
     if zgoda(&linie, false) != Decyzja::Tak {
         return Err("the user denied the command".into());
     }
-    // linia „pracuje” na dole ekranu - SwarmDeck widzi pracę, choć polecenie może długo milczeć
-    print!("{SZARY}⏳ {}{ZWYKLY}", tr("polecenie działa… (Ctrl+C przerywa)", "command running… (Ctrl+C stops it)"));
-    let _ = std::io::stdout().flush();
+    ui().polecenie_dziala(true);
     let w = piaskownica::uruchom(&ctx.katalog, cmd, siec, przerwij);
-    print!("\r\x1b[K");
+    ui().polecenie_dziala(false);
     let w = w?;
     let stan = if w.limit {
         format!("time limit ({} s) - stopped", piaskownica::LIMIT.as_secs())
@@ -382,9 +451,7 @@ fn polecenie(ctx: &Kontekst, cmd: &str, cel: &str, siec: bool, przerwij: &Atomic
         format!("{} {}", tr("kod wyjścia", "exit code"), w.kod.map_or("?".into(), |k| k.to_string()))
     };
     krok(format!("$ {cmd}  → {stan_widoczny} ({:.1} s)", w.czas.as_secs_f32()));
-    for l in w.wyjscie.lines().rev().take(6).collect::<Vec<_>>().into_iter().rev() {
-        println!("{SZARY}  │ {}{ZWYKLY}", l.chars().take(160).collect::<String>());
-    }
+    ui().wyjscie_polecenia(&w.wyjscie.lines().rev().take(6).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>());
     Ok(format!("{stan}\n{}", skroc(&w.wyjscie, ZNAKOW_WYNIKU_DLA_MODELU)))
 }
 

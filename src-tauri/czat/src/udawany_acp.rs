@@ -83,7 +83,7 @@ pub fn uruchom() -> i32 {
         match metoda {
             "initialize" => wyslij(odp(&id.unwrap_or(Value::Null), json!({
                 "protocolVersion": 1,
-                "agentCapabilities": { "loadSession": true, "promptCapabilities": { "image": true, "audio": false, "embeddedContext": false } },
+                "agentCapabilities": { "loadSession": true, "promptCapabilities": { "image": true, "audio": false, "embeddedContext": false }, "auth": { "status": {} } },
                 "agentInfo": { "name": "udawany", "title": t("Udawany agent", "Fake agent"), "version": "1" },
                 "authMethods": [],
             }))),
@@ -142,8 +142,15 @@ pub fn uruchom() -> i32 {
                     } } } }));
                 etap = Etap::Pytania { prompt, prosba: nastepne };
             }
+            // stan logowania (jak nakładka Claude: auth/status) - konto testowe
+            "auth/status" => wyslij(odp(&id.unwrap_or(Value::Null), json!({ "state": "authenticated",
+                "accounts": [{ "label": t("Konto testowe", "Test account"), "email": "test@example.com", "active": true, "_meta": { "claudeCode": { "plan": "pro" } } }] }))),
             "session/prompt" => {
                 let prompt = id.unwrap_or(Value::Null);
+                // tytuł rozmowy (session_info_update) i komunikat agenta (notice), jak w nakładce Claude
+                wyslij(aktualizacja(&sesja, json!({ "sessionUpdate": "session_info_update", "title": t("Kody rabatowe w koszyku", "Discount codes in the cart") })));
+                wyslij(aktualizacja(&sesja, json!({ "sessionUpdate": "notice", "severity": "warning", "title": t("Zbliżasz się do limitu", "Approaching your usage limit"),
+                    "description": t("Wykorzystano 82% limitu na 5 godzin.", "82% of the 5-hour limit is used.") })));
                 wyslij(aktualizacja(&sesja, json!({ "sessionUpdate": "agent_message_chunk", "content": { "type": "text",
                     "text": t("Sprawdzę projekt i dopiszę plik z kodami rabatowymi.", "I'll check the project and add a file with discount codes.") } })));
                 pauza();

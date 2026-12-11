@@ -13,11 +13,14 @@ color and shows at a glance which one is **working**, **waiting** for you, **don
 - **A color and a state for every session**, also in the background; `Ctrl+Tab` jumps to the next waiting one.
 - **Panels that never change on their own** - 1-4 columns, 2×2, 1+2, resizable, pinnable; sets as tabs and
   set templates (also the whole workspace at once).
-- **Window panel** - a conversation instead of a terminal (ACP): steps as cards, diffs, Allow / Deny buttons.
+- **Window panel** - a conversation instead of a terminal (ACP): steps as cards, diffs, Allow / Deny buttons,
+  conversation history; also for local models.
 - **Dashboard** of all sessions with **Allow / Deny** right from the tile and your Claude plan limits; desktop
   notifications and a tray icon.
 - **Any agent** - install and update agents from the app, without a terminal or sudo.
-- **Local models** (Ollama, LiteLLM) with a built-in chat that can use files, a sandboxed terminal and the web.
+- **Local models** (Ollama, LiteLLM) with a built-in chat - in a window or a terminal - that can use files, a sandboxed
+  terminal and the web.
+- **Quick switch** (`Ctrl+Shift+K`) - jump to any session, set, file or action by typing part of its name.
 - **SSH sessions** from a saved list - passwords are never stored.
 - **Knowledge base** (Linux) - `CLAUDE.md`, notes, TODO and Claude memory in one folder (Nextcloud, NAS), linked into
   your projects: the same knowledge on every computer.

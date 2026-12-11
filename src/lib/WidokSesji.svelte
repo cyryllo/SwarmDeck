@@ -32,7 +32,7 @@
   <section class:czeka={s.stan === "czeka"} aria-label={s.nazwa}>
     <div class="naglowek" style:--kolor={s.kolor}>
       <span class="kropka" class:pulsuje={s.stan === "pracuje"} style:background={KOLORY_STANU[s.stan]}></span>
-      <b>{s.nazwa}</b>
+      <b title={s.tytulRozmowy ? `${t("Rozmowa:")} ${s.tytulRozmowy}` : undefined}>{s.nazwa}</b>
       <span class="meta">{miejsceSesji(s)}{p?.galaz ? ` · ${p.galaz}` : ""} · {s.model ?? t(profil?.nazwa ?? s.profil)}</span>
       {#if !s.ssh}<ZnakWiedzy katalog={s.katalog} />{/if}
       <span class="odstep"></span>

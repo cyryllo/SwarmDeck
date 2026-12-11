@@ -161,6 +161,8 @@ impl Klient {
                 "session/update" => (self.na_zdarzenie)(json!({ "typ": "update", "update": params["update"] })),
                 // limity planu konta (nakładka Claude: zużycie okien 5 h / tydzień) - do kafla na Pulpicie
                 "quota/status_update" => (self.na_zdarzenie)(json!({ "typ": "limity", "status": params })),
+                // stan logowania agenta (zalogowany / nie / nie wiadomo) - pasek „Zaloguj” w oknie
+                "auth/status_update" => (self.na_zdarzenie)(json!({ "typ": "logowanie", "status": if params["status"].is_object() { params["status"].clone() } else { params.clone() } })),
                 _ => {}
             }
             return;
@@ -261,7 +263,8 @@ pub fn rozpocznij(k: &Klient, wersja: &str, poprzednia: Option<&str>) -> Result<
         json!({
             "protocolVersion": 1,
             // elicitation.form - umiemy pokazać pytania (formularz); bez tego Claude Code nie dostaje AskUserQuestion
-            "clientCapabilities": { "fs": { "readTextFile": true, "writeTextFile": true }, "terminal": false, "elicitation": { "form": {} } },
+            // session.notices - komunikaty agenta (ostrzeżenia, informacje) jako osobne karty, nie tekst w odpowiedzi
+            "clientCapabilities": { "fs": { "readTextFile": true, "writeTextFile": true }, "terminal": false, "elicitation": { "form": {} }, "session": { "notices": {} } },
             "clientInfo": { "name": "swarmdeck", "title": "SwarmDeck", "version": wersja },
         }),
         Duration::from_secs(60),
@@ -270,17 +273,55 @@ pub fn rozpocznij(k: &Klient, wersja: &str, poprzednia: Option<&str>) -> Result<
     let laduje = init["agentCapabilities"]["loadSession"].as_bool().unwrap_or(false);
     // agent przyjmuje obrazy w wiadomości (wklejone zrzuty ekranu)
     let obrazy = init["agentCapabilities"]["promptCapabilities"]["image"].as_bool().unwrap_or(false);
+    // agent umie wypisać wcześniejsze rozmowy (session/list) - przycisk „Historia” w oknie
+    let historia = init["agentCapabilities"]["sessionCapabilities"]["list"].is_object();
+    // agent podaje stan logowania (auth/status) - pytamy po starcie (odswiez_logowanie)
+    let logowanie = init["agentCapabilities"]["auth"]["status"].is_object();
     if let (Some(s), true) = (poprzednia, laduje) {
         // historia rozmowy przychodzi jako session/update przed odpowiedzią
         if let Ok(r) = k.zadanie_czekaj("session/load", json!({ "sessionId": s, "cwd": cwd, "mcpServers": [] }), Duration::from_secs(120)) {
             *k.sesja.lock().unwrap() = s.to_string();
-            return Ok(json!({ "sessionId": s, "modes": r["modes"], "configOptions": r["configOptions"], "agentInfo": init["agentInfo"], "obrazy": obrazy, "wczytana": true }));
+            return Ok(json!({ "sessionId": s, "modes": r["modes"], "configOptions": r["configOptions"], "agentInfo": init["agentInfo"], "obrazy": obrazy, "historia": historia, "logowanie": logowanie, "wczytana": true }));
         }
     }
     let r = k.zadanie_czekaj("session/new", json!({ "cwd": cwd, "mcpServers": [] }), Duration::from_secs(120))?;
     let s = r["sessionId"].as_str().ok_or_else(|| nasz("brak sessionId"))?.to_string();
     *k.sesja.lock().unwrap() = s.clone();
-    Ok(json!({ "sessionId": s, "modes": r["modes"], "configOptions": r["configOptions"], "agentInfo": init["agentInfo"], "obrazy": obrazy, "wczytana": false }))
+    Ok(json!({ "sessionId": s, "modes": r["modes"], "configOptions": r["configOptions"], "agentInfo": init["agentInfo"], "obrazy": obrazy, "historia": historia, "logowanie": logowanie, "wczytana": false }))
+}
+
+/// Stan logowania agenta (auth/status) w tle - wynik jako zdarzenie „logowanie”; agent może chwilę sprawdzać.
+pub fn odswiez_logowanie(k: &Arc<Klient>) {
+    let k = k.clone();
+    std::thread::spawn(move || {
+        if let Ok(r) = k.zadanie_czekaj("auth/status", json!({}), Duration::from_secs(20)) {
+            let status = if r["status"].is_object() { r["status"].clone() } else { r };
+            k.zdarzenie(json!({ "typ": "logowanie", "status": status }));
+        }
+    });
+}
+
+/// Wcześniejsze rozmowy agenta w katalogu projektu (session/list, kolejne strony - do 5), najnowsze pierwsze:
+/// [{sessionId, title, updatedAt}].
+pub fn lista_rozmow(k: &Klient) -> Result<Vec<Value>, Blad> {
+    let cwd = k.katalog.to_string_lossy().to_string();
+    let mut wynik: Vec<Value> = vec![];
+    let mut kursor: Option<String> = None;
+    for _ in 0..5 {
+        let mut params = json!({ "cwd": cwd });
+        if let Some(c) = &kursor {
+            params["cursor"] = json!(c);
+        }
+        let r = k.zadanie_czekaj("session/list", params, Duration::from_secs(30))?;
+        // agent może zwrócić też rozmowy z innych katalogów - zostawiamy tylko ten projekt
+        wynik.extend(r["sessions"].as_array().into_iter().flatten().filter(|s| s["cwd"].as_str().is_none_or(|c| c == cwd)).cloned());
+        kursor = r["nextCursor"].as_str().map(String::from);
+        if kursor.is_none() {
+            break;
+        }
+    }
+    wynik.sort_by(|a, b| b["updatedAt"].as_str().unwrap_or("").cmp(a["updatedAt"].as_str().unwrap_or("")));
+    Ok(wynik)
 }
 
 /// Wysyła wiadomość użytkownika; koniec tury (albo błąd) przychodzi jako zdarzenie - prompt trwa całą turę.
@@ -426,6 +467,8 @@ mod testy {
         };
         let z = czekaj(&mut rodzaje, "zgoda");
         assert!(rodzaje.contains(&"tool_call".to_string()) && rodzaje.contains(&"plan".to_string()), "{rodzaje:?}");
+        assert!(rodzaje.contains(&"session_info_update".to_string()) && rodzaje.contains(&"notice".to_string()), "tytuł i komunikat: {rodzaje:?}");
+        assert_eq!(start["logowanie"], true);
         let opcja = z["params"]["options"][0]["optionId"].as_str().unwrap().to_string();
         k.zgoda(z["numer"].as_u64().unwrap(), Some(&opcja));
         let koniec = czekaj(&mut rodzaje, "koniec_tury");
@@ -434,4 +477,129 @@ mod testy {
         k.zakoncz();
         let _ = std::fs::remove_dir_all(&katalog);
     }
+
+    /// Udawany serwer zgodny z OpenAI dla czatu lokalnego: lista modeli, pierwsza odpowiedź = wywołanie narzędzia
+    /// write_file, każda następna = zwykły tekst. Działa do końca testu.
+    fn serwer_modelu() -> String {
+        use std::net::TcpListener;
+        let s = TcpListener::bind("127.0.0.1:0").unwrap();
+        let adres = format!("http://{}", s.local_addr().unwrap());
+        std::thread::spawn(move || {
+            let mut rozmow = 0;
+            for pol in s.incoming() {
+                let Ok(mut pol) = pol else { continue };
+                pol.set_read_timeout(Some(Duration::from_millis(300))).unwrap();
+                let mut zap = vec![0u8; 1 << 20];
+                let mut n = 0;
+                // nagłówki + treść (Content-Length)
+                loop {
+                    match pol.read(&mut zap[n..]) {
+                        Ok(0) | Err(_) => break,
+                        Ok(k) => n += k,
+                    }
+                    let t = String::from_utf8_lossy(&zap[..n]);
+                    if let Some(kon) = t.find("\r\n\r\n") {
+                        let dl = t.lines().find_map(|l| l.to_lowercase().strip_prefix("content-length:").map(|v| v.trim().parse::<usize>().unwrap_or(0))).unwrap_or(0);
+                        if n >= kon + 4 + dl {
+                            break;
+                        }
+                    }
+                }
+                let zapytanie = String::from_utf8_lossy(&zap[..n]).into_owned();
+                let (typ, tresc) = if zapytanie.starts_with("GET /v1/models") {
+                    ("application/json", r#"{"data":[{"id":"m2"},{"id":"m1"}]}"#.to_string())
+                } else {
+                    rozmow += 1;
+                    let delta = if rozmow == 1 {
+                        r#"{"tool_calls":[{"index":0,"id":"call_0","function":{"name":"write_file","arguments":"{\"path\":\"WYNIK.md\",\"content\":\"ok\\n\"}"}}]}"#.to_string()
+                    } else {
+                        r#"{"content":"Zapisałem WYNIK.md."}"#.to_string()
+                    };
+                    ("text/event-stream", format!("data: {{\"choices\":[{{\"delta\":{delta}}}]}}\n\ndata: [DONE]\n\n"))
+                };
+                let _ = write!(pol, "HTTP/1.1 200 OK\r\nContent-Type: {typ}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{tresc}", tresc.len());
+            }
+        });
+        adres
+    }
+
+    /// Czat z lokalnym modelem w oknie (`swarmdeck-czat --acp`): model woła write_file -> karta z różnicami
+    /// i prośba o zgodę -> po zgodzie plik zapisany, odpowiedź, koniec tury; rozmowa wraca po ponownym starcie.
+    #[test]
+    fn czat_lokalny_w_oknie() {
+        let czat = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/debug").join(if cfg!(windows) { "swarmdeck-czat.exe" } else { "swarmdeck-czat" });
+        assert!(czat.exists(), "najpierw: cargo build -p swarmdeck-czat");
+        let katalog = std::env::temp_dir().join(format!("swarmdeck-acp-czat-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&katalog);
+        std::fs::create_dir_all(katalog.join(".historia")).unwrap();
+        std::fs::write(katalog.join(".dostep.json"), r#"{"pliki":true}"#).unwrap();
+        let zm = |k: &str, v: String| (k.to_string(), v);
+        let zmienne = vec![
+            zm(swarmdeck_czat::ZM_ADRES, serwer_modelu()),
+            zm(swarmdeck_czat::ZM_MODEL, "m1".into()),
+            zm(swarmdeck_czat::ZM_DOSTEP, katalog.join(".dostep.json").to_string_lossy().into_owned()),
+            zm(swarmdeck_czat::acp::ZM_HISTORIA, katalog.join(".historia").to_string_lossy().into_owned()),
+        ];
+        let (tx, rx) = mpsc::channel::<Value>();
+        let tx = Arc::new(Mutex::new(tx));
+        let t2 = tx.clone();
+        let k = Klient::uruchom(&czat, &["--acp".into()], &katalog, &zmienne, Arc::new(move |v| {
+            let _ = t2.lock().unwrap().send(v);
+        }))
+        .unwrap();
+        let start = rozpocznij(&k, "test", None).unwrap();
+        let sesja = start["sessionId"].as_str().unwrap().to_string();
+        let modele: Vec<&str> = start["configOptions"][0]["options"].as_array().unwrap().iter().filter_map(|o| o["value"].as_str()).collect();
+        assert!(modele.contains(&"m1") && modele.contains(&"m2"), "{modele:?}");
+        wyslij(&k, json!([{ "type": "text", "text": "zapisz wynik" }]));
+        let mut zdarzenia = vec![];
+        let czekaj = |zdarzenia: &mut Vec<Value>, typ: &str| -> Value {
+            loop {
+                let v = rx.recv_timeout(Duration::from_secs(10)).expect("brak zdarzenia");
+                zdarzenia.push(v.clone());
+                if v["typ"] == typ {
+                    return v;
+                }
+            }
+        };
+        let z = czekaj(&mut zdarzenia, "zgoda");
+        let karta = zdarzenia.iter().find(|v| v["update"]["sessionUpdate"] == "tool_call").expect("karta kroku");
+        assert_eq!(karta["update"]["kind"], "edit");
+        assert_eq!(karta["update"]["content"][0]["newText"], "ok\n");
+        assert!(!katalog.join("WYNIK.md").exists(), "bez zgody nic nie zapisane");
+        k.zgoda(z["numer"].as_u64().unwrap(), Some("allow"));
+        let koniec = czekaj(&mut zdarzenia, "koniec_tury");
+        assert_eq!(koniec["stopReason"], "end_turn");
+        assert_eq!(std::fs::read_to_string(katalog.join("WYNIK.md")).unwrap(), "ok\n");
+        assert!(zdarzenia.iter().any(|v| v["update"]["sessionUpdate"] == "tool_call_update" && v["update"]["status"] == "completed"));
+        assert!(zdarzenia.iter().any(|v| v["update"]["sessionUpdate"] == "session_info_update" && v["update"]["title"] == "zapisz wynik"), "tytuł rozmowy");
+        let odpowiedz: String = zdarzenia.iter().filter(|v| v["update"]["sessionUpdate"] == "agent_message_chunk").filter_map(|v| v["update"]["content"]["text"].as_str()).collect();
+        assert_eq!(odpowiedz, "Zapisałem WYNIK.md.");
+        // historia rozmów: ta rozmowa z tytułem z pierwszego pytania
+        assert_eq!(start["historia"], true);
+        let lista = lista_rozmow(&k).unwrap();
+        assert_eq!(lista.len(), 1, "{lista:?}");
+        assert_eq!(lista[0]["sessionId"], sesja.as_str());
+        assert_eq!(lista[0]["title"], "zapisz wynik");
+        assert!(lista[0]["updatedAt"].as_str().is_some_and(|c| c.starts_with("20") && c.ends_with('Z')));
+        k.zakoncz();
+
+        // ponowne uruchomienie: ta sama rozmowa wczytana (pytanie, karta, odpowiedź)
+        let t3 = tx.clone();
+        let k = Klient::uruchom(&czat, &["--acp".into()], &katalog, &zmienne, Arc::new(move |v| {
+            let _ = t3.lock().unwrap().send(v);
+        }))
+        .unwrap();
+        while rx.try_recv().is_ok() {}
+        let wynik = rozpocznij(&k, "test", Some(&sesja)).unwrap();
+        assert_eq!(wynik["sessionId"], sesja.as_str());
+        let mut odtworzone = vec![];
+        while let Ok(v) = rx.recv_timeout(Duration::from_millis(500)) {
+            odtworzone.push(v["update"]["sessionUpdate"].as_str().unwrap_or("").to_string());
+        }
+        assert!(odtworzone.contains(&"user_message_chunk".into()) && odtworzone.contains(&"tool_call".into()) && odtworzone.contains(&"agent_message_chunk".into()), "{odtworzone:?}");
+        k.zakoncz();
+        let _ = std::fs::remove_dir_all(&katalog);
+    }
+
 }

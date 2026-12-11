@@ -39,6 +39,8 @@ export interface StartOkna {
   configOptions?: OpcjaAcp[] | null;
   /** agent przyjmuje obrazy w wiadomości */
   obrazy?: boolean;
+  /** agent umie wypisać wcześniejsze rozmowy (session/list) */
+  historia?: boolean;
   wczytana: boolean;
 }
 
@@ -383,10 +385,10 @@ export const api = {
   naStan: (f: (z: { id: string; stan: StanSesji }) => void) => listen<{ id: string; stan: StanSesji }>("stan-sesji", (e) => f(e.payload)),
   limity: () => invoke<LimityClaude | null>("limity"),
   // panel okienkowy (ACP) - zdarzenia rozmowy idą kanałem do `naZdarzenie`
-  acpStart: (a: { id: string; profil: string; katalog: string; poprzednia?: string; naZdarzenie: (z: unknown) => void }) => {
+  acpStart: (a: { id: string; profil: string; katalog: string; poprzednia?: string; czat?: UstawieniaCzatu; dostep?: Przelaczniki; naZdarzenie: (z: unknown) => void }) => {
     const zdarzenia = new Channel<unknown>();
     zdarzenia.onmessage = a.naZdarzenie;
-    return invoke<StartOkna>("acp_start", { id: a.id, profil: a.profil, katalog: a.katalog, poprzednia: a.poprzednia ?? null, zdarzenia });
+    return invoke<StartOkna>("acp_start", { id: a.id, profil: a.profil, katalog: a.katalog, poprzednia: a.poprzednia ?? null, czat: a.czat ?? null, dostep: a.dostep ?? null, zdarzenia });
   },
   acpWyslij: (id: string, tresc: unknown[]) => invoke<void>("acp_wyslij", { id, tresc }),
   acpPrzerwij: (id: string) => invoke<void>("acp_przerwij", { id }),
@@ -394,6 +396,7 @@ export const api = {
   acpPytania: (id: string, numer: number, odpowiedz: unknown) => invoke<void>("acp_pytania", { id, numer, odpowiedz }),
   acpOpcja: (id: string, opcja: string, wartosc: string | boolean) => invoke<OpcjaAcp[]>("acp_opcja", { id, opcja, wartosc }),
   obrazBase64: (sciezka: string) => invoke<[string, string]>("obraz_base64", { sciezka }),
+  acpRozmowy: (id: string) => invoke<{ sessionId: string; title?: string | null; updatedAt?: string | null }[]>("acp_rozmowy", { id }),
   acpTryb: (id: string, tryb: string) => invoke<void>("acp_tryb", { id, tryb }),
   plikiProjektu: (katalog: string) => invoke<string[]>("pliki_projektu", { katalog }),
   naLimity: (f: (l: LimityClaude) => void) => listen<LimityClaude>("limity", (e) => f(e.payload)),

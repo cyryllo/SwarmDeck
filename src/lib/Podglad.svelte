@@ -115,9 +115,15 @@
   $effect(() => {
     const p = sciezka;
     if (!p) return;
-    widok = widoki[0];
+    // z numerem linii (krok agenta) - od razu kod, nawet dla Markdownu
+    widok = deck.podglad.linia && widoki.includes("kod") ? "kod" : widoki[0];
     komunikat = "";
     wczytaj(p);
+  });
+
+  // ten sam plik, inna linia - też do widoku Kod
+  $effect(() => {
+    if (deck.podglad.linia && widoki.includes("kod")) widok = "kod";
   });
 
   // Plik zmieniony na dysku (np. przez agenta) - wczytaj ponownie, chyba że mamy niezapisane zmiany.
@@ -267,7 +273,7 @@
       {:else if tekst === null}
         <div class="pusto">{binarny ? t("Plik binarny - otwórz go w domyślnym programie (↗).") : t("Plik za duży do podglądu ({rozmiar}).", { rozmiar: rozmiarCzytelny(rozmiar) })}</div>
       {:else if widok === "kod"}
-        <Edytor tekst={edycja ?? tekst} nazwaPliku={nazwa} naZmiane={(t) => (edycja = t)} naZapis={zapisz} />
+        <Edytor tekst={edycja ?? tekst} nazwaPliku={nazwa} linia={deck.podglad.linia} naZmiane={(t) => (edycja = t)} naZapis={zapisz} />
       {:else if widok === "zmiany"}
         {#if bladDiffu}
           <div class="pusto">{bladDiffu}</div>

@@ -874,6 +874,39 @@ struct UstawieniaCzatu {
     model: String,
 }
 
+/// Zmienne `swarmdeck-czat` (Ollama / LiteLLM) - te same w terminalu i w panelu okienkowym: adres, klucz, model,
+/// język, plik z przełącznikami dostępu (zmieniany w trakcie - ustaw_dostep); adres i model zapamiętane w źródłach.
+fn zmienne_czatu(app: &AppHandle, id: &str, rodzaj: Rodzaj, c: Option<&UstawieniaCzatu>, dostep: Option<Przelaczniki>, zapamietuj: bool) -> Result<Vec<(String, String)>, String> {
+    let c = c.ok_or(tr("dla tego agenta trzeba podać adres i model", "this agent needs an address and a model"))?;
+    if c.model.is_empty() {
+        return Err(tr("nie wybrano modelu", "no model chosen").into());
+    }
+    use swarmdeck_czat as czat;
+    let nazwa_rodzaju = if rodzaj == Rodzaj::Litellm { "litellm" } else { "ollama" };
+    let mut zmienne = vec![
+        (czat::ZM_RODZAJ.into(), nazwa_rodzaju.into()),
+        (czat::ZM_ADRES.into(), c.adres.clone()),
+        (czat::ZM_KLUCZ.into(), c.klucz.clone()),
+        (czat::ZM_MODEL.into(), c.model.clone()),
+        (czat::ZM_JEZYK.into(), if jezyk::angielski() { "en" } else { "pl" }.into()),
+    ];
+    app.state::<Dostepy>().0.lock().unwrap().insert(id.to_string(), dostep.unwrap_or_default());
+    zapisz_dostep(app, id)?;
+    if let Some(p) = plik_dostepu(app, id) {
+        zmienne.push((czat::ZM_DOSTEP.into(), p.to_string_lossy().into_owned()));
+    }
+    // rozmowy czatu w oknie (wracają po ponownym uruchomieniu - session/load)
+    if let Ok(k) = app.path().app_data_dir() {
+        zmienne.push((czat::acp::ZM_HISTORIA.into(), k.join("rozmowy-czatu").to_string_lossy().into_owned()));
+    }
+    if let Some(plik) = plik_zrodel(app).filter(|_| zapamietuj) {
+        let mut lista = wczytaj_zrodla(app);
+        zrodla::zapamietaj(&mut lista, rodzaj, &c.adres, &c.klucz, &c.model);
+        let _ = zrodla::zapisz(&plik, &lista);
+    }
+    Ok(zmienne)
+}
+
 #[allow(clippy::too_many_arguments)]
 #[tauri::command]
 fn uruchom_sesje(
@@ -932,28 +965,7 @@ fn uruchom_sesje(
         zapamietaj_katalog(&app, &katalog.to_string_lossy());
     }
     if let Some(rodzaj) = p.czat {
-        let c = czat.ok_or(tr("dla tego agenta trzeba podać adres i model", "this agent needs an address and a model"))?;
-        if c.model.is_empty() {
-            return Err(tr("nie wybrano modelu", "no model chosen").into());
-        }
-        let nazwa_rodzaju = if rodzaj == Rodzaj::Litellm { "litellm" } else { "ollama" };
-        use swarmdeck_czat as czat;
-        zmienne.push((czat::ZM_RODZAJ.into(), nazwa_rodzaju.into()));
-        zmienne.push((czat::ZM_ADRES.into(), c.adres.clone()));
-        zmienne.push((czat::ZM_KLUCZ.into(), c.klucz.clone()));
-        zmienne.push((czat::ZM_MODEL.into(), c.model.clone()));
-        zmienne.push((czat::ZM_JEZYK.into(), if jezyk::angielski() { "en" } else { "pl" }.into()));
-        // przełączniki pliki / terminal / internet - plik zmieniany w trakcie (ustaw_dostep)
-        app.state::<Dostepy>().0.lock().unwrap().insert(id.clone(), dostep.unwrap_or_default());
-        zapisz_dostep(&app, &id)?;
-        if let Some(p) = plik_dostepu(&app, &id) {
-            zmienne.push((czat::ZM_DOSTEP.into(), p.to_string_lossy().into_owned()));
-        }
-        if let Some(plik) = plik_zrodel(&app).filter(|_| zapamietuj) {
-            let mut lista = wczytaj_zrodla(&app);
-            zrodla::zapamietaj(&mut lista, rodzaj, &c.adres, &c.klucz, &c.model);
-            let _ = zrodla::zapisz(&plik, &lista);
-        }
+        zmienne.extend(zmienne_czatu(&app, &id, rodzaj, czat.as_ref(), dostep, zapamietuj)?);
     }
     // np. Claude Code: --session-id <uuid> przy nowej sesji, --resume <uuid> po ponownym uruchomieniu SwarmDecka
     let mut argumenty_wszystkie = p.argumenty_startu(sesja_agenta.as_deref(), wznow);
@@ -1112,12 +1124,18 @@ fn zmien_rozmiar(sesje: State<Sesje>, id: String, kolumny: u16, wiersze: u16) ->
 }
 
 #[tauri::command]
-fn zamknij_sesje(sesje: State<Sesje>, okna: State<Okna>, id: String) {
+fn zamknij_sesje(app: AppHandle, sesje: State<Sesje>, okna: State<Okna>, id: String) {
     if let Some(t) = sesje.0.lock().unwrap().remove(&id) {
         t.zabij();
     }
     if let Some(k) = okna.0.lock().unwrap().remove(&id) {
         k.zakoncz();
+        // czat w oknie: plik przełączników dostępu już niepotrzebny
+        if app.state::<Dostepy>().0.lock().unwrap().remove(&id).is_some()
+            && let Some(p) = plik_dostepu(&app, &id)
+        {
+            let _ = std::fs::remove_file(p);
+        }
     }
 }
 
@@ -1134,7 +1152,8 @@ impl Okna {
 /// Start sesji w panelu okienkowym: agent przez ACP w katalogu projektu. Zdarzenia rozmowy idą kanałem `zdarzenia`.
 /// `poprzednia` - identyfikator rozmowy agenta do wczytania (po ponownym uruchomieniu SwarmDecka), jeśli umie.
 #[tauri::command]
-async fn acp_start(app: AppHandle, id: String, profil: String, katalog: String, poprzednia: Option<String>, zdarzenia: Channel<serde_json::Value>) -> Result<serde_json::Value, String> {
+#[allow(clippy::too_many_arguments)]
+async fn acp_start(app: AppHandle, id: String, profil: String, katalog: String, poprzednia: Option<String>, czat: Option<UstawieniaCzatu>, dostep: Option<Przelaczniki>, zdarzenia: Channel<serde_json::Value>) -> Result<serde_json::Value, String> {
     let p = wszystkie_profile(&app).into_iter().find(|x| x.id == profil).ok_or(tr("nieznany agent", "unknown agent"))?;
     let a = p.acp.clone().ok_or(tr("ten agent nie ma panelu okienkowego", "this agent has no window panel"))?;
     let program = znajdz_polecenie(&a.polecenie).ok_or_else(|| match &a.nakladka {
@@ -1151,6 +1170,10 @@ async fn acp_start(app: AppHandle, id: String, profil: String, katalog: String, 
     // nakładka Claude korzysta z zainstalowanego Claude Code (jego logowanie i ustawienia)
     if p.id == "claude" && let Some(c) = znajdz_polecenie("claude") {
         zmienne.push(("CLAUDE_CODE_EXECUTABLE".to_string(), c.to_string_lossy().into_owned()));
+    }
+    // Ollama / LiteLLM w oknie: ten sam swarmdeck-czat co w terminalu, tylko w trybie --acp
+    if let Some(rodzaj) = p.czat {
+        zmienne.extend(zmienne_czatu(&app, &id, rodzaj, czat.as_ref(), dostep, !tryb_pokazowy())?);
     }
     if !tryb_pokazowy() {
         zapamietaj_katalog(&app, &katalog.to_string_lossy());
@@ -1181,6 +1204,9 @@ async fn acp_start(app: AppHandle, id: String, profil: String, katalog: String, 
             }
         })?;
         acp::odswiez_limity(&k);
+        if wynik["logowanie"] == true {
+            acp::odswiez_logowanie(&k);
+        }
         app2.state::<Okna>().0.lock().unwrap().insert(id, k);
         Ok::<_, String>(wynik)
     })
@@ -1227,6 +1253,13 @@ async fn acp_tryb(app: AppHandle, id: String, tryb: String) -> Result<(), String
 }
 
 /// Opcja sesji agenta (model, wysiłek myślenia, tryb...) - `session/set_config_option`; zwraca wszystkie opcje.
+/// Wcześniejsze rozmowy agenta w projekcie sesji (przycisk „Historia” w oknie).
+#[tauri::command]
+async fn acp_rozmowy(app: AppHandle, id: String) -> Result<Vec<serde_json::Value>, String> {
+    let k = app.state::<Okna>().wez(&id)?;
+    tauri::async_runtime::spawn_blocking(move || acp::lista_rozmow(&k).map_err(|e| e.tekst)).await.map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 async fn acp_opcja(app: AppHandle, id: String, opcja: String, wartosc: serde_json::Value) -> Result<serde_json::Value, String> {
     let k = app.state::<Okna>().wez(&id)?;
@@ -1769,7 +1802,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![zakoncz_program, ustawienia_programu, zapisz_ustawienia_programu, agenci_stan, najnowsze_wersje, najnowsze_wydanie, akcja_agenta, ustawienia_agentow, zapisz_ustawienia_agentow, stan_zasobnika, powiadom, zmien_nazwe_pliku, plik_do_kosza, ustaw_dostep, piaskownica, ustawienia_internetu, zapisz_ustawienia_internetu, sprawdz_wyszukiwarke, lista_plikow, wiedza_ustawienia, wiedza_zapisz, wiedza_stan, wiedza_plan, wiedza_polacz, wiedza_odlacz, wiedza_pomin, wiedza_projekty, wiedza_konflikty, wiedza_rozwiaz, wiedza_synchronizuj, czytaj_plik, zapisz_plik, czas_pliku, czy_plik, czy_katalog, acp_start, acp_wyslij, acp_przerwij, acp_zgoda, acp_pytania, acp_tryb, acp_opcja, obraz_base64, pliki_projektu, limity, eksportuj_ustawienia, importuj_ustawienia, zmiany_pliku, zmienione_pliki, ustaw_jezyk, wczytaj_stan, zapisz_stan, wczytaj_szablony, zapisz_szablony, profile, start, zrodla, modele, ostatnie_katalogi, polaczenia_ssh, zapisz_polaczenia_ssh, podsumowanie, uruchom_sesje, pisz, zmien_rozmiar, zamknij_sesje, oznacz_widziana])
+        .invoke_handler(tauri::generate_handler![zakoncz_program, ustawienia_programu, zapisz_ustawienia_programu, agenci_stan, najnowsze_wersje, najnowsze_wydanie, akcja_agenta, ustawienia_agentow, zapisz_ustawienia_agentow, stan_zasobnika, powiadom, zmien_nazwe_pliku, plik_do_kosza, ustaw_dostep, piaskownica, ustawienia_internetu, zapisz_ustawienia_internetu, sprawdz_wyszukiwarke, lista_plikow, wiedza_ustawienia, wiedza_zapisz, wiedza_stan, wiedza_plan, wiedza_polacz, wiedza_odlacz, wiedza_pomin, wiedza_projekty, wiedza_konflikty, wiedza_rozwiaz, wiedza_synchronizuj, czytaj_plik, zapisz_plik, czas_pliku, czy_plik, czy_katalog, acp_start, acp_wyslij, acp_przerwij, acp_zgoda, acp_pytania, acp_tryb, acp_opcja, acp_rozmowy, obraz_base64, pliki_projektu, limity, eksportuj_ustawienia, importuj_ustawienia, zmiany_pliku, zmienione_pliki, ustaw_jezyk, wczytaj_stan, zapisz_stan, wczytaj_szablony, zapisz_szablony, profile, start, zrodla, modele, ostatnie_katalogi, polaczenia_ssh, zapisz_polaczenia_ssh, podsumowanie, uruchom_sesje, pisz, zmien_rozmiar, zamknij_sesje, oznacz_widziana])
         .on_window_event(|okno, zdarzenie| {
             // ✕ chowa okno do zasobnika (jeśli włączone i zasobnik jest) - agenci pracują dalej
             if let tauri::WindowEvent::CloseRequested { api, .. } = zdarzenie {

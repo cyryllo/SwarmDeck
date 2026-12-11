@@ -58,11 +58,13 @@ export function pytaniaZeSchematu(schemat: any, wiadomosc: string): Pytanie[] {
 export type Element =
   | { typ: "ty"; tekst: string; pliki: string[]; obrazy?: string[] }
   | { typ: "tekst"; tekst: string; mysl: boolean }
-  | { typ: "krok"; id: string; tytul: string; rodzaj: string; status: string; tekst: string; diffy: Diff[]; sciezka: string; otwarty: boolean }
+  | { typ: "krok"; id: string; tytul: string; rodzaj: string; status: string; tekst: string; diffy: Diff[]; sciezka: string; linia?: number | null; otwarty: boolean }
   | { typ: "plan"; punkty: { tresc: string; status: string }[] }
   | { typ: "zgoda"; numer: number; tytul: string; opcje: { id: string; nazwa: string; rodzaj: string }[] }
   | { typ: "pytania"; numer: number; wiadomosc: string; pytania: Pytanie[] }
-  | { typ: "info"; tekst: string; rodzaj: "ok" | "nie" | "blad" };
+  | { typ: "info"; tekst: string; rodzaj: "ok" | "nie" | "blad" }
+  /** komunikat agenta (ACP notice): ostrzeżenie o limicie, informacja... */
+  | { typ: "komunikat"; waga: string; tytul: string; opis: string };
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Zdarzenie = any;
@@ -88,14 +90,21 @@ export class Rozmowa {
   opcje = $state<OpcjaAcp[]>([]);
   /** agent przyjmuje obrazy */
   obrazy = $state(false);
+  /** agent umie wypisać wcześniejsze rozmowy - przycisk „Historia” */
+  historia = $state(false);
+  /** stan logowania agenta (auth/status): authenticated / unauthenticated / unknown + opis konta */
+  konto = $state<{ stan: string; opis: string } | null>(null);
   /** zmiana stanu sesji (pracuje / czeka / gotowe) - ustawia ją deck */
   naStan: (s: StanSesji) => void = () => {};
   naKoniec: (blad: string) => void = () => {};
+  /** tytuł rozmowy od agenta (session_info_update) */
+  naTytul: (tytul: string) => void = () => {};
 
-  start(r: { modes?: { currentModeId?: string; availableModes?: { id: string; name: string; description?: string }[] } | null; agentInfo?: { title?: string; name?: string }; configOptions?: OpcjaAcp[] | null; obrazy?: boolean }) {
+  start(r: { modes?: { currentModeId?: string; availableModes?: { id: string; name: string; description?: string }[] } | null; agentInfo?: { title?: string; name?: string }; configOptions?: OpcjaAcp[] | null; obrazy?: boolean; historia?: boolean }) {
     this.startuje = false;
     this.opcje = r.configOptions ?? [];
     this.obrazy = !!r.obrazy;
+    this.historia = !!r.historia;
     this.tryby = (r.modes?.availableModes ?? []).map((m) => ({ id: m.id, nazwa: m.name, opis: m.description ?? "" }));
     this.tryb = r.modes?.currentModeId ?? "";
     this.agent = r.agentInfo?.title || r.agentInfo?.name || "";
@@ -147,6 +156,13 @@ export class Rozmowa {
         this.info(String(z.tekst ?? ""), "blad");
         if (this.zakonczoneZapytanie()) this.koniecTury("");
         return;
+      case "logowanie": {
+        const st = z.status ?? {};
+        const k = st.accounts?.find((a: any) => a.active) ?? st.accounts?.[0];
+        const plan = k?._meta?.claudeCode?.plan;
+        this.konto = { stan: String(st.state ?? "unknown"), opis: k ? [k.label, k.email, plan].filter(Boolean).join(" · ") : "" };
+        return;
+      }
       case "koniec":
         this.wToku = 0;
         this.pracuje = false;
@@ -194,7 +210,7 @@ export class Rozmowa {
         const k = this.krok(u.toolCallId);
         if (k) return this.zmienKrok(k, u);
         this.elementy.push({ typ: "krok", id: u.toolCallId, tytul: u.title ?? "", rodzaj: u.kind ?? "other", status: u.status ?? "pending",
-          tekst: "", diffy: [], sciezka: u.locations?.[0]?.path ?? "", otwarty: false });
+          tekst: "", diffy: [], sciezka: u.locations?.[0]?.path ?? "", linia: u.locations?.[0]?.line ?? null, otwarty: false });
         this.zmienKrok(this.krok(u.toolCallId)!, u);
         return;
       }
@@ -210,6 +226,12 @@ export class Rozmowa {
         else this.elementy.push({ typ: "plan", punkty });
         return;
       }
+      case "notice":
+        this.elementy.push({ typ: "komunikat", waga: String(u.severity ?? "info"), tytul: String(u.title ?? ""), opis: String(u.description ?? "") });
+        return;
+      case "session_info_update":
+        if (typeof u.title === "string" && u.title.trim()) this.naTytul(u.title);
+        return;
       case "available_commands_update":
         this.polecenia = (u.availableCommands ?? []).map((c: any) => ({ nazwa: String(c.name), opis: String(c.description ?? "") }));
         return;
@@ -233,6 +255,8 @@ export class Rozmowa {
     if (u.kind) k.rodzaj = u.kind;
     if (u.status) k.status = u.status;
     if (u.locations?.[0]?.path) k.sciezka = u.locations[0].path;
+    // linia od agenta (ACP location.line) - klik w ścieżkę otwiera plik w tym miejscu
+    if (typeof u.locations?.[0]?.line === "number") k.linia = u.locations[0].line;
     if (Array.isArray(u.content)) {
       // content zastępuje całą zawartość kroku
       k.tekst = u.content.filter((c: any) => c.type === "content").map((c: any) => (c.content?.type === "text" ? c.content.text : "")).join("\n").trim();
@@ -273,6 +297,7 @@ export class Rozmowa {
       else if (e.typ === "zgoda") linie.push(pierwsza(e.tytul));
       else if (e.typ === "pytania") linie.push(pierwsza(e.pytania[0]?.tytul ?? e.wiadomosc));
       else if (e.typ === "info") linie.push(pierwsza(e.tekst));
+      else if (e.typ === "komunikat") linie.push(`⚠ ${pierwsza(e.tytul)}`);
     }
     const prosba = this.elementy.find((e) => (e.typ === "zgoda" || e.typ === "pytania") && e.numer === this.zgoda);
     return {
