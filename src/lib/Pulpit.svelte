@@ -5,7 +5,8 @@
   import { t } from "./i18n.svelte";
   import LimityClaude from "./LimityClaude.svelte";
 
-  let filtr = $state<StanSesji | null>(null);
+  // filtr w stanie programu - menu zasobnika otwiera Pulpit od razu z wybranym stanem
+  const filtr = $derived(deck.filtrPulpitu);
   let teraz = $state(Date.now());
 
   $effect(() => {
@@ -31,7 +32,7 @@
     </div>
     <LimityClaude {teraz} />
     {#each KOLEJNOSC_STANOW as st (st)}
-      <button type="button" class="licznik" class:wybrany={filtr === st} title={t("Pokaż tylko: {stan}", { stan: t(st) })} onclick={() => (filtr = filtr === st ? null : st)}>
+      <button type="button" class="licznik" class:wybrany={filtr === st} title={t("Pokaż tylko: {stan}", { stan: t(st) })} onclick={() => (deck.filtrPulpitu = filtr === st ? null : st)}>
         <span class="kropka" style:background={KOLORY_STANU[st]}></span>
         <b>{deck.sesje.filter((s) => s.stan === st).length}</b>
         <span>{t(st)}</span>

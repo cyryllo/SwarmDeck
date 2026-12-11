@@ -266,8 +266,9 @@ zostają nietknięte. Pozostałych agentów program rozpoznaje po ekranie.
 Gdy sesja zaczyna czekać albo kończy pracę, a Ty na nią nie patrzysz, przychodzi **powiadomienie**: co się
 stało, czego dotyczy, zestaw i agent. Na Linuksie kliknięcie otwiera tę sesję.
 
-**Ikona w zasobniku** ma kropkę, gdy coś czeka; ile sesji pracuje, czeka i skończyło, pokazuje pierwsza
-pozycja jej menu (na Windowsie także dymek po najechaniu). Zamknięcie okna (✕) chowa SwarmDeck do zasobnika - agenci
+**Ikona w zasobniku** ma kropkę, gdy coś czeka. Jej menu pokazuje, ile sesji czeka, pracuje, skończyło i jest
+bezczynnych (kolorowe kółka jak na Pulpicie) - klik w stan otwiera Pulpit z samymi sesjami w tym stanie; **Pokaż
+SwarmDeck** wyciąga okno na wierzch (na Windowsie liczby także w dymku po najechaniu). Zamknięcie okna (✕) chowa SwarmDeck do zasobnika - agenci
 pracują dalej (można to wyłączyć w Ustawienia → Ogólne). Program zamykasz przez **Zakończ** w menu ikony;
 jeśli agenci pracują, zapyta, czy na pewno.
 

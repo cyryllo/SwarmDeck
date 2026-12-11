@@ -339,6 +339,8 @@ export const api = {
   powiadom: (id: string, tytul: string, tresc: string) => invoke<void>("powiadom", { id, tytul, tresc }),
   stanZasobnika: (l: { pracuje: number; czeka: number; gotowe: number; bezczynna: number }) => invoke<void>("stan_zasobnika", l),
   naNastepnaCzekajaca: (f: () => void) => listen("nastepna-czekajaca", () => f()),
+  /** klik w stan w menu zasobnika: Pulpit z tym stanem */
+  naPulpitZeStanem: (f: (stan: StanSesji) => void) => listen<StanSesji>("pulpit-ze-stanem", (e) => f(e.payload)),
   naOtworzSesje: (f: (id: string) => void) => listen<{ id: string }>("otworz-sesje", (e) => f(e.payload.id)),
   zmienNazwe: (sciezka: string, nazwa: string) => invoke<string>("zmien_nazwe_pliku", { sciezka, nazwa }),
   doKosza: (sciezka: string) => invoke<void>("plik_do_kosza", { sciezka }),

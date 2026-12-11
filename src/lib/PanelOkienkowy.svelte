@@ -300,6 +300,22 @@
   function krokOtwieralny(e: Extract<Element, { typ: "krok" }>) {
     return !!e.tekst || e.diffy.length > 0;
   }
+
+  /** Tytuł kroku podzielony wokół ścieżki pliku („Read /tmp/a.png” -> ["Read ", "/tmp/a.png", ""]) - ścieżka
+   *  jest linkiem do podglądu; null = ścieżki nie ma w tytule. */
+  function czesciTytulu(e: Extract<Element, { typ: "krok" }>): [string, string, string] | null {
+    if (!e.sciezka) return null;
+    for (const c of [e.sciezka, krotko(e.sciezka)]) {
+      const i = e.tytul.indexOf(c);
+      if (i >= 0) return [e.tytul.slice(0, i), c, e.tytul.slice(i + c.length)];
+    }
+    return null;
+  }
+
+  function otworzZKroku(ev: Event, sciezka: string) {
+    ev.stopPropagation();
+    deck.otworzPlikZTerminala(s.id, sciezka);
+  }
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -332,11 +348,17 @@
         {/if}
       {:else if e.typ === "krok"}
         {@const st = STATUS[e.status] ?? STATUS.pending}
+        {@const cz = czesciTytulu(e)}
         <div class="karta">
-          <button type="button" class="krok" disabled={!krokOtwieralny(e)} title={krokOtwieralny(e) ? t("Klik - pokaż / schowaj szczegóły") : ""} onclick={() => (e.otwarty = !e.otwarty)}>
+          <!-- nie „disabled”: w wyłączonym przycisku nie działałby klik w link ścieżki -->
+          <button type="button" class="krok" class:nieaktywny={!krokOtwieralny(e)} aria-disabled={!krokOtwieralny(e)} title={krokOtwieralny(e) ? t("Klik - pokaż / schowaj szczegóły") : ""} onclick={() => krokOtwieralny(e) && (e.otwarty = !e.otwarty)}>
             <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d={IKONY[e.rodzaj] ?? IKONY.other} /></svg>
-            <span class="tytul">{e.tytul}</span>
-            {#if e.sciezka && !e.tytul.includes(krotko(e.sciezka))}<span class="sciezka">{krotko(e.sciezka)}</span>{/if}
+            <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+            <span class="tytul">{#if cz}{cz[0]}<span class="link-pliku" title={t("Otwórz plik w podglądzie")} onclick={(ev) => otworzZKroku(ev, e.sciezka)}>{cz[1]}</span>{cz[2]}{:else}{e.tytul}{/if}</span>
+            {#if e.sciezka && !cz}
+              <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+              <span class="sciezka link-pliku" title={t("Otwórz plik w podglądzie")} onclick={(ev) => otworzZKroku(ev, e.sciezka)}>{krotko(e.sciezka)}</span>
+            {/if}
             <span class="status {st[1]}" class:pulsuje={e.status === "in_progress"}>{st[0]}</span>
             {#if krokOtwieralny(e)}<span class="strzalka">{e.otwarty ? "▾" : "▸"}</span>{/if}
           </button>
@@ -529,7 +551,9 @@
   .tekst.mysl { color: var(--szary); font-size: 12px; font-style: italic; max-height: 4.8em; overflow: hidden; }
   .karta { border-radius: 8px; border: 1px solid #2c3138; background: var(--tlo); min-width: 0; }
   .krok { width: 100%; display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 4px 10px; border: none; background: transparent; color: #c9cfd6; font-size: 12.5px; text-align: left; cursor: pointer; }
-  .krok:disabled { cursor: default; }
+  .krok.nieaktywny { cursor: default; }
+  .link-pliku { cursor: pointer; text-decoration: underline dotted #6b737d; text-underline-offset: 3px; }
+  .link-pliku:hover { color: var(--akcent-jasny); text-decoration-color: currentColor; }
   .krok svg { flex: none; fill: none; stroke: var(--szary); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .tytul { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sciezka { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-size: 11.5px; color: var(--tekst-2); }

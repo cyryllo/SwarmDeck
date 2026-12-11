@@ -271,8 +271,9 @@ settings stay untouched. The other agents are recognized from the screen.
 When a session starts waiting or finishes and you are not looking at it, you get a **notification**: what
 happened, what it is about, the set and the agent. On Linux, clicking it opens that session.
 
-The **tray icon** gets a dot when something waits; the first item of its menu shows how many sessions are
-working, waiting and done (on Windows also the tooltip on hover). Closing the window (✕) hides SwarmDeck in the tray - the
+The **tray icon** gets a dot when something waits. Its menu shows how many sessions are waiting, working, done and
+idle (colored circles as on the Dashboard) - clicking a state opens the Dashboard with only those sessions; **Show
+SwarmDeck** brings the window to the front (on Windows the numbers are also in the tooltip on hover). Closing the window (✕) hides SwarmDeck in the tray - the
 agents keep working (turn it off in Settings → General). Quit with **Quit** in the tray icon menu; if agents
 are working, SwarmDeck asks first.
 

@@ -236,6 +236,8 @@ class Deck {
   /** Menu sesji pod prawym klikiem (lista, nagłówek panelu, kafelek Pulpitu) i okno edycji sesji. */
   menuSesji = $state<{ x: number; y: number; id: string } | null>(null);
   edycjaSesji = $state<string | null>(null);
+  /** Pulpit: pokazywany tylko ten stan (klik w licznik albo w stan w menu zasobnika). */
+  filtrPulpitu = $state<StanSesji | null>(null);
   /** Wołane, gdy agent skończył turę (pracuje -> gotowe) - baza wiedzy na NAS-ie synchronizuje się wtedy. */
   poTurze: (() => void) | null = null;
   /** Sesje zamykane po to, żeby od razu wystartowały z nowymi ustawieniami (np. inny model). */

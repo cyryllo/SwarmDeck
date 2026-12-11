@@ -67,6 +67,7 @@
       api.naKoniec(({ id, kod }) => deck.zakonczona(id, kod)),
       // zasobnik: „Następna czekająca sesja”; klik w powiadomienie: ta sesja w panelu
       api.naNastepnaCzekajaca(() => deck.nastepnaCzekajaca()),
+      api.naPulpitZeStanem((stan) => ((deck.filtrPulpitu = stan), deck.pokazPulpit())),
       api.naPytanieZakonczenia((zajete) => (pytanieKonca = zajete)),
       api.naOtworzSesje((id) => deck.otworz(id)),
       api.naLimity((l) => (deck.limity = l)),
@@ -244,6 +245,12 @@
               break;
             }
           }, 2500)), 4000);
+          // krok „Read <ścieżka>” - klik w ścieżkę w tytule karty -> podgląd pliku
+          if (start.widok_pokazowy === "okno-krok") setTimeout(() => {
+            const plik = `${katalog}/README.md`;
+            rozmowa(id)?.zdarzenie({ typ: "update", update: { sessionUpdate: "tool_call", toolCallId: "czytaj-readme", title: `Read ${plik}`, kind: "read", status: "completed", locations: [{ path: plik }] } });
+            setTimeout(() => (document.querySelector(".link-pliku") as HTMLElement | null)?.click(), 800);
+          }, 4000);
           // ponowne uruchomienie sesji okienkowej: nowa rozmowa w tym samym panelu + historia wczytana od agenta
           if (start.widok_pokazowy === "okno-restart") setTimeout(() => {
             const x = deck.sesja(id);

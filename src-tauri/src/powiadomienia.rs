@@ -72,3 +72,53 @@ pub fn pokaz(tytul: &str, tresc: &str, przycisk: &str, na_klik: impl FnOnce(Opti
     });
     Ok(())
 }
+
+// ---------- token aktywacji z zasobnika ----------
+
+/// Ostatni token aktywacji, który Plasma dała NASZEJ ikonie w zasobniku, i kiedy.
+static TOKEN_ZASOBNIKA: std::sync::Mutex<Option<(String, std::time::Instant)>> = std::sync::Mutex::new(None);
+
+/// Plasma przed otwarciem menu ikony wywołuje u programu `ProvideXdgActivationToken(token)`, ale appindicator (biblioteka
+/// zasobnika Tauri) tej metody nie zna i token przepada - a sam klik w pozycję menu przychodzi już bez tokenu, więc
+/// „Pokaż SwarmDeck” tylko mrugał na pasku zadań. Podsłuchujemy więc (BecomeMonitor, tylko wywołania tej jednej metody
+/// skierowane do naszego połączenia) i zapamiętujemy token na chwilę - użyje go klik w menu.
+pub fn sluchaj_tokenow_zasobnika() {
+    std::thread::spawn(|| {
+        if let Err(e) = sluchaj() {
+            eprintln!("token zasobnika: {e}");
+        }
+    });
+}
+
+fn sluchaj() -> Result<(), String> {
+    // appindicator rejestruje ikonę na wspólnym połączeniu GLib z sesją - jego nazwa = adresat wywołań Plasmy
+    let nasz = gtk::gio::bus_get_sync(gtk::gio::BusType::Session, gtk::gio::Cancellable::NONE)
+        .map_err(|e| e.to_string())?
+        .unique_name()
+        .ok_or("brak nazwy połączenia")?
+        .to_string();
+    let c = Connection::session().map_err(|e| e.to_string())?;
+    let regula = format!("type='method_call',interface='org.kde.StatusNotifierItem',member='ProvideXdgActivationToken',destination='{nasz}'");
+    c.call_method(Some("org.freedesktop.DBus"), "/org/freedesktop/DBus", Some("org.freedesktop.DBus.Monitoring"), "BecomeMonitor", &(vec![regula], 0u32))
+        .map_err(|e| e.to_string())?;
+    for m in MessageIterator::from(&c) {
+        let Ok(m) = m else { continue };
+        if m.header().member().map(|n| n.as_str()) != Some("ProvideXdgActivationToken") {
+            continue;
+        }
+        if let Ok(token) = m.body().deserialize::<String>() {
+            #[cfg(debug_assertions)]
+            eprintln!("token zasobnika: {token}");
+            if let Ok(mut t) = TOKEN_ZASOBNIKA.lock() {
+                *t = Some((token, std::time::Instant::now()));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Token z ostatniego otwarcia menu (jednorazowy - KWin przyjmuje go raz); starszy niż 2 minuty - już nie.
+pub fn token_zasobnika() -> Option<String> {
+    let (token, kiedy) = TOKEN_ZASOBNIKA.lock().ok()?.take()?;
+    (kiedy.elapsed() < std::time::Duration::from_secs(120)).then_some(token)
+}

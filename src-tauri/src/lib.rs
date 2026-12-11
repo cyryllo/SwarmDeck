@@ -405,22 +405,57 @@ fn pokaz_okno_z_tokenem(app: &AppHandle, token: Option<String>) {
     pokaz_okno(app);
 }
 
-/// Pierwsza (nieklikalna) pozycja menu zasobnika z licznikami stanów - na Linuksie zamiast dymku nad ikoną, którego
-/// appindicator nie obsługuje (tray-icon: set_tooltip nic nie robi, set_title to napis OBOK ikony na panelu).
+/// Okno na wierzch z menu zasobnika: na Linuksie z tokenem aktywacji, który Plasma dała ikonie przy otwieraniu menu.
+fn pokaz_okno_z_zasobnika(app: &AppHandle) {
+    #[cfg(target_os = "linux")]
+    pokaz_okno_z_tokenem(app, powiadomienia::token_zasobnika());
+    #[cfg(not(target_os = "linux"))]
+    pokaz_okno(app);
+}
+
+/// Stany w menu zasobnika (kolejność jak na Pulpicie) z kolorowym kółkiem w kolorze stanu. Kółko jest emoji
+/// w tekście: ikony pozycji (IconMenuItem) nie przechodzą przez appindicator do menu panelu, a ich tekst się wtedy
+/// nie odświeża (sprawdzone przez D-Bus: GetLayout bez icon-data, liczby stały na 0).
+const STANY_ZASOBNIKA: [(&str, &str); 4] = [("czeka", "🟠"), ("pracuje", "🔵"), ("gotowe", "🟢"), ("bezczynna", "⚪")];
+
+fn nazwa_stanu(stan: &str) -> &'static str {
+    match stan {
+        "czeka" => tr("Czeka", "Waiting"),
+        "pracuje" => tr("Pracuje", "Working"),
+        "gotowe" => tr("Gotowe", "Done"),
+        _ => tr("Bezczynna", "Idle"),
+    }
+}
+
+fn pozycja_stanu(stan: &str, n: u32) -> String {
+    let kolko = STANY_ZASOBNIKA.iter().find(|(s, _)| *s == stan).map(|(_, k)| *k).unwrap_or("⚪");
+    format!("{kolko}  {}: {n}", nazwa_stanu(stan))
+}
+
+/// Pozycje menu zasobnika z liczbą sesji w każdym stanie (klik = Pulpit z tym stanem) - na Linuksie zamiast dymku
+/// nad ikoną, którego appindicator nie obsługuje.
 #[derive(Default)]
-struct MenuStanu(Mutex<Option<tauri::menu::MenuItem<tauri::Wry>>>);
+struct MenuStanu(Mutex<Vec<(&'static str, tauri::menu::MenuItem<tauri::Wry>)>>);
 
 fn menu_zasobnika(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
     use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
-    let stan = MenuItem::with_id(app, "stan", tr("Brak sesji", "No sessions"), false, None::<&str>)?;
-    *app.state::<MenuStanu>().0.lock().unwrap() = Some(stan.clone());
-    let pokaz = MenuItem::with_id(app, "pokaz", tr("Pokaż SwarmDeck", "Show SwarmDeck"), true, None::<&str>)?;
-    let nastepna = MenuItem::with_id(app, "nastepna", tr("Następna czekająca sesja", "Next waiting session"), true, None::<&str>)?;
-    let koniec = MenuItem::with_id(app, "koniec", tr("Zakończ", "Quit"), true, None::<&str>)?;
-    Menu::with_items(app, &[&stan, &PredefinedMenuItem::separator(app)?, &pokaz, &nastepna, &PredefinedMenuItem::separator(app)?, &koniec])
+    let menu = Menu::new(app)?;
+    let mut stany = Vec::new();
+    for (stan, _) in STANY_ZASOBNIKA {
+        let p = MenuItem::with_id(app, format!("stan-{stan}"), pozycja_stanu(stan, 0), true, None::<&str>)?;
+        menu.append(&p)?;
+        stany.push((stan, p));
+    }
+    *app.state::<MenuStanu>().0.lock().unwrap() = stany;
+    menu.append(&PredefinedMenuItem::separator(app)?)?;
+    menu.append(&MenuItem::with_id(app, "pokaz", tr("Pokaż SwarmDeck", "Show SwarmDeck"), true, None::<&str>)?)?;
+    menu.append(&PredefinedMenuItem::separator(app)?)?;
+    menu.append(&MenuItem::with_id(app, "koniec", tr("Zakończ", "Quit"), true, None::<&str>)?)?;
+    Ok(menu)
 }
 
-/// Ikona w zasobniku: klik pokazuje okno, menu - następna czekająca sesja; kropka, gdy coś czeka (stan_zasobnika).
+/// Ikona w zasobniku: klik pokazuje okno; menu - liczby sesji w każdym stanie (klik = Pulpit z tym stanem), „Pokaż”,
+/// „Zakończ”; kropka na ikonie, gdy coś czeka (stan_zasobnika).
 fn utworz_zasobnik(app: &AppHandle) -> tauri::Result<()> {
     use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
     let Some(ikona) = app.default_window_icon().cloned() else { return Ok(()) };
@@ -430,12 +465,12 @@ fn utworz_zasobnik(app: &AppHandle) -> tauri::Result<()> {
         .menu(&menu_zasobnika(app)?)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, e| match e.id.as_ref() {
-            "pokaz" => pokaz_okno(app),
-            "nastepna" => {
-                pokaz_okno(app);
-                let _ = app.emit("nastepna-czekajaca", ());
-            }
+            "pokaz" => pokaz_okno_z_zasobnika(app),
             "koniec" => zakoncz_lub_zapytaj(app),
+            id if id.starts_with("stan-") => {
+                pokaz_okno_z_zasobnika(app);
+                let _ = app.emit("pulpit-ze-stanem", &id["stan-".len()..]);
+            }
             _ => {}
         })
         .on_tray_icon_event(|tray, e| {
@@ -495,8 +530,14 @@ fn stan_zasobnika(app: AppHandle, pracuje: u32, czeka: u32, gotowe: u32, bezczyn
     let _ = tray.set_icon(ikona);
     let liczniki = liczniki_stanow(pracuje, czeka, gotowe, bezczynna);
     let _ = tray.set_tooltip(Some(format!("SwarmDeck · {liczniki}")));
-    if let Some(m) = app.state::<MenuStanu>().0.lock().unwrap().as_ref() {
-        let _ = m.set_text(&liczniki);
+    for (stan, p) in app.state::<MenuStanu>().0.lock().unwrap().iter() {
+        let n = match *stan {
+            "czeka" => czeka,
+            "pracuje" => pracuje,
+            "gotowe" => gotowe,
+            _ => bezczynna,
+        };
+        let _ = p.set_text(pozycja_stanu(stan, n));
     }
 }
 
@@ -1712,6 +1753,8 @@ pub fn run() {
             if let Err(e) = utworz_zasobnik(app.handle()) {
                 eprintln!("brak ikony w zasobniku: {e}"); // np. pulpit bez zasobnika - program działa dalej
             }
+            #[cfg(target_os = "linux")]
+            powiadomienia::sluchaj_tokenow_zasobnika();
             // test klikania w powiadomienie (tylko kopia do testów, SWARMDECK_OSOBNO): trzy powiadomienia co 30 s,
             // pierwsze po 20 s - między nimi można przełączyć się na inne okno i kliknąć
             if std::env::var_os("SWARMDECK_OSOBNO").is_some() && std::env::var_os("SWARMDECK_TEST_POWIADOMIEN").is_some() {
