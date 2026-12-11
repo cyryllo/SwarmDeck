@@ -77,6 +77,9 @@ export class Rozmowa {
   /** zużycie kontekstu w tokenach i (jeśli agent podaje) koszt w USD - dymek przy „zostało …%” */
   uzycie = $state<{ uzyte: number; rozmiar: number; koszt: number | null } | null>(null);
   pracuje = $state(false);
+  /** session/prompt w toku. Wiadomość wysłana w trakcie pracy to DRUGIE zapytanie - koniec pierwszego nie jest
+   *  końcem pracy agenta (inaczej: „gotowe”, powiadomienie i brak „Przerwij”, choć agent dalej pracuje). */
+  private wToku = 0;
   startuje = $state(true);
   /** numer prośby o zgodę czekającej na odpowiedź */
   zgoda = $state<number | null>(null);
@@ -101,6 +104,7 @@ export class Rozmowa {
   /** Wiadomość użytkownika - na ekran od razu, zanim agent odpowie. */
   wyslana(tekst: string, pliki: string[], obrazy: string[] = []) {
     this.elementy.push({ typ: "ty", tekst, pliki, obrazy });
+    this.wToku++;
     this.pracuje = true;
     this.naStan("pracuje");
   }
@@ -137,19 +141,26 @@ export class Rozmowa {
         return;
       }
       case "koniec_tury":
-        this.koniecTury(z.stopReason === "cancelled" ? t("Przerwano.") : z.stopReason === "refusal" ? t("Agent odmówił.") : "");
+        if (this.zakonczoneZapytanie()) this.koniecTury(z.stopReason === "cancelled" ? t("Przerwano.") : z.stopReason === "refusal" ? t("Agent odmówił.") : "");
         return;
       case "blad":
         this.info(String(z.tekst ?? ""), "blad");
-        this.koniecTury("");
+        if (this.zakonczoneZapytanie()) this.koniecTury("");
         return;
       case "koniec":
+        this.wToku = 0;
         this.pracuje = false;
         this.zgoda = null;
         this.info(t("Agent zakończył działanie.") + (z.blad ? `\n${z.blad}` : ""), "blad");
         this.naKoniec(String(z.blad ?? ""));
         return;
     }
+  }
+
+  /** Jedno zapytanie skończone; true = to było ostatnie w toku (agent naprawdę skończył). */
+  private zakonczoneZapytanie() {
+    this.wToku = Math.max(0, this.wToku - 1);
+    return this.wToku === 0;
   }
 
   private koniecTury(uwaga: string) {

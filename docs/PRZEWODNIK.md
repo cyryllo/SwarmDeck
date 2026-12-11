@@ -183,6 +183,34 @@ podgląd pływa nad terminalami (Esc zamyka); pinezka przypina go jako kolumnę.
 
 ![Podgląd pliku](img/pl/podglad.png)
 
+## Baza wiedzy (Linux)
+
+Pliki, których zwykle nie ma w gicie, a które pomagają agentom w pracy - `CLAUDE.md`, `NOTATKI.md`, `TODO.md`,
+`AGENTS.md`, `GEMINI.md`, pamięć Claude - mogą leżeć w **jednym folderze dla wszystkich projektów**. W projekcie zostają
+dowiązania (symlinki), więc agenci widzą zwykłe pliki. Gdy ten folder jest w Nextcloudzie albo na NAS-ie, ta sama wiedza
+jest na każdym komputerze.
+
+![Baza wiedzy](img/pl/ustawienia-wiedza.png)
+
+- **Ustawienia → Baza wiedzy**: wybierz, gdzie jest baza. **Folder synchronizowany** (Nextcloud, Syncthing - lokalny
+  folder klienta) albo **zasób na NAS-ie** (zamontowany SMB / NFS). Przy NAS-ie SwarmDeck trzyma lokalną kopię i sam
+  ją synchronizuje (przy starcie, co 5 minut i po turze agenta), więc agenci mają wiedzę także bez dostępu do NAS-a.
+- **Połączenie projektu**: prawy klik na sesji → **Połącz z bazą wiedzy…**. Okno pokazuje, co stanie się z każdym
+  plikiem, zanim cokolwiek przeniesie; pliki śledzone przez gita zostają w repozytorium, a dowiązania trafiają do
+  `.gitignore`. Projekt rozpoznawany jest po adresie repozytorium (`origin`), nie po ścieżce.
+- **Drugi komputer**: sklonuj repozytorium i otwórz w nim sesję - SwarmDeck sam połączy pliki z bazy (pasek u góry,
+  „Cofnij” odłącza). Gdy plik na tym komputerze różni się od bazy, pokaże różnice i zapyta: **Weź z bazy**,
+  **Zachowaj lokalny** albo **Pomiń ten plik**. Odrzucona wersja trafia do `.kosz/` w bazie - nic nie ginie.
+- **Fioletowa książka** w nagłówku sesji = wiedza projektu jest w bazie (dymek: pliki i stan synchronizacji, klik
+  otwiera folder). Bursztynowa = w bazie są kopie konfliktów (np. „conflicted copy” z Nextclouda) - porównasz je
+  i wybierzesz wersję w Ustawieniach. W drzewie plików pliki z bazy mają znaczek **⛓ baza**.
+- **Wspólne instrukcje**: w głównym folderze bazy jest `WSPOLNE.md` - zaznacz Claude Code / Codex / Gemini, a ich
+  globalne instrukcje (`~/.claude/CLAUDE.md` itd.) staną się dowiązaniem do niego. `INDEX.md` to spis projektów
+  (część między znacznikami uzupełnia SwarmDeck, resztę możesz pisać sam).
+- **Odłącz od bazy wiedzy** (menu sesji) zamienia dowiązania z powrotem w zwykłe pliki; baza zostaje bez zmian.
+- Do bazy nie trafiają klucze, `.env` ani `.claude/settings.local.json`. Na Windowsie baza wiedzy jest niedostępna
+  (dowiązania wymagałyby trybu dewelopera).
+
 ## Sesje SSH
 
 W „Nowej sesji” wybierz agenta **SSH (zdalny serwer)**, potem połączenie z listy - zapisane w programie albo
@@ -250,7 +278,7 @@ jeśli agenci pracują, zapyta, czy na pewno.
 Zębatka u góry z prawej. **Ogólne**: język (polski / angielski), minimalizowanie do zasobnika i
 **kopia ustawień** - Eksportuj… / Importuj… zapisuje w jednym pliku szablony, połączenia SSH, agentów, adresy Ollama /
 LiteLLM i resztę ustawień. Klucze API trafiają do kopii tylko po zaznaczeniu „Z kluczami API”; import kopii bez kluczy
-zostawia klucze, które już masz. Pozostałe sekcje: Agenci, Szablony, Połączenia SSH, Internet, O programie, Wesprzyj.
+zostawia klucze, które już masz. Pozostałe sekcje: Agenci, Szablony, Baza wiedzy, Połączenia SSH, Internet, O programie, Wesprzyj.
 
 ![Ustawienia](img/pl/ustawienia.png)
 

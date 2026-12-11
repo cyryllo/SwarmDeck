@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>SwarmDeck - baza wiedzy (makieta)</title>
+<style>
+@font-face { font-family: "Inter"; src: url("../../../public/fonts/Inter-Regular.ttf"); font-weight: 400; }
+@font-face { font-family: "Inter"; src: url("../../../public/fonts/Inter-Medium.ttf"); font-weight: 500; }
+@font-face { font-family: "Inter"; src: url("../../../public/fonts/Inter-SemiBold.ttf"); font-weight: 600; }
+@font-face { font-family: "Inter"; src: url("../../../public/fonts/Inter-Bold.ttf"); font-weight: 700; }
+@font-face { font-family: "JetBrains Mono"; src: url("../../../public/fonts/JetBrainsMono-Regular.ttf"); font-weight: 400; }
+body { margin: 0; background: #111316; font-family: Inter, sans-serif; color: #e8eaed; font-size: 13px; }
+.tytul { width: 1600px; padding: 28px 0 10px 4px; font-size: 18px; font-weight: 600; color: #c9cfd6; box-sizing: border-box; }
+.tytul small { font-weight: 400; color: #8a929c; font-size: 13px; margin-left: 10px; }
+.ekran { width: 1600px; height: 900px; background: #1b1e22; display: flex; flex-direction: column; overflow: hidden; position: relative; }
+.mono { font-family: "JetBrains Mono", monospace; }
+header { height: 48px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-bottom: 1px solid #2c3138; background: #202429; }
+.logo { display: flex; align-items: center; gap: 8px; width: 160px; font-weight: 700; font-size: 14px; }
+.logo i { width: 28px; height: 28px; border-radius: 7px; background: #1d3a4f; display: block; }
+.przycisk { height: 30px; padding: 0 12px; border-radius: 7px; border: 1px solid #3a4048; background: #2c3138; color: #e8eaed; font-size: 12.5px; display: inline-flex; align-items: center; gap: 6px; font-family: inherit; }
+.przycisk.akcent { background: #3daee9; color: #0b1a24; border: none; font-weight: 700; }
+.przycisk.wybrany { border-color: #3daee9; background: #1d3a4f; color: #7cc8f0; }
+.przycisk.maly { height: 26px; font-size: 12px; padding: 0 10px; }
+.licznik { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #f0b453; color: #241a08; font-size: 10.5px; font-weight: 700; display: inline-grid; place-items: center; }
+.srodek { flex: 1; display: flex; min-height: 0; }
+footer { height: 28px; flex: none; border-top: 1px solid #2c3138; display: flex; align-items: center; padding: 0 14px; font-size: 12px; color: #8a929c; }
+footer b { color: #f0b453; font-weight: 400; }
+/* ustawienia */
+.menuUst { width: 200px; border-right: 1px solid #2c3138; background: #1f2227; padding: 14px 10px; box-sizing: border-box; }
+.menuUst h3 { margin: 4px 8px 14px; font-size: 15px; }
+.menuUst div { padding: 8px 10px; border-radius: 6px; color: #c9cfd6; margin-bottom: 2px; }
+.menuUst div.wyb { background: #1d3a4f; color: #7cc8f0; font-weight: 600; }
+.tresc { padding: 24px 28px; flex: 1; overflow: hidden; }
+.tresc h2 { margin: 0 0 6px; font-size: 22px; }
+.opis { color: #8a929c; font-size: 12.5px; line-height: 1.55; max-width: 760px; }
+.etykieta { color: #8a929c; font-size: 12px; margin: 18px 0 6px; }
+.pole { height: 32px; border: 1px solid #3a4048; border-radius: 7px; background: #15181b; display: flex; align-items: center; padding: 0 10px; width: 520px; box-sizing: border-box; font-family: "JetBrains Mono", monospace; font-size: 12.5px; }
+.rzad { display: flex; align-items: center; gap: 8px; }
+.ok { color: #5fd38d; } .uwaga { color: #f0b453; } .szary { color: #8a929c; } .niebieski { color: #7cc8f0; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 13px; border: 1px solid #3a4048; background: #22262b; font-size: 12px; margin: 0 6px 6px 0; }
+.chip.on { border-color: #2f5f7a; background: #1a2d3a; color: #cfe9f8; }
+.chip .x { color: #6b737d; }
+.ptaszek { width: 14px; height: 14px; border-radius: 3px; background: #3daee9; display: inline-grid; place-items: center; color: #0b1a24; font-size: 10px; font-weight: 700; flex: none; }
+.ptaszek.nie { background: transparent; border: 1px solid #555d66; box-sizing: border-box; }
+h4 { margin: 24px 0 6px; font-size: 14px; }
+table { border-collapse: collapse; width: 860px; font-size: 12.5px; }
+td, th { text-align: left; padding: 7px 10px; border-bottom: 1px solid #2a2f35; }
+th { color: #8a929c; font-weight: 500; font-size: 12px; }
+.kropka { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+.ramka { border: 1px solid #353b43; border-radius: 10px; background: #22262b; padding: 12px 14px; }
+.pasekUwagi { border: 1px solid #6b5426; background: #2e2617; color: #f3d39a; border-radius: 8px; padding: 9px 12px; font-size: 12.5px; display: flex; gap: 10px; align-items: center; width: 836px; }
+/* panele */
+.boczny { width: 250px; border-right: 1px solid #2c3138; padding: 12px 10px; box-sizing: border-box; background: #1f2227; font-size: 12.5px; }
+.naglowekSekcji { color: #8a929c; font-size: 11px; letter-spacing: .06em; margin: 4px 6px 8px; }
+.sesja { display: flex; gap: 9px; padding: 6px 8px; border-radius: 6px; margin-bottom: 3px; }
+.sesja .pas { width: 3px; border-radius: 2px; }
+.sesja small { display: block; color: #8a929c; font-size: 11px; }
+.plik { padding: 4px 8px; display: flex; align-items: center; gap: 6px; color: #c9cfd6; }
+.plik .ln { margin-left: auto; color: #b49cf0; font-size: 11px; display: inline-flex; align-items: center; gap: 3px; }
+.siatka { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px; min-width: 0; }
+.panel { border: 1px solid #2c3138; border-radius: 6px; background: #121417; display: flex; flex-direction: column; min-width: 0; position: relative; }
+.panel.akt { border-color: #3daee9; }
+.np { height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border-bottom: 1px solid #2c3138; border-left: 3px solid; border-radius: 6px 6px 0 0; font-size: 12.5px; }
+.np b { font-weight: 600; }
+.stan { margin-left: auto; font-size: 11px; padding: 1px 8px; border-radius: 9px; border: 1px solid; }
+.ik { width: 22px; height: 22px; display: grid; place-items: center; color: #8a929c; border-radius: 5px; }
+.ik.wiedza { color: #b49cf0; background: #2a2340; }
+.term { padding: 12px; font-family: "JetBrains Mono", monospace; font-size: 12.5px; line-height: 1.6; color: #c9cfd6; }
+.menu { position: absolute; background: #262a30; border: 1px solid #3a4048; border-radius: 8px; padding: 5px; box-shadow: 0 10px 30px rgba(0,0,0,.5); width: 270px; font-size: 12.5px; z-index: 5; }
+.menu div { padding: 7px 10px; border-radius: 5px; }
+.menu div.hl { background: #2a2340; color: #d6c8fa; }
+.menu hr { border: none; border-top: 1px solid #353b43; margin: 4px 0; }
+.dymek { position: absolute; background: #2c3138; border: 1px solid #454c55; border-radius: 7px; padding: 8px 10px; font-size: 12px; line-height: 1.5; box-shadow: 0 8px 24px rgba(0,0,0,.5); z-index: 6; }
+/* okna dialogowe */
+.zaslona { position: absolute; inset: 0; background: rgba(10,12,14,.62); display: grid; place-items: center; z-index: 10; }
+.okno { width: 640px; background: #262a30; border: 1px solid #3a4048; border-radius: 12px; box-shadow: 0 20px 60px rgba(0,0,0,.6); padding: 20px 22px; }
+.okno h3 { margin: 0 0 4px; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+.wiersz { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 7px; background: #1f2227; margin-bottom: 5px; font-size: 12.5px; }
+.wiersz .mono { width: 150px; }
+.wiersz .co { color: #8a929c; flex: 1; }
+.stopka { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.pasekInfo { margin: 0 8px; border: 1px solid #4a3d74; background: #221d33; color: #d6c8fa; border-radius: 7px; padding: 8px 12px; display: flex; align-items: center; gap: 10px; font-size: 12.5px; }
+.diff { font-family: "JetBrains Mono", monospace; font-size: 11.5px; background: #15181b; border-radius: 7px; padding: 8px 10px; line-height: 1.6; border: 1px solid #2c3138; }
+.diff .m { color: #f28b82; } .diff .p { color: #5fd38d; }
+</style>
+</head>
+<body>
+<!-- ikona bazy wiedzy (książka) wstawiana jako SVG w miejscach użycia -->
+
+<!-- ================= 1. USTAWIENIA ================= -->
+<div class="tytul">1. Ustawienia → Baza wiedzy <small>jeden folder (Nextcloud), pliki do przenoszenia, wspólne instrukcje, lista projektów</small></div>
+<div class="ekran">
+  <header>
+    <div class="logo"><i></i>SwarmDeck</div>
+    <span class="przycisk">Pulpit <span class="licznik">2</span></span>
+    <span class="przycisk">Panele</span>
+    <div style="flex:1"></div>
+    <span class="przycisk wybrany" style="width:32px;padding:0;justify-content:center">⚙</span>
+    <span class="przycisk akcent">+ Nowa sesja</span>
+  </header>
+  <div class="srodek">
+    <div class="menuUst">
+      <h3>Ustawienia</h3>
+      <div>Ogólne</div><div>Agenci</div><div>Szablony</div><div class="wyb">Baza wiedzy</div><div>Połączenia SSH</div><div>Internet</div><div>O programie</div><div>Wesprzyj</div>
+    </div>
+    <div class="tresc">
+      <h2>Baza wiedzy</h2>
+      <div class="opis">Pliki wiedzy projektów, których nie ma w gicie (instrukcje agentów, notatki, TODO, pamięć Claude), leżą w jednym folderze,
+        a w projekcie zostają dowiązania. Folder w Nextcloudzie = ta sama wiedza na każdym komputerze. Projekt rozpoznawany po adresie repozytorium.</div>
+
+      <div class="etykieta">Gdzie jest baza</div>
+      <div class="rzad" style="gap:0;width:fit-content;padding:3px;border:1px solid #2c3138;border-radius:8px;background:#15181b">
+        <span style="padding:5px 12px;border-radius:5px;background:#1d3a4f;color:#7cc8f0">Folder synchronizowany <span class="szary" style="font-size:11.5px">(Nextcloud, Syncthing)</span></span>
+        <span style="padding:5px 12px;border-radius:5px;color:#c9cfd6">Zasób na NAS-ie <span class="szary" style="font-size:11.5px">(SMB / NFS)</span></span>
+      </div>
+      <div class="opis" style="font-size:12px;margin-top:6px">Folder synchronizowany: pliki są na dysku, w projekcie dowiązania. NAS: SwarmDeck trzyma lokalną kopię i sam ją synchronizuje,
+        gdy NAS jest dostępny - agenci mają wiedzę także poza domem.</div>
+      <div class="etykieta">Folder bazy</div>
+      <div class="rzad"><div class="pole">~/Nextcloud/BazaWiedzy</div><span class="przycisk">Wybierz…</span>
+        <span class="ok" style="margin-left:6px">✔ 7 projektów · INDEX.md · WSPOLNE.md</span></div>
+
+      <div class="etykieta">Pliki przenoszone do bazy <span class="szary">(gdy są w projekcie)</span></div>
+      <div style="width:860px">
+        <span class="chip on">CLAUDE.md <span class="x">×</span></span><span class="chip on">NOTATKI.md <span class="x">×</span></span><span class="chip on">TODO.md <span class="x">×</span></span><span class="chip on">AGENTS.md <span class="x">×</span></span><span class="chip on">GEMINI.md <span class="x">×</span></span><span class="chip on">Pamięć Claude <span class="x">×</span></span><span class="chip" style="border-style:dashed;color:#8a929c">+ dodaj plik lub wzorzec</span>
+      </div>
+      <div class="opis" style="font-size:12px">Nigdy: klucze, <span class="mono">.env</span>, <span class="mono">.claude/settings.local.json</span> (zależne od komputera).</div>
+
+      <h4>Wspólne instrukcje (WSPOLNE.md)</h4>
+      <div class="rzad" style="margin:6px 0"><span class="ptaszek">✓</span> Claude Code - <span class="mono szary">~/.claude/CLAUDE.md</span> <span class="szary">→ WSPOLNE.md</span></div>
+      <div class="rzad" style="margin:6px 0"><span class="ptaszek">✓</span> Codex - <span class="mono szary">~/.codex/AGENTS.md</span> <span class="szary">→ WSPOLNE.md</span></div>
+      <div class="rzad" style="margin:6px 0"><span class="ptaszek nie"></span> Gemini - <span class="mono szary">~/.gemini/GEMINI.md</span></div>
+      <div class="rzad" style="margin-top:10px"><span class="przycisk maly">Edytuj WSPOLNE.md</span><span class="przycisk maly">Otwórz INDEX.md</span><span class="przycisk maly">Otwórz folder</span></div>
+
+      <h4>Projekty w bazie</h4>
+      <table>
+        <tr><th>Projekt</th><th>Repozytorium</th><th>Pliki</th><th>Na tym komputerze</th><th></th></tr>
+        <tr><td><b>SwarmDeck</b></td><td class="mono szary">cyryllo/SwarmDeck</td><td>4</td><td class="ok">✔ połączony · ~/Projekty/SwarmDeck</td><td></td></tr>
+        <tr><td><b>LamaDeck</b></td><td class="mono szary">cyryllo/Ollama-manager</td><td>3</td><td class="ok">✔ połączony · ~/Projekty/Ollama-manager</td><td></td></tr>
+        <tr><td><b>apt-selfhost</b></td><td class="mono szary">cyryllo/apt-selfhost</td><td>2</td><td class="uwaga">● niepołączony - jest CLAUDE.md lokalnie</td><td><span class="przycisk maly">Połącz…</span></td></tr>
+        <tr><td><b>ArchFlow</b></td><td class="mono szary">cyryllo/archflow</td><td>3</td><td class="szary">brak projektu na tym komputerze</td><td></td></tr>
+      </table>
+      <div style="height:12px"></div>
+      <div class="pasekUwagi"><span>⚠</span><span><b>Konflikt Nextclouda:</b> <span class="mono">LamaDeck/NOTATKI (conflicted copy 2026-12-11).md</span> - oba komputery zmieniły plik naraz.</span><span style="margin-left:auto" class="przycisk maly">Porównaj…</span></div>
+    </div>
+  </div>
+  <footer>Ctrl+Tab - następna czekająca · Ctrl+Shift+D - Pulpit</footer>
+</div>
+
+<!-- ================= 1b. NAS ================= -->
+<div class="tytul">1b. Wariant: zasób na NAS-ie <small>lokalna kopia + synchronizacja przez SwarmDeck; działa też bez dostępu do NAS-a</small></div>
+<div class="ekran" style="height:560px">
+  <header>
+    <div class="logo"><i></i>SwarmDeck</div>
+    <span class="przycisk">Pulpit</span><span class="przycisk">Panele</span>
+    <div style="flex:1"></div>
+    <span class="przycisk wybrany" style="width:32px;padding:0;justify-content:center">⚙</span>
+    <span class="przycisk akcent">+ Nowa sesja</span>
+  </header>
+  <div class="srodek">
+    <div class="menuUst">
+      <h3>Ustawienia</h3>
+      <div>Ogólne</div><div>Agenci</div><div>Szablony</div><div class="wyb">Baza wiedzy</div><div>Połączenia SSH</div>
+    </div>
+    <div class="tresc">
+      <h2>Baza wiedzy</h2>
+      <div class="etykieta">Gdzie jest baza</div>
+      <div class="rzad" style="gap:0;width:fit-content;padding:3px;border:1px solid #2c3138;border-radius:8px;background:#15181b">
+        <span style="padding:5px 12px;border-radius:5px;color:#c9cfd6">Folder synchronizowany <span class="szary" style="font-size:11.5px">(Nextcloud, Syncthing)</span></span>
+        <span style="padding:5px 12px;border-radius:5px;background:#1d3a4f;color:#7cc8f0">Zasób na NAS-ie <span class="szary" style="font-size:11.5px">(SMB / NFS)</span></span>
+      </div>
+      <div class="etykieta">Folder na NAS-ie <span class="szary">(zamontowany: /mnt, /media albo zasób otwarty w Dolphinie)</span></div>
+      <div class="rzad"><div class="pole">/mnt/nas/dom/BazaWiedzy</div><span class="przycisk">Wybierz…</span></div>
+      <div class="etykieta">Lokalna kopia</div>
+      <div class="rzad"><div class="pole szary">~/.local/share/swarmdeck/baza-wiedzy</div></div>
+      <div style="height:14px"></div>
+      <div class="ramka" style="width:836px">
+        <div class="rzad"><span class="kropka" style="background:#f0b453"></span><b>NAS niedostępny</b><span class="szary">- pracujesz na lokalnej kopii · ostatnia synchronizacja dziś 14:02</span>
+          <span class="przycisk maly" style="margin-left:auto">Synchronizuj teraz</span></div>
+        <div class="opis" style="font-size:12px;margin-top:6px">2 pliki zmienione od tamtej pory (SwarmDeck/NOTATKI.md, LamaDeck/TODO.md) - wyślę je, gdy NAS wróci.
+          Synchronizacja: przy starcie, co 5 min i po zakończeniu tury agenta. Gdy oba komputery zmienią ten sam plik - pytanie jak na ekranie 4.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 2. PANELE ================= -->
+<div class="tytul">2. Panele: znaczek w nagłówku, pliki z bazy w drzewie, menu sesji <small>fioletowy = wiedza w bazie</small></div>
+<div class="ekran">
+  <header>
+    <div class="logo"><i></i>SwarmDeck</div>
+    <span class="przycisk">Pulpit <span class="licznik">1</span></span>
+    <span class="przycisk wybrany">Panele</span>
+    <div style="flex:1"></div>
+    <span class="przycisk" style="width:32px;padding:0;justify-content:center">⚙</span>
+    <span class="przycisk akcent">+ Nowa sesja</span>
+  </header>
+  <div class="srodek">
+    <div class="boczny">
+      <div class="naglowekSekcji">SESJE W ZESTAWIE</div>
+      <div class="sesja" style="background:#1d3a4f"><span class="pas" style="background:#b06ee8"></span><div>SwarmDeck · baza wiedzy<small>pracuje · na panelu</small></div></div>
+      <div class="sesja"><span class="pas" style="background:#3ad6b0"></span><div>apt-selfhost<small>gotowe · na panelu</small></div></div>
+      <div style="border-top:1px solid #2c3138;margin:12px 4px"></div>
+      <div class="naglowekSekcji">PLIKI ~/Projekty/SwarmDeck</div>
+      <div class="plik">▸ docs</div><div class="plik">▸ src</div><div class="plik">▸ src-tauri</div>
+      <div class="plik">.gitignore</div>
+      <div class="plik">CLAUDE.md <span class="ln" title="w bazie wiedzy">⛓ baza</span></div>
+      <div class="plik">NOTATKI.md <span class="ln">⛓ baza</span></div>
+      <div class="plik">TODO.md <span class="ln">⛓ baza</span></div>
+      <div class="plik">package.json</div><div class="plik">README.md</div>
+    </div>
+    <div class="siatka">
+      <div class="panel akt">
+        <div class="np" style="border-left-color:#b06ee8;background:linear-gradient(90deg,#2b2236,#121417 60%)">
+          <span class="kropka" style="background:#3daee9"></span><b>SwarmDeck · baza wiedzy</b><span class="mono szary" style="font-size:11px">main</span>
+          <span class="ik wiedza" style="margin-left:6px">
+            <svg viewBox="0 0 24 24" width="14" height="14" style="fill:none;stroke:currentColor;stroke-width:2"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/><path d="M8 7h7"/></svg></span>
+          <span class="stan" style="color:#7cc8f0;border-color:#2f5f7a">pracuje</span>
+          <span class="ik">⌕</span><span class="ik">▭</span><span class="ik">⊡</span><span class="ik">✕</span>
+        </div>
+        <div class="term">&gt; Dopisz do NOTATKI.md decyzję o bazie wiedzy.<br><span class="szary">● Czytam NOTATKI.md</span><br><span class="szary">● Edytuję NOTATKI.md (+1)</span><br>Pracuję... (4s · esc to interrupt)</div>
+        <div class="dymek" style="left:230px;top:38px;width:300px">
+          <b>Wiedza w bazie</b> - <span class="mono">BazaWiedzy/SwarmDeck</span><br>
+          <span class="szary">CLAUDE.md, NOTATKI.md, TODO.md, pamięć Claude</span><br>
+          <span class="ok">✔ zsynchronizowane</span> <span class="szary">· klik: otwórz folder</span>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="np" style="border-left-color:#3ad6b0;background:linear-gradient(90deg,#183330,#121417 60%)">
+          <span class="kropka" style="background:#5fd38d"></span><b>apt-selfhost</b><span class="mono szary" style="font-size:11px">main</span>
+          <span class="stan" style="color:#5fd38d;border-color:#2c5a3e">gotowe</span>
+          <span class="ik">⌕</span><span class="ik">▭</span><span class="ik">⊡</span><span class="ik">✕</span>
+        </div>
+        <div class="term">&gt; Sprawdź podpis repozytorium.<br><span class="szary">● Czytam build-repo.sh</span><br><span class="ok">● Gotowe.</span><br><br>&gt; ▏</div>
+        <div class="menu" style="left:150px;top:30px">
+          <div>Edytuj sesję…</div><div>Otwórz jako jedną sesję</div><div>Ta sama rozmowa w oknie</div>
+          <hr>
+          <div class="hl">⛓ Połącz z bazą wiedzy…</div>
+          <hr>
+          <div>← Przesuń w lewo</div><div>Uruchom ponownie</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <footer><b>Czeka: -</b></footer>
+</div>
+
+<!-- ================= 3. POŁĄCZ ================= -->
+<div class="tytul">3. „Połącz z bazą wiedzy…” <small>pokazuje dokładnie, co się stanie, zanim cokolwiek przeniesie</small></div>
+<div class="ekran">
+  <header>
+    <div class="logo"><i></i>SwarmDeck</div>
+    <span class="przycisk">Pulpit</span><span class="przycisk wybrany">Panele</span>
+    <div style="flex:1"></div><span class="przycisk akcent">+ Nowa sesja</span>
+  </header>
+  <div class="srodek"><div class="siatka" style="opacity:.5"><div class="panel"></div><div class="panel"></div></div></div>
+  <footer></footer>
+  <div class="zaslona">
+    <div class="okno">
+      <h3><span class="ik wiedza"><svg viewBox="0 0 24 24" width="14" height="14" style="fill:none;stroke:currentColor;stroke-width:2"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/><path d="M8 7h7"/></svg></span>Połącz z bazą wiedzy - apt-selfhost</h3>
+      <div class="opis" style="margin-bottom:14px">Repozytorium <span class="mono">cyryllo/apt-selfhost</span> → folder <span class="mono">BazaWiedzy/apt-selfhost</span></div>
+      <div class="etykieta" style="margin-top:0">Nazwa w bazie</div>
+      <div class="pole" style="width:100%;margin-bottom:14px">apt-selfhost</div>
+      <div class="wiersz"><span class="ptaszek">✓</span><span class="mono">CLAUDE.md</span><span class="co">przeniosę do bazy, tu zostanie dowiązanie</span><span class="ok">w .gitignore ✔</span></div>
+      <div class="wiersz"><span class="ptaszek">✓</span><span class="mono">INSTRUKCJA.md</span><span class="co">przeniosę do bazy</span><span class="uwaga">dopiszę do .gitignore</span></div>
+      <div class="wiersz"><span class="ptaszek">✓</span><span class="mono">Pamięć Claude</span><span class="co">3 pliki z ~/.claude/projects/…</span><span class="ok">poza repo</span></div>
+      <div class="wiersz" style="opacity:.55"><span class="ptaszek nie"></span><span class="mono">NOTATKI.md</span><span class="co">nie ma w projekcie - utworzę pusty w bazie</span></div>
+      <div class="wiersz" style="opacity:.55"><span class="ptaszek nie"></span><span class="mono">AGENTS.md</span><span class="co">jest w gicie - zostaje w repozytorium</span><span class="szary">pominięty</span></div>
+      <div class="opis" style="margin-top:12px;font-size:12px">Wpis w <span class="mono">INDEX.md</span> dodam sam. Odłączenie przywraca zwykłe pliki w projekcie.</div>
+      <div class="stopka"><span class="przycisk">Anuluj</span><span class="przycisk akcent">Połącz</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 4. NOWY KOMPUTER ================= -->
+<div class="tytul">4. Drugi komputer <small>sklonowane repo + sesja = dowiązania tworzą się same; gdy lokalny plik jest inny - pytanie</small></div>
+<div class="ekran">
+  <header>
+    <div class="logo"><i></i>SwarmDeck</div>
+    <span class="przycisk">Pulpit</span><span class="przycisk wybrany">Panele</span>
+    <div style="flex:1"></div><span class="przycisk akcent">+ Nowa sesja</span>
+  </header>
+  <div class="srodek" style="flex-direction:column;padding-top:8px">
+    <div class="pasekInfo">⛓ <span><b>SwarmDeck</b> jest w bazie wiedzy - połączono CLAUDE.md, NOTATKI.md, TODO.md i pamięć Claude.</span><span class="szary" style="margin-left:auto">Cofnij · ✕</span></div>
+    <div class="siatka" style="opacity:.5"><div class="panel"></div><div class="panel"></div></div>
+  </div>
+  <footer></footer>
+  <div class="zaslona" style="background:rgba(10,12,14,.45)">
+    <div class="okno" style="width:700px">
+      <h3>Inny CLAUDE.md na tym komputerze</h3>
+      <div class="opis" style="margin-bottom:12px">Projekt <b>LamaDeck</b> ma lokalny <span class="mono">CLAUDE.md</span>, który różni się od wersji w bazie (zmieniony 2026-12-09, w bazie 2026-12-11).</div>
+      <div class="diff">
+        <div class="szary">@@ Do zrobienia @@</div>
+        <div class="m">- Wydanie 0.9.3 do sprawdzenia</div>
+        <div class="p">+ Wydanie 0.9.4 opublikowane (deb.cyryllo.pl)</div>
+        <div class="p">+ Czat w przeglądarce: pamięć projektu AGENTS.md</div>
+      </div>
+      <div class="stopka" style="justify-content:space-between">
+        <span class="przycisk">Pomiń ten plik</span>
+        <span style="display:flex;gap:8px"><span class="przycisk">Zachowaj lokalny</span><span class="przycisk akcent">Weź z bazy</span></span>
+      </div>
+      <div class="opis" style="font-size:11.5px;margin-top:10px">Odrzucona wersja trafia do <span class="mono">BazaWiedzy/.kosz/</span> - nic nie ginie.</div>
+    </div>
+  </div>
+</div>
+<div style="height:30px"></div>
+</body>
+</html>

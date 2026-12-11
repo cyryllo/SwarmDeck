@@ -20,6 +20,8 @@ która **pracuje**, która **czeka** na Ciebie, która jest **gotowa**, a która
 - **Lokalne modele** (Ollama, LiteLLM) z wbudowanym czatem, który korzysta z plików, terminala w piaskownicy
   i internetu.
 - **Sesje SSH** z zapisanej listy - hasła nigdy nie są zapisywane.
+- **Baza wiedzy** (Linux) - `CLAUDE.md`, notatki, TODO i pamięć Claude w jednym folderze (Nextcloud, NAS), w projektach
+  dowiązania: ta sama wiedza na każdym komputerze.
 - **Pliki i podgląd** - kto zmienił który plik, edytor kodu, zmiany, powłoka pod każdym agentem.
 - Kopia ustawień (eksport / import), polski i angielski; Linux i Windows.
 

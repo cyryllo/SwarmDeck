@@ -188,6 +188,34 @@ the preview floats over the terminals (Esc closes); the pin docks it as a column
 
 ![File preview](img/en/podglad.png)
 
+## Knowledge base (Linux)
+
+Files that usually stay out of git but help agents work - `CLAUDE.md`, `NOTATKI.md`, `TODO.md`, `AGENTS.md`,
+`GEMINI.md`, Claude memory - can live in **one folder for all projects**. The project keeps links (symlinks), so agents
+see ordinary files. Put that folder in Nextcloud or on a NAS and the same knowledge is on every computer.
+
+![Knowledge base](img/en/ustawienia-wiedza.png)
+
+- **Settings → Knowledge base**: choose where the base is. A **synced folder** (Nextcloud, Syncthing - the client's
+  local folder) or a **NAS share** (mounted SMB / NFS). With a NAS, SwarmDeck keeps a local copy and syncs it itself (at
+  start, every 5 minutes and after an agent's turn), so agents have their knowledge even without the NAS.
+- **Connecting a project**: right-click a session → **Connect to knowledge base…**. The window shows what will happen
+  to every file before anything is moved; files tracked by git stay in the repository, and the links are added to
+  `.gitignore`. Projects are recognised by their repository address (`origin`), not by their path.
+- **Another computer**: clone the repository and open a session in it - SwarmDeck connects the files from the base by
+  itself (a bar at the top, "Undo" disconnects). When a file on this computer differs from the base, it shows the
+  differences and asks: **Take from the base**, **Keep local** or **Skip this file**. The rejected version goes to
+  `.kosz/` in the base - nothing is lost.
+- **A purple book** in the session header = the project's knowledge is in the base (tooltip: files and sync state,
+  click opens the folder). Amber = the base has conflict copies (e.g. a Nextcloud "conflicted copy") - compare them and
+  pick a version in Settings. In the file tree, files from the base are marked **⛓ base**.
+- **Shared instructions**: the base's main folder has `WSPOLNE.md` - check Claude Code / Codex / Gemini and their
+  global instructions (`~/.claude/CLAUDE.md` etc.) become a link to it. `INDEX.md` lists the projects (SwarmDeck keeps
+  the part between the markers up to date, the rest is yours).
+- **Disconnect from knowledge base** (session menu) turns the links back into regular files; the base stays unchanged.
+- Keys, `.env` and `.claude/settings.local.json` never go to the base. The knowledge base is not available on Windows
+  (links there would need Developer Mode).
+
 ## SSH sessions
 
 In "New session" choose the **SSH (remote server)** agent, then a connection from the list - saved in the app
@@ -256,7 +284,7 @@ The gear at the top right. **General**: language (Polish / English), minimizing 
 **settings backup** - Export… / Import… keeps templates, SSH connections, agents, Ollama / LiteLLM addresses and the
 rest of the settings in one file. API keys go into the backup only with "Include API keys" checked; importing a
 backup without keys keeps the keys you already have. Other
-sections: Agents, Templates, SSH connections, Internet, About, Support.
+sections: Agents, Templates, Knowledge base, SSH connections, Internet, About, Support.
 
 ![Settings](img/en/ustawienia.png)
 

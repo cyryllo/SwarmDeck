@@ -49,7 +49,7 @@ export function siatka(k: string): { kol: number; wier: number } {
 }
 
 export type Widok = "panele" | "pulpit" | "sesja" | "ustawienia";
-export type SekcjaUstawien = "ogolne" | "agenci" | "szablony" | "ssh" | "internet" | "o-programie" | "wesprzyj";
+export type SekcjaUstawien = "ogolne" | "agenci" | "szablony" | "wiedza" | "ssh" | "internet" | "o-programie" | "wesprzyj";
 
 /** Czy wersja b jest nowsza od a (liczby po kolei; dopiski typu „-beta” pomijane). */
 export function nowszaWersja(a: string | null | undefined, b: string | null | undefined) {
@@ -236,6 +236,8 @@ class Deck {
   /** Menu sesji pod prawym klikiem (lista, nagłówek panelu, kafelek Pulpitu) i okno edycji sesji. */
   menuSesji = $state<{ x: number; y: number; id: string } | null>(null);
   edycjaSesji = $state<string | null>(null);
+  /** Wołane, gdy agent skończył turę (pracuje -> gotowe) - baza wiedzy na NAS-ie synchronizuje się wtedy. */
+  poTurze: (() => void) | null = null;
   /** Sesje zamykane po to, żeby od razu wystartowały z nowymi ustawieniami (np. inny model). */
   private restartPo = new Set<string>();
   /** Sesje przełączane okno <-> terminal: koniec starego procesu nie oznacza ich jako zakończonych. */
@@ -693,6 +695,7 @@ class Deck {
       const kontekst = { zestaw: this.zestaw(s.zestaw)?.nazwa ?? "", agent: s.ssh ? `${agent} · ${s.ssh.adres}` : agent };
       powiadom(s, kontekst, this.widoczna(id));
     }
+    if (stan === "gotowe" && poprzedni === "pracuje") this.poTurze?.();
   }
 
   pokazMenuSesji(e: MouseEvent, id: string) {

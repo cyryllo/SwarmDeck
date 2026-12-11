@@ -16,6 +16,9 @@ pub struct Wpis {
     pub nazwa: String,
     pub sciezka: String,
     pub katalog: bool,
+    /// dowiązanie do bazy wiedzy (znaczek w drzewie plików)
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub baza: bool,
 }
 
 /// Jeden poziom katalogu: najpierw katalogi, potem pliki, alfabetycznie. Bez .git i plików z .gitignore.
@@ -34,6 +37,7 @@ pub fn lista(katalog: &Path) -> Result<Vec<Wpis>, String> {
             nazwa: e.file_name().to_string_lossy().into_owned(),
             sciezka: e.path().to_string_lossy().into_owned(),
             katalog: e.file_type().is_some_and(|t| t.is_dir()),
+            baza: false,
         })
         .collect();
     wynik.sort_by(|a, b| b.katalog.cmp(&a.katalog).then_with(|| a.nazwa.to_lowercase().cmp(&b.nazwa.to_lowercase())));

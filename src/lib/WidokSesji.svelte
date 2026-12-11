@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ZnakWiedzy from "./ZnakWiedzy.svelte";
   // Jedna sesja na cały ekran, bez podziału (z Pulpitu albo przycisku w panelu). Pasek z innymi sesjami jest w nagłówku
   // okna. Po lewej pliki projektu, klik w plik = podgląd jako kolumna po prawej (obok terminala, nie nad nim);
   // „Terminal” = lokalna powłoka w katalogu projektu na dole (działa dalej po schowaniu).
@@ -33,6 +34,7 @@
       <span class="kropka" class:pulsuje={s.stan === "pracuje"} style:background={KOLORY_STANU[s.stan]}></span>
       <b>{s.nazwa}</b>
       <span class="meta">{miejsceSesji(s)}{p?.galaz ? ` · ${p.galaz}` : ""} · {s.model ?? t(profil?.nazwa ?? s.profil)}</span>
+      {#if !s.ssh}<ZnakWiedzy katalog={s.katalog} />{/if}
       <span class="odstep"></span>
       <button
         type="button"

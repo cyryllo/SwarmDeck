@@ -1,7 +1,9 @@
 <script lang="ts">
   // Menu sesji pod prawym klikiem: na liście sesji, w nagłówku panelu i na kafelku Pulpitu.
+  import { api } from "./api";
   import { deck } from "./deck.svelte";
   import { t } from "./i18n.svelte";
+  import { wiedza } from "./wiedza.svelte";
 
   const menu = $derived(deck.menuSesji);
   const s = $derived(menu ? deck.sesja(menu.id) : undefined);
@@ -23,6 +25,16 @@
     {#if deck.czyMozePrzelaczyc(s.id)}
       <button type="button" role="menuitem" onclick={() => (deck.przelaczWidok(s.id), zamknij())}>{s.okno ? t("Ta sama rozmowa w terminalu") : t("Ta sama rozmowa w oknie")}</button>
     {/if}
+    {#if wiedza.dostepna && !s.ssh}
+      <div class="kreska"></div>
+      <button type="button" role="menuitem" class="fiolet" onclick={() => (wiedza.wlaczona ? (wiedza.oknoPolaczenia = s.katalog) : deck.pokazUstawienia("wiedza"), zamknij())}>
+        <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z" /><path d="M4 21V5" /><path d="M8 7h7" /></svg>{t("Połącz z bazą wiedzy…")}
+      </button>
+      {#if wiedza.stany[s.katalog]?.pliki.length}
+        <button type="button" role="menuitem" title={t("Pliki wrócą do projektu jako zwykłe pliki (kopie z bazy); baza zostaje bez zmian")} onclick={() => (api.wiedzaOdlacz(s.katalog).then(() => wiedza.odswiez(s.katalog)).catch((e) => (deck.komunikat = String(e))), zamknij())}>{t("Odłącz od bazy wiedzy")}</button>
+      {/if}
+      <div class="kreska"></div>
+    {/if}
     {#if miejsce >= 0 && deck.widok === "panele" && s.zestaw === deck.zestawId}
       <button type="button" role="menuitem" disabled={miejsce === 0} onclick={() => (deck.zamienPanele(miejsce, miejsce - 1), zamknij())}>← {t("Przesuń w lewo")}</button>
       <button type="button" role="menuitem" disabled={miejsce >= deck.liczbaPaneli - 1} onclick={() => (deck.zamienPanele(miejsce, miejsce + 1), zamknij())}>{t("Przesuń w prawo")} →</button>
@@ -40,4 +52,7 @@
   button { display: flex; align-items: center; min-height: 30px; padding: 0 10px; border: none; border-radius: 6px; background: transparent; color: var(--tekst); font-size: 12.5px; text-align: left; cursor: pointer; }
   button:hover:not(:disabled) { background: #ffffff10; }
   button:disabled { color: var(--szary-2); cursor: default; }
+  .kreska { height: 1px; background: #353b43; margin: 2px 4px; }
+  .fiolet { gap: 8px; color: #d6c8fa; }
+  .fiolet svg { fill: none; stroke: #b49cf0; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 </style>

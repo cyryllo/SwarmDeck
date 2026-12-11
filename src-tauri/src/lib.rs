@@ -13,6 +13,7 @@ mod profil;
 mod ssh;
 mod stan;
 mod terminal;
+mod wiedza;
 mod zrodla;
 
 
@@ -706,9 +707,10 @@ struct Start {
 #[tauri::command]
 fn start(app: AppHandle) -> Start {
     let dom = app.path().home_dir().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
-    Start { katalog_domowy: dom, tryb_pokazowy: tryb_pokazowy(), widok_pokazowy: std::env::var("SWARMDECK_DEMO_WIDOK").ok().filter(|_| tryb_pokazowy()),
+    Start { katalog_domowy: dom, tryb_pokazowy: tryb_pokazowy(), // kopia do testów (SWARMDECK_OSOBNO) też może otworzyć widok, np. ustawienia:wiedza - zrzuty z prawdziwymi danymi
+        widok_pokazowy: std::env::var("SWARMDECK_DEMO_WIDOK").ok().filter(|_| tryb_pokazowy() || std::env::var_os("SWARMDECK_OSOBNO").is_some()),
         katalog_pokazowy: std::env::var("SWARMDECK_DEMO_KATALOG").ok().filter(|_| tryb_pokazowy()),
-        jezyk_pokazowy: std::env::var("SWARMDECK_DEMO_JEZYK").ok().filter(|_| tryb_pokazowy()),
+        jezyk_pokazowy: std::env::var("SWARMDECK_DEMO_JEZYK").ok().filter(|_| tryb_pokazowy() || std::env::var_os("SWARMDECK_OSOBNO").is_some()),
     }
 }
 
@@ -1336,8 +1338,199 @@ fn zapisz_szablony(app: AppHandle, szablony: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn lista_plikow(katalog: String) -> Result<Vec<pliki::Wpis>, String> {
-    pliki::lista(Path::new(&katalog))
+fn lista_plikow(app: AppHandle, katalog: String) -> Result<Vec<pliki::Wpis>, String> {
+    let mut lista = pliki::lista(Path::new(&katalog))?;
+    // baza wiedzy: dowiązania do bazy oznaczone; pliki wiedzy są zwykle w .gitignore (lista ich nie pokazuje) -
+    // dokładamy je, żeby dało się je otworzyć z drzewa
+    if let Some(baza) = wiedza::baza(&wczytaj_wiedze(&app), &miejsca_wiedzy(&app)) {
+        let kat = Path::new(&katalog).canonicalize().unwrap_or_else(|_| PathBuf::from(&katalog));
+        for w in lista.iter_mut() {
+            w.baza = wiedza::w_bazie(Path::new(&w.sciezka), &baza);
+        }
+        let mut dodane = false;
+        for e in std::fs::read_dir(&kat).into_iter().flatten().flatten() {
+            let sciezka = e.path();
+            let s = sciezka.to_string_lossy().into_owned();
+            if wiedza::w_bazie(&sciezka, &baza) && !lista.iter().any(|w| w.sciezka == s) {
+                lista.push(pliki::Wpis { nazwa: e.file_name().to_string_lossy().into_owned(), katalog: sciezka.is_dir(), sciezka: s, baza: true });
+                dodane = true;
+            }
+        }
+        if dodane {
+            lista.sort_by(|a, b| b.katalog.cmp(&a.katalog).then_with(|| a.nazwa.to_lowercase().cmp(&b.nazwa.to_lowercase())));
+        }
+    }
+    Ok(lista)
+}
+
+// ---------- baza wiedzy (wiedza.rs) ----------
+
+fn plik_wiedzy(app: &AppHandle) -> Option<PathBuf> {
+    app.path().app_config_dir().ok().map(|k| k.join("wiedza.json"))
+}
+
+fn wczytaj_wiedze(app: &AppHandle) -> wiedza::Ustawienia {
+    plik_wiedzy(app).and_then(|p| std::fs::read_to_string(p).ok()).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+}
+
+fn zapisz_wiedze(app: &AppHandle, u: &wiedza::Ustawienia) -> Result<(), String> {
+    let plik = plik_wiedzy(app).ok_or("?")?;
+    if let Some(k) = plik.parent() {
+        std::fs::create_dir_all(k).map_err(|e| e.to_string())?;
+    }
+    std::fs::write(plik, serde_json::to_string_pretty(u).map_err(|e| e.to_string())?).map_err(|e| e.to_string())
+}
+
+fn miejsca_wiedzy(app: &AppHandle) -> wiedza::Miejsca {
+    wiedza::Miejsca::z_systemu(app.path().home_dir().unwrap_or_default(), app.path().app_data_dir().unwrap_or_default())
+}
+
+#[derive(Serialize)]
+struct UstawieniaWiedzy {
+    ustawienia: wiedza::Ustawienia,
+    /// tylko Linux (dowiązania)
+    dostepna: bool,
+    /// folder, na który wskazują dowiązania (NAS: lokalna kopia)
+    baza: Option<String>,
+    /// globalne instrukcje agentów, które są teraz dowiązaniem do WSPOLNE.md
+    wspolne_polaczone: Vec<String>,
+    synchronizacja: Option<wiedza::StanSynchronizacji>,
+    /// katalog domowy - ścieżki pokazywane jako ~/...
+    dom: String,
+}
+
+#[tauri::command]
+fn wiedza_ustawienia(app: AppHandle) -> UstawieniaWiedzy {
+    let u = wczytaj_wiedze(&app);
+    let m = miejsca_wiedzy(&app);
+    UstawieniaWiedzy {
+        baza: wiedza::baza(&u, &m).map(|b| b.to_string_lossy().into_owned()),
+        wspolne_polaczone: wiedza::wspolne_polaczone(&u, &m),
+        synchronizacja: wiedza::ostatnia_synchronizacja(),
+        dostepna: wiedza::dostepna() && !tryb_pokazowy(),
+        dom: m.dom.to_string_lossy().into_owned(),
+        ustawienia: u,
+    }
+}
+
+/// Zapis ustawień: nowa baza dostaje INDEX.md / WSPOLNE.md, wspólne instrukcje agentów są (od)łączane,
+/// NAS - od razu synchronizacja. Zwraca uwagi do pokazania (np. „~/.claude/CLAUDE.md → WSPOLNE.md”).
+#[tauri::command]
+async fn wiedza_zapisz(app: AppHandle, ustawienia: wiedza::Ustawienia) -> Result<Vec<String>, String> {
+    zapisz_wiedze(&app, &ustawienia)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let m = miejsca_wiedzy(&app);
+        if ustawienia.tryb == "nas" && !ustawienia.folder.trim().is_empty() {
+            let s = wiedza::synchronizuj(&ustawienia, &m);
+            let _ = app.emit("wiedza-synchronizacja", &s);
+        }
+        if let Some(b) = wiedza::baza(&ustawienia, &m) {
+            if ustawienia.tryb != "nas" || Path::new(&b).exists() {
+                wiedza::przygotuj(&b).map_err(|e| e.to_string())?;
+            }
+        }
+        wiedza::ustaw_wspolne(&ustawienia, &m)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn wiedza_stan(app: AppHandle, katalog: String) -> wiedza::StanProjektu {
+    if !wiedza::dostepna() || tryb_pokazowy() {
+        return Default::default();
+    }
+    wiedza::stan(&wczytaj_wiedze(&app), &miejsca_wiedzy(&app), Path::new(&katalog))
+}
+
+#[tauri::command]
+async fn wiedza_plan(app: AppHandle, katalog: String, nazwa: Option<String>) -> Result<wiedza::Plan, String> {
+    tauri::async_runtime::spawn_blocking(move || wiedza::plan(&wczytaj_wiedze(&app), &miejsca_wiedzy(&app), Path::new(&katalog), nazwa.as_deref()))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+fn synchronizuj_wiedze_w_tle(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let u = wczytaj_wiedze(&app);
+        if u.tryb == "nas" && !u.folder.trim().is_empty() {
+            let s = wiedza::synchronizuj(&u, &miejsca_wiedzy(&app));
+            let _ = app.emit("wiedza-synchronizacja", &s);
+        }
+    });
+}
+
+#[tauri::command]
+async fn wiedza_polacz(app: AppHandle, katalog: String, nazwa: Option<String>, pliki: Vec<String>, decyzje: std::collections::HashMap<String, String>) -> Result<wiedza::WynikLaczenia, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut u = wczytaj_wiedze(&app);
+        let w = wiedza::polacz(&u, &miejsca_wiedzy(&app), Path::new(&katalog), nazwa.as_deref(), &pliki, &decyzje)?;
+        let przed = u.pominiete.len();
+        wiedza::nie_pomijaj(&mut u, Path::new(&katalog));
+        if u.pominiete.len() != przed {
+            zapisz_wiedze(&app, &u)?;
+        }
+        synchronizuj_wiedze_w_tle(&app);
+        Ok(w)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn wiedza_odlacz(app: AppHandle, katalog: String) -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut u = wczytaj_wiedze(&app);
+        let w = wiedza::odlacz(&u, &miejsca_wiedzy(&app), Path::new(&katalog))?;
+        wiedza::pomin(&mut u, Path::new(&katalog), None); // bez tego połączyłby się zaraz sam
+        zapisz_wiedze(&app, &u)?;
+        Ok(w)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// „Pomiń” w pytaniu o połączenie: cały projekt albo jeden plik - na tym komputerze nie pytamy więcej.
+#[tauri::command]
+fn wiedza_pomin(app: AppHandle, katalog: String, plik: Option<String>) -> Result<(), String> {
+    let mut u = wczytaj_wiedze(&app);
+    wiedza::pomin(&mut u, Path::new(&katalog), plik.as_deref());
+    zapisz_wiedze(&app, &u)
+}
+
+#[tauri::command]
+async fn wiedza_projekty(app: AppHandle, katalogi: Vec<String>) -> Vec<wiedza::ProjektBazy> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut wszystkie = katalogi;
+        wszystkie.extend(ostatnie_katalogi(app.clone()));
+        wiedza::projekty(&wczytaj_wiedze(&app), &miejsca_wiedzy(&app), &wszystkie)
+    })
+    .await
+    .unwrap_or_default()
+}
+
+#[tauri::command]
+fn wiedza_konflikty(app: AppHandle) -> Vec<wiedza::Konflikt> {
+    wiedza::konflikty(&wczytaj_wiedze(&app), &miejsca_wiedzy(&app))
+}
+
+#[tauri::command]
+fn wiedza_rozwiaz(app: AppHandle, kopia: String, zachowaj: String) -> Result<(), String> {
+    wiedza::rozwiaz(&wczytaj_wiedze(&app), &miejsca_wiedzy(&app), &kopia, &zachowaj)?;
+    synchronizuj_wiedze_w_tle(&app);
+    Ok(())
+}
+
+#[tauri::command]
+async fn wiedza_synchronizuj(app: AppHandle) -> wiedza::StanSynchronizacji {
+    tauri::async_runtime::spawn_blocking(move || {
+        let s = wiedza::synchronizuj(&wczytaj_wiedze(&app), &miejsca_wiedzy(&app));
+        let _ = app.emit("wiedza-synchronizacja", &s);
+        s
+    })
+    .await
+    .unwrap_or_default()
 }
 
 #[tauri::command]
@@ -1503,6 +1696,19 @@ pub fn run() {
             let _ = sciezka_startowa(); // policz PATH od razu, nie przy pierwszej sesji
             DO_ZASOBNIKA.store(wczytaj_program(app.handle()).do_zasobnika, std::sync::atomic::Ordering::Relaxed);
             obserwuj_stany(app.handle().clone());
+            // baza wiedzy na NAS-ie: synchronizacja przy starcie i co 5 minut (plus po turach agentów - z interfejsu)
+            if wiedza::dostepna() && !tryb_pokazowy() {
+                let app = app.handle().clone();
+                std::thread::spawn(move || loop {
+                    std::thread::sleep(std::time::Duration::from_secs(5));
+                    let u = wczytaj_wiedze(&app);
+                    if u.tryb == "nas" && !u.folder.trim().is_empty() {
+                        let s = wiedza::synchronizuj(&u, &miejsca_wiedzy(&app));
+                        let _ = app.emit("wiedza-synchronizacja", &s);
+                    }
+                    std::thread::sleep(std::time::Duration::from_secs(295));
+                });
+            }
             if let Err(e) = utworz_zasobnik(app.handle()) {
                 eprintln!("brak ikony w zasobniku: {e}"); // np. pulpit bez zasobnika - program działa dalej
             }
@@ -1520,7 +1726,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![zakoncz_program, ustawienia_programu, zapisz_ustawienia_programu, agenci_stan, najnowsze_wersje, najnowsze_wydanie, akcja_agenta, ustawienia_agentow, zapisz_ustawienia_agentow, stan_zasobnika, powiadom, zmien_nazwe_pliku, plik_do_kosza, ustaw_dostep, piaskownica, ustawienia_internetu, zapisz_ustawienia_internetu, sprawdz_wyszukiwarke, lista_plikow, czytaj_plik, zapisz_plik, czas_pliku, czy_plik, czy_katalog, acp_start, acp_wyslij, acp_przerwij, acp_zgoda, acp_pytania, acp_tryb, acp_opcja, obraz_base64, pliki_projektu, limity, eksportuj_ustawienia, importuj_ustawienia, zmiany_pliku, zmienione_pliki, ustaw_jezyk, wczytaj_stan, zapisz_stan, wczytaj_szablony, zapisz_szablony, profile, start, zrodla, modele, ostatnie_katalogi, polaczenia_ssh, zapisz_polaczenia_ssh, podsumowanie, uruchom_sesje, pisz, zmien_rozmiar, zamknij_sesje, oznacz_widziana])
+        .invoke_handler(tauri::generate_handler![zakoncz_program, ustawienia_programu, zapisz_ustawienia_programu, agenci_stan, najnowsze_wersje, najnowsze_wydanie, akcja_agenta, ustawienia_agentow, zapisz_ustawienia_agentow, stan_zasobnika, powiadom, zmien_nazwe_pliku, plik_do_kosza, ustaw_dostep, piaskownica, ustawienia_internetu, zapisz_ustawienia_internetu, sprawdz_wyszukiwarke, lista_plikow, wiedza_ustawienia, wiedza_zapisz, wiedza_stan, wiedza_plan, wiedza_polacz, wiedza_odlacz, wiedza_pomin, wiedza_projekty, wiedza_konflikty, wiedza_rozwiaz, wiedza_synchronizuj, czytaj_plik, zapisz_plik, czas_pliku, czy_plik, czy_katalog, acp_start, acp_wyslij, acp_przerwij, acp_zgoda, acp_pytania, acp_tryb, acp_opcja, obraz_base64, pliki_projektu, limity, eksportuj_ustawienia, importuj_ustawienia, zmiany_pliku, zmienione_pliki, ustaw_jezyk, wczytaj_stan, zapisz_stan, wczytaj_szablony, zapisz_szablony, profile, start, zrodla, modele, ostatnie_katalogi, polaczenia_ssh, zapisz_polaczenia_ssh, podsumowanie, uruchom_sesje, pisz, zmien_rozmiar, zamknij_sesje, oznacz_widziana])
         .on_window_event(|okno, zdarzenie| {
             // ✕ chowa okno do zasobnika (jeśli włączone i zasobnik jest) - agenci pracują dalej
             if let tauri::WindowEvent::CloseRequested { api, .. } = zdarzenie {

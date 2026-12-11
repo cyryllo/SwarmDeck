@@ -112,6 +112,89 @@ export interface WpisPliku {
   nazwa: string;
   sciezka: string;
   katalog: boolean;
+  /** dowiązanie do bazy wiedzy */
+  baza?: boolean;
+}
+
+// ---- baza wiedzy (src-tauri/src/wiedza.rs) ----
+export interface UstawieniaBazy {
+  tryb: "folder" | "nas";
+  folder: string;
+  pliki: string[];
+  pamiec: boolean;
+  wspolne: string[];
+  pominiete: string[];
+}
+
+export interface StanSynchronizacji {
+  nas: boolean;
+  dostepny: boolean;
+  czas: number;
+  oczekujace: string[];
+  wyslane: number;
+  pobrane: number;
+  konflikty: string[];
+  blad: string | null;
+}
+
+export interface UstawieniaWiedzy {
+  ustawienia: UstawieniaBazy;
+  dostepna: boolean;
+  baza: string | null;
+  wspolne_polaczone: string[];
+  synchronizacja: StanSynchronizacji | null;
+  dom: string;
+}
+
+export interface StanWiedzy {
+  korzen: string;
+  nazwa: string | null;
+  folder: string | null;
+  pliki: string[];
+  do_polaczenia: boolean;
+  konflikty: number;
+}
+
+export type CoZPlikiem = "polaczony" | "przenies" | "dowiaz" | "takie_same" | "rozne" | "scal" | "w_gicie" | "brak" | "zajety";
+
+export interface PozycjaPlanu {
+  plik: string;
+  co: CoZPlikiem;
+  gitignore: boolean;
+  pominiety: boolean;
+  ile: number;
+  lokalna: string;
+  w_bazie: string;
+}
+
+export interface PlanWiedzy {
+  korzen: string;
+  repo: string | null;
+  nazwa: string;
+  w_bazie: boolean;
+  folder: string;
+  pominiety: boolean;
+  pozycje: PozycjaPlanu[];
+}
+
+export interface WynikLaczenia {
+  polaczone: string[];
+  odlozone: string[];
+  bledy: string[];
+}
+
+export interface ProjektBazy {
+  nazwa: string;
+  repo: string;
+  pliki: number;
+  lokalnie: string | null;
+  polaczone: number;
+}
+
+export interface KonfliktWiedzy {
+  kopia: string;
+  oryginal: string;
+  nazwa: string;
 }
 
 export interface Plik {
@@ -221,6 +304,19 @@ export const api = {
   zapiszUstawieniaInternetu: (ustawienia: UstawieniaInternetu) => invoke<void>("zapisz_ustawienia_internetu", { ustawienia }),
   sprawdzWyszukiwarke: (ustawienia: UstawieniaInternetu) => invoke<string>("sprawdz_wyszukiwarke", { ustawienia }),
   listaPlikow: (katalog: string) => invoke<WpisPliku[]>("lista_plikow", { katalog }),
+  wiedzaUstawienia: () => invoke<UstawieniaWiedzy>("wiedza_ustawienia"),
+  wiedzaZapisz: (ustawienia: UstawieniaBazy) => invoke<string[]>("wiedza_zapisz", { ustawienia }),
+  wiedzaStan: (katalog: string) => invoke<StanWiedzy>("wiedza_stan", { katalog }),
+  wiedzaPlan: (katalog: string, nazwa: string | null = null) => invoke<PlanWiedzy>("wiedza_plan", { katalog, nazwa }),
+  wiedzaPolacz: (katalog: string, nazwa: string | null, pliki: string[], decyzje: Record<string, "baza" | "lokalny"> = {}) =>
+    invoke<WynikLaczenia>("wiedza_polacz", { katalog, nazwa, pliki, decyzje }),
+  wiedzaOdlacz: (katalog: string) => invoke<string[]>("wiedza_odlacz", { katalog }),
+  wiedzaPomin: (katalog: string, plik: string | null) => invoke<void>("wiedza_pomin", { katalog, plik }),
+  wiedzaProjekty: (katalogi: string[]) => invoke<ProjektBazy[]>("wiedza_projekty", { katalogi }),
+  wiedzaKonflikty: () => invoke<KonfliktWiedzy[]>("wiedza_konflikty"),
+  wiedzaRozwiaz: (kopia: string, zachowaj: "obecny" | "kopia") => invoke<void>("wiedza_rozwiaz", { kopia, zachowaj }),
+  wiedzaSynchronizuj: () => invoke<StanSynchronizacji>("wiedza_synchronizuj"),
+  naSynchronizacjeWiedzy: (f: (s: StanSynchronizacji) => void) => listen<StanSynchronizacji>("wiedza-synchronizacja", (e) => f(e.payload)),
   czytajPlik: (sciezka: string) => invoke<Plik>("czytaj_plik", { sciezka }),
   zapiszPlik: (sciezka: string, tekst: string) => invoke<number>("zapisz_plik", { sciezka, tekst }),
   naPytanieZakonczenia: (f: (zajete: string[]) => void) => listen<{ zajete: string[] }>("pytanie-zakonczenia", (e) => f(e.payload.zajete)),

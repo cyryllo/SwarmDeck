@@ -154,6 +154,7 @@
     >
       <span class="strzalka">{w.katalog ? (rozwiniete.has(w.sciezka) ? "▾" : "▸") : ""}</span>
       <span class="nazwa" class:katalog={w.katalog}>{w.nazwa}</span>
+      {#if w.baza}<span class="baza" title={t("W bazie wiedzy (dowiązanie)")}>⛓ {t("baza")}</span>{/if}
       {#if a.konflikt}<span class="konflikt">!</span>{/if}
       {#each a.kolory as kolor (kolor)}<span class="kropka" style:background={kolor}></span>{/each}
     </button>
@@ -226,5 +227,6 @@
   .menu .usun { color: #f47c84; }
   .menu .usun:hover { background: #3a1d21; color: #f47c84; }
   .menu .kreska { height: 1px; background: var(--ramka); margin: 4px 2px; }
+  .baza { flex: none; color: #b49cf0; font-size: 10.5px; white-space: nowrap; }
   .konflikt { width: 14px; height: 14px; border-radius: 7px; background: var(--bursztyn); color: #241a08; font-size: 10px; font-weight: 800; display: grid; place-items: center; flex: none; }
 </style>

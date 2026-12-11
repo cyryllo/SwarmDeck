@@ -3,6 +3,7 @@
   import TerminalDolny from "./TerminalDolny.svelte";
   import Szukaj from "./Szukaj.svelte";
   import PanelOkienkowy from "./PanelOkienkowy.svelte";
+  import ZnakWiedzy from "./ZnakWiedzy.svelte";
   import { wepnij } from "./terminale";
   import { t } from "./i18n.svelte";
 
@@ -107,6 +108,7 @@
         <span class="katalog ssh" title={`ssh ${miejsceSesji(s)}`}>{miejsceSesji(s)}</span>
       {:else}
         <span class="katalog" title={s.katalog}>{galaz ?? miejsceSesji(s)}</span>
+        <ZnakWiedzy katalog={s.katalog} />
       {/if}
       <span class="odstep"></span>
       <span class="stan" style:color={KOLORY_STANU[s.stan]} style:border-color={KOLORY_STANU[s.stan] + "55"}>

@@ -19,6 +19,8 @@ color and shows at a glance which one is **working**, **waiting** for you, **don
 - **Any agent** - install and update agents from the app, without a terminal or sudo.
 - **Local models** (Ollama, LiteLLM) with a built-in chat that can use files, a sandboxed terminal and the web.
 - **SSH sessions** from a saved list - passwords are never stored.
+- **Knowledge base** (Linux) - `CLAUDE.md`, notes, TODO and Claude memory in one folder (Nextcloud, NAS), linked into
+  your projects: the same knowledge on every computer.
 - **Files and preview** - who changed which file, a code editor, diffs, a shell under every agent.
 - Settings backup (export / import) and Polish or English; Linux and Windows.
 

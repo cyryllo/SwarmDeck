@@ -10,6 +10,8 @@
   import logo from "../../packaging/ikona.svg";
   import PolaczeniaSsh from "./PolaczeniaSsh.svelte";
   import SzablonyUstawienia from "./SzablonyUstawienia.svelte";
+  import BazaWiedzyUstawienia from "./BazaWiedzyUstawienia.svelte";
+  import { wiedza } from "./wiedza.svelte";
   import { deck, type SekcjaUstawien } from "./deck.svelte";
   import { i18n, JEZYKI, t, ustawJezyk, type Jezyk } from "./i18n.svelte";
   import { api, type UstawieniaInternetu } from "./api";
@@ -21,6 +23,7 @@
     { k: "ogolne", nazwa: "Ogólne" },
     { k: "agenci", nazwa: "Agenci" },
     { k: "szablony", nazwa: "Szablony" },
+    { k: "wiedza", nazwa: "Baza wiedzy" },
     { k: "ssh", nazwa: "Połączenia SSH" },
     { k: "internet", nazwa: "Internet" },
     { k: "o-programie", nazwa: "O programie" },
@@ -60,7 +63,7 @@
   let wynikKopii = $state("");
 
   const CZESCI_KOPII: Record<string, () => string> = {
-    program: () => t("ustawienia programu"), agenci: () => t("agenci"), szablony: () => t("szablony"), ssh: () => t("połączenia SSH"),
+    program: () => t("ustawienia programu"), agenci: () => t("agenci"), wiedza: () => t("baza wiedzy"), szablony: () => t("szablony"), ssh: () => t("połączenia SSH"),
     zrodla: () => t("adresy Ollama / LiteLLM"), internet: () => t("internet"), katalogi: () => t("ostatnie katalogi"),
   };
 
@@ -102,7 +105,7 @@
 <div class="ustawienia">
     <nav aria-label={t("Ustawienia")}>
       <h2>{t("Ustawienia")}</h2>
-      {#each SEKCJE as s (s.k)}
+      {#each SEKCJE.filter((s) => s.k !== "wiedza" || wiedza.dostepna) as s (s.k)}
         <button type="button" class:wybrana={sekcja === s.k} onclick={() => (deck.sekcjaUstawien = s.k)}>
           {t(s.nazwa)}
           {#if s.k === "agenci" && deck.aktualizacje}<span class="licznik" title={t("Dostępne aktualizacje")}>{deck.aktualizacje}</span>{/if}
@@ -116,6 +119,8 @@
       <SzablonyUstawienia />
     {:else if sekcja === "ssh"}
       <PolaczeniaSsh />
+    {:else if sekcja === "wiedza"}
+      <BazaWiedzyUstawienia />
     {:else}
     <div class="tresc">
       {#if sekcja === "ogolne"}

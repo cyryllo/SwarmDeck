@@ -19,6 +19,9 @@
   import DrzewoPlikow from "./lib/DrzewoPlikow.svelte";
   import Podglad from "./lib/Podglad.svelte";
   import Podzialy from "./lib/Podzialy.svelte";
+  import OknoWiedzy from "./lib/OknoWiedzy.svelte";
+  import PytanieWiedzy from "./lib/PytanieWiedzy.svelte";
+  import { wiedza } from "./lib/wiedza.svelte";
 
   let katalogDomowy = $state("");
   let siatkaEl: HTMLElement | undefined = $state();
@@ -48,12 +51,19 @@
     return /^https?:\/\//.test(b) ? b : `http://${b}`;
   };
 
+  // baza wiedzy: każda lokalna sesja raz sprawdzana - projekt z bazy łączy się sam (drugi komputer)
+  $effect(() => {
+    if (!wiedza.wlaczona || !moznaZapisywac) return;
+    for (const s of deck.sesje) if (!s.ssh && s.katalog) wiedza.sprawdz(s.katalog);
+  });
+
   const czekajace = $derived(deck.czekajace);
   const sesjeZestawu = $derived(deck.sesjeZestawu(deck.zestawId));
 
   onMount(() => {
     const odpiecia: Promise<() => void>[] = [
       api.naStan(({ id, stan }) => deck.ustawStan(id, stan)),
+      api.naSynchronizacjeWiedzy((s) => (wiedza.synchronizacja = s)),
       api.naKoniec(({ id, kod }) => deck.zakonczona(id, kod)),
       // zasobnik: „Następna czekająca sesja”; klik w powiadomienie: ta sesja w panelu
       api.naNastepnaCzekajaca(() => deck.nastepnaCzekajaca()),
@@ -68,6 +78,9 @@
     ];
     // Ostatnie linie ekranu, polecenie i gałąź git - dla Pulpitu, widoku sesji i nagłówków paneli.
     const odswiezanie = setInterval(() => deck.odswiezPodsumowania(), 1500);
+    // stan bazy wiedzy (znaczek w nagłówku, konflikty) - rzadko, to tylko kilka odczytów dowiązań
+    const odswiezanieWiedzy = setInterval(() => wiedza.odswiezWszystkie(deck.sesje.filter((s) => !s.ssh).map((s) => s.katalog)), 30_000);
+    deck.poTurze = () => wiedza.poTurze();
     // kto zmienił które pliki (kropki w drzewie) - rzadziej, bo to `git status` w każdym projekcie
     const odswiezaniePlikow = setInterval(() => deck.odswiezZmienionePliki(), 3000);
     (async () => {
@@ -80,6 +93,7 @@
         zsynchronizujJezyk();
       }
       deck.profile = await api.profile();
+      wiedza.wczytaj();
       deck.wczytajSzablony();
       api.limity().then((l) => (deck.limity = l)).catch(() => {});
       deck.odswiezAgentow(true); // w tle: wersje agentów i najnowsze z sieci (licznik aktualizacji)
@@ -149,6 +163,7 @@
         }, 500);
       }, 4000);
       // edycja sesji i menu sesji (zrzuty) / zamiana paneli miejscami
+      if (start.widok_pokazowy === "wiedza-polacz") setTimeout(() => (wiedza.oknoPolaczenia = deck.sesje[deck.sesje.length - 1]?.katalog ?? null), 4000);
       if (start.widok_pokazowy === "edycja") setTimeout(() => (deck.edycjaSesji = deck.sesje[0].id), 3000);
       if (start.widok_pokazowy === "menu-sesji") setTimeout(() => (deck.menuSesji = { x: 980, y: 115, id: deck.sesje[0].id }), 3000);
       if (start.widok_pokazowy === "zamiana") setTimeout(() => deck.zamienPanele(0, 1), 3000);
@@ -260,6 +275,7 @@
     })();
     return () => {
       clearInterval(odswiezanie);
+      clearInterval(odswiezanieWiedzy);
       clearInterval(odswiezaniePlikow);
       odpiecia.forEach((p) => p.then((f) => f()));
     };
@@ -374,6 +390,14 @@
     <button type="button" class="nowa" title={t("Nowa sesja (Ctrl+Shift+N)")} onclick={() => (deck.oknoNowej = true)}>{t("+ Nowa sesja")}</button>
   </header>
 
+  {#if wiedza.pasek}
+    <div class="pasek-wiedzy">
+      <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z" /><path d="M4 21V5" /><path d="M8 7h7" /></svg>
+      <span>{wiedza.pasek.tekst}</span>
+      <button type="button" title={t("Odłącz - pliki wrócą do projektu jako zwykłe pliki")} onclick={() => wiedza.cofnij()}>{t("Cofnij")}</button>
+      <button type="button" aria-label={t("Zamknij")} onclick={() => (wiedza.pasek = null)}>✕</button>
+    </div>
+  {/if}
   {#if deck.widok === "panele"}
     <Zestawy />
     <div class="srodek">
@@ -457,6 +481,12 @@
 {/if}
 
 <MenuSesji />
+{#if wiedza.oknoPolaczenia}
+  {#key wiedza.oknoPolaczenia}<OknoWiedzy katalog={wiedza.oknoPolaczenia} />{/key}
+{/if}
+{#if wiedza.pytania.length}
+  {#key wiedza.pytania[0]}<PytanieWiedzy p={wiedza.pytania[0]} />{/key}
+{/if}
 <MenuTerminala />
 {#if deck.edycjaSesji}
   <EdycjaSesji />
@@ -605,4 +635,9 @@
     overflow: hidden;
   }
   footer .czeka { color: var(--bursztyn); overflow: hidden; text-overflow: ellipsis; }
+  .pasek-wiedzy { flex: none; display: flex; align-items: center; gap: 10px; margin: 6px 14px 0; padding: 6px 8px 6px 12px; border-radius: 7px; border: 1px solid #4a3d74; background: #221d33; color: #d6c8fa; font-size: 12.5px; }
+  .pasek-wiedzy svg { fill: none; stroke: #b49cf0; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .pasek-wiedzy span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pasek-wiedzy button { height: 24px; padding: 0 8px; border: none; border-radius: 5px; background: transparent; color: var(--szary); font-size: 12px; cursor: pointer; }
+  .pasek-wiedzy button:hover { background: #ffffff10; color: var(--tekst); }
 </style>

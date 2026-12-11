@@ -16,6 +16,7 @@ pub const CZESCI: &[(&str, &str)] = &[
     ("zrodla", "zrodla.json"),
     ("internet", "internet.json"),
     ("katalogi", "katalogi.json"),
+    ("wiedza", "wiedza.json"),
 ];
 
 /// Pliki, w których bywają klucze - zapis tylko dla właściciela (0600).
