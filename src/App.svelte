@@ -207,6 +207,14 @@
               deck.pokazPulpit();
             }, 2000);
           }, 4000);
+          // blok kodu w odpowiedzi + klik „Kopiuj” (zrzut: „Skopiowano ✓”)
+          if (start.widok_pokazowy === "okno-kopiuj") setTimeout(() => {
+            deck.odpowiedz(id, true);
+            setTimeout(() => {
+              rozmowa(id)?.zdarzenie({ typ: "update", update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "\n\nOpis wydania:\n\n```\n## Sklep 1.2.0\n\nKody rabatowe w koszyku.\n```\n" } } });
+              setTimeout(() => (document.querySelector("[data-kopiuj]") as HTMLElement | null)?.click(), 500);
+            }, 2000);
+          }, 4000);
           // klik w nazwę pliku w odpowiedzi agenta (zwykły tekst) -> podgląd pliku
           if (start.widok_pokazowy === "okno-klik") setTimeout(() => (deck.odpowiedz(id, true), setTimeout(() => {
             const chodzik = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);

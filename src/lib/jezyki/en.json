@@ -468,5 +468,8 @@
   "ta sama rozmowa w drugim widoku": "the same conversation in the other view",
   "Wszystkie sesje naraz - najpierw czekające.": "All sessions at once - waiting ones first.",
   "Limity planu Claude (Pro / Max) - wspólne dla wszystkich sesji Claude.": "Claude plan limits (Pro / Max) - shared by all Claude sessions.",
-  "brak danych": "no data"
+  "brak danych": "no data",
+  "Kopiuj do schowka": "Copy to clipboard",
+  "Skopiowano ✓": "Copied ✓",
+  "Kopiuj całą odpowiedź (Markdown)": "Copy the whole answer (Markdown)"
 }

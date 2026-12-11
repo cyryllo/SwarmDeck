@@ -155,6 +155,8 @@ z agentami mówiącymi ACP (Agent Client Protocol): Claude Code, Codex i Gemini 
 - Zrzut ekranu wklejasz **Ctrl+V**, plik obrazu dodaje **+ obraz**.
 - Na dole: **Model**, **Myślenie**, **Tryb** (kiedy agent pyta o zgodę), pod „⋯” reszta ustawień agenta; po prawej
   **ile zostało kontekstu** rozmowy (w dymku tokeny i szacowany koszt); **Przerwij** (albo Esc).
+- Blok kodu w odpowiedzi ma przycisk **Kopiuj**; całą odpowiedź (Markdown) skopiujesz ikoną, która pojawia się
+  po najechaniu.
 - **Lupa** szuka w rozmowie. Prawy klik na sesji → **Ta sama rozmowa w terminalu** przenosi
   rozmowę do zwykłego terminala - i z powrotem do okna.
 

@@ -9,6 +9,7 @@
   import Pytania from "./Pytania.svelte";
   import { zarejestrujRozmowe } from "./szukajOkno";
   import { sciezkaWLinii } from "./terminale";
+  import { writeText } from "@tauri-apps/plugin-clipboard-manager";
   import { open } from "@tauri-apps/plugin-dialog";
   import type { OpcjaAcp } from "./api";
   import { api } from "./api";
@@ -169,7 +170,24 @@
   function md(tekst: string) {
     const html = DOMPurify.sanitize(marked.parse(tekst, { async: false, breaks: true, gfm: true }) as string);
     // `ścieżka/do/pliku` w kodzie - wygląda na plik: klikalna (otwiera podgląd, jeśli plik istnieje)
-    return html.replace(/<code>([^<]{1,300})<\/code>/g, (cale, w) => (sciezkaWLinii(w, 0) === w.replace(/(:\d+)+$/, "") ? `<code class="plik">${w}</code>` : cale));
+    return html
+      .replace(/<code>([^<]{1,300})<\/code>/g, (cale, w) => (sciezkaWLinii(w, 0) === w.replace(/(:\d+)+$/, "") ? `<code class="plik">${w}</code>` : cale))
+      // blok kodu (polecenie, opis wydania...) - przycisk „Kopiuj” w rogu
+      .replace(/<pre>/g, `<div class="blok"><button type="button" class="kopiuj-blok" data-kopiuj title="${t("Kopiuj do schowka")}">${t("Kopiuj")}</button><pre>`)
+      .replace(/<\/pre>/g, "</pre></div>");
+  }
+
+  /** Do schowka + krótkie „Skopiowano ✓” na przycisku. */
+  async function kopiuj(tekst: string, przycisk: HTMLElement) {
+    await writeText(tekst).catch(() => {});
+    // innerHTML - przycisk przy odpowiedzi ma ikonę (svg), nie tekst
+    const byl = przycisk.innerHTML;
+    przycisk.textContent = t("Skopiowano ✓");
+    przycisk.classList.add("skopiowano");
+    setTimeout(() => {
+      przycisk.innerHTML = byl;
+      przycisk.classList.remove("skopiowano");
+    }, 1500);
   }
 
   /** Słowo pod kliknięciem w tekście rozmowy: tekst węzła i pozycja (WebKitGTK: caretRangeFromPoint). */
@@ -186,6 +204,13 @@
 
   // linki w odpowiedziach: WWW - przeglądarka, ścieżka pliku - podgląd SwarmDecka (nigdy nawigacja okna programu)
   function klikLinku(e: MouseEvent) {
+    // „Kopiuj” przy bloku kodu: treść bloku bez przycisku
+    const przycisk = (e.target as HTMLElement).closest<HTMLElement>("[data-kopiuj]");
+    if (przycisk) {
+      const blok = przycisk.parentElement?.querySelector("pre");
+      if (blok) kopiuj(blok.textContent ?? "", przycisk);
+      return;
+    }
     const a = (e.target as HTMLElement).closest("a");
     if (!a) {
       // ścieżka pliku w treści (zwykły tekst albo `kod`) - jak klik w ścieżkę w terminalu: podgląd SwarmDecka;
@@ -296,7 +321,14 @@
       {:else if e.typ === "tekst"}
         {#if e.tekst.trim()}
           {#if e.mysl}<div class="tekst mysl">{e.tekst.trim()}</div>
-          {:else}<div class="tekst md">{@html md(e.tekst.trim())}</div>{/if}
+          {:else}
+            <div class="wiadomosc">
+              <div class="tekst md">{@html md(e.tekst.trim())}</div>
+              <button type="button" class="kopiuj-wiad" title={t("Kopiuj całą odpowiedź (Markdown)")} aria-label={t("Kopiuj całą odpowiedź (Markdown)")} onclick={(ev) => kopiuj(e.tekst.trim(), ev.currentTarget)}>
+                <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></svg>
+              </button>
+            </div>
+          {/if}
         {/if}
       {:else if e.typ === "krok"}
         {@const st = STATUS[e.status] ?? STATUS.pending}
@@ -479,6 +511,16 @@
   .md :global(code.plik:hover) { text-decoration: underline; color: var(--akcent-jasny); }
   .md :global(code) { padding: 1px 4px; border-radius: 4px; background: #ffffff12; font-family: var(--mono); font-size: 12px; }
   .md :global(pre) { margin: 4px 0 8px; padding: 8px 10px; border-radius: 6px; background: #0f1114; overflow: auto; }
+  .md :global(.blok) { position: relative; }
+  .md :global(.kopiuj-blok) { position: absolute; top: 6px; right: 6px; height: 22px; padding: 0 8px; border-radius: 5px; border: 1px solid var(--ramka-jasna); background: #262a30cc; color: var(--tekst-2); font-family: inherit; font-size: 11px; cursor: pointer; opacity: 0.7; }
+  .md :global(.kopiuj-blok:hover) { opacity: 1; color: var(--tekst); }
+  .md :global(.kopiuj-blok.skopiowano) { opacity: 1; color: var(--zielony); border-color: #5fd38d66; }
+  .wiadomosc { position: relative; }
+  .kopiuj-wiad { position: absolute; top: -2px; right: -4px; width: 24px; height: 22px; display: grid; place-items: center; padding: 0; border-radius: 5px; border: 1px solid transparent; background: transparent; color: var(--szary); cursor: pointer; opacity: 0; }
+  .wiadomosc:hover .kopiuj-wiad { opacity: 1; }
+  .kopiuj-wiad:hover { border-color: var(--ramka-jasna); background: var(--karta); color: var(--tekst); }
+  .kopiuj-wiad:global(.skopiowano) { opacity: 1; width: auto; padding: 0 6px; color: var(--zielony); font-size: 11px; }
+  .kopiuj-wiad svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
   .md :global(pre code) { padding: 0; background: none; }
   .md :global(a) { color: var(--akcent-jasny); }
   .md :global(table) { border-collapse: collapse; margin: 4px 0 8px; font-size: 12.5px; }

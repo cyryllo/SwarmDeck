@@ -158,6 +158,8 @@ It works with agents that speak ACP (Agent Client Protocol): Claude Code, Codex 
 - At the bottom: **Model**, **Thinking**, **Mode** (when the agent asks for permission), the rest of the agent's
   settings under "⋯"; on the right **how much context is left** (tokens and estimated cost in the tooltip); **Stop**
   (or Esc).
+- A code block in an answer has a **Copy** button; copy the whole answer (Markdown) with the icon that appears on
+  hover.
 - The **magnifier** searches the conversation. Right-click a session → **Same conversation in a terminal** moves
   the conversation into a normal terminal - and back into the window.
 

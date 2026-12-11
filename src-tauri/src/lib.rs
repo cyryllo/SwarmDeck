@@ -385,9 +385,10 @@ fn pokaz_okno(app: &AppHandle) {
 }
 
 /// Okno na wierzch po kliknięciu powiadomienia. Linux / Wayland: z tokenem aktywacji od serwera powiadomień (GTK
-/// przekazuje go kompozytorowi - xdg-activation), bez niego KDE nie pozwoli oknu wyjść przed inne.
+/// przekazuje go kompozytorowi - xdg-activation), bez niego KDE nie pozwoli oknu wyjść przed inne. Tylko Linux
+/// (na Windowsie powiadomienia idą przez wtyczkę, bez kliknięcia z naszą obsługą).
+#[cfg(target_os = "linux")]
 fn pokaz_okno_z_tokenem(app: &AppHandle, token: Option<String>) {
-    #[cfg(target_os = "linux")]
     if let (Some(token), Some(w)) = (token, app.get_webview_window("main")) {
         let _ = w.show();
         let _ = w.unminimize();
@@ -400,7 +401,6 @@ fn pokaz_okno_z_tokenem(app: &AppHandle, token: Option<String>) {
         });
         return;
     }
-    let _ = token;
     pokaz_okno(app);
 }
 
@@ -499,6 +499,7 @@ fn stan_zasobnika(app: AppHandle, pracuje: u32, czeka: u32, gotowe: u32, bezczyn
     }
 }
 
+#[cfg(target_os = "linux")]
 #[derive(Clone, Serialize)]
 struct OtworzSesje {
     id: String,
