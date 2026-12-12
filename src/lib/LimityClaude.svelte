@@ -9,7 +9,8 @@
   let { teraz, agent = "claude" }: { teraz: number; agent?: "claude" | "codex" } = $props();
 
   const l = $derived(agent === "codex" ? deck.limityCodexa : deck.limity);
-  const saSesje = $derived(deck.sesje.some((s) => s.profil === agent));
+  // pokaz: sesje są udawane, a przykładowe limity Claude mają być na zrzutach
+  const saSesje = $derived(deck.sesje.some((s) => s.profil === agent) || (deck.pokazowy && !!l));
 
   /** „2 h 14 min”, „3 dni 5 h”, „40 min” - ile zostało do chwili `ms`. */
   function zaIle(ms: number) {
@@ -66,7 +67,8 @@
   });
 </script>
 
-{#if l || saSesje}
+<!-- tylko gdy jest sesja tego agenta - zapamiętane limity same kafla nie trzymają (stare liczby po usunięciu sesji) -->
+{#if saSesje}
   <!-- zwarty kafel obok liczników stanów: paski z procentami, reszta w dymku -->
   <section class="limity" aria-label={agent === "codex" ? t("Limity planu Codexa") : t("Limity planu Claude")} title={dymek}>
     <span class="tytul">{agent === "codex" ? "Codex" : "Claude"}</span>

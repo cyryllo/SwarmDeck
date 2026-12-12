@@ -106,6 +106,7 @@
         deck.sprawdzWydanie(v);
         setInterval(() => deck.sprawdzWydanie(v), 6 * 3600 * 1000);
       }).catch(() => {});
+      deck.pokazowy = start.tryb_pokazowy;
       if (start.tryb_pokazowy) await pokaz(start.katalog_pokazowy ?? start.katalog_domowy);
       else {
         const zapis = await api.wczytajStan().catch(() => null);

@@ -241,6 +241,8 @@ class Deck {
   /** Limity planu Claude (kafel na dole Pulpitu) - ostatnie zgłoszone przez pasek stanu którejś sesji Claude. */
   limity = $state<LimityClaude | null>(null);
   limityCodexa = $state<LimityCodexa | null>(null);
+  /** tryb pokazowy (SWARMDECK_DEMO) - np. przykładowe limity Claude bez sesji Claude */
+  pokazowy = $state(false);
   /** Terminal z otwartym paskiem szukania (Ctrl+Shift+F) - id sesji albo jej dolnego terminala. */
   szukanie = $state<string | null>(null);
   /** Wysokość dolnego terminala (część wysokości panelu / widoku sesji) - przeciągana, zapamiętana w oknie. */
