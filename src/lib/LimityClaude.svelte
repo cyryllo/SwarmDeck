@@ -1,15 +1,15 @@
 <script lang="ts">
-  // Zwarty kafel u góry Pulpitu, obok liczników stanów: limity planu Claude (Pro / Max) - zużycie limitu 5-godzinnego
-  // i tygodniowego; kiedy się odnowią i skąd dane - w dymku. Dane z paska stanu Claude Code (po każdej odpowiedzi
-  // Claude w którejś sesji), wspólne dla konta. Tu kiedyś staną też limity innych agentów (np. Codex).
+  // Zwarty kafel u góry Pulpitu, obok liczników stanów: limity planu agenta - paski zużycia okien limitu; kiedy się
+  // odnowią i skąd dane - w dymku. Claude (Pro / Max): okno 5 h i tydzień z paska stanu Claude Code albo z nakładki
+  // okna. Codex (plan ChatGPT): okna, które poda nakładka codex-acp (quota/status) - tylko z sesji w oknie.
   import type { OknoLimitu } from "./api";
   import { deck } from "./deck.svelte";
   import { t } from "./i18n.svelte";
 
-  let { teraz }: { teraz: number } = $props();
+  let { teraz, agent = "claude" }: { teraz: number; agent?: "claude" | "codex" } = $props();
 
-  const l = $derived(deck.limity);
-  const saClaude = $derived(deck.sesje.some((s) => s.profil === "claude"));
+  const l = $derived(agent === "codex" ? deck.limityCodexa : deck.limity);
+  const saSesje = $derived(deck.sesje.some((s) => s.profil === agent));
 
   /** „2 h 14 min”, „3 dni 5 h”, „40 min” - ile zostało do chwili `ms`. */
   function zaIle(ms: number) {
@@ -35,18 +35,30 @@
     };
   }
 
-  const okna = $derived(l ? [
-    { nazwa: t("5 h"), dymek: t("Limit sesji (5 godzin)"), o: okno(l.piec_godzin) },
-    { nazwa: t("Tydzień"), dymek: t("Limit tygodniowy"), o: okno(l.tydzien) },
-  ] : []);
+  /** Nazwa okna Codexa z jego długości: „5 h”, „Tydzień”, „30 dni”, „Dzień”. */
+  function nazwaOkna(minuty: number) {
+    if (minuty === 10_080) return t("Tydzień");
+    if (minuty >= 1440 && minuty % 1440 === 0) return minuty === 1440 ? t("Dzień") : t("{n} dni", { n: minuty / 1440 });
+    if (minuty >= 60 && minuty % 60 === 0) return t("{h} h", { h: minuty / 60 });
+    return minuty ? t("{n} min", { n: minuty }) : t("Limit");
+  }
+
+  const okna = $derived(!l ? [] : "okna" in l
+    ? l.okna.map((o) => ({ nazwa: nazwaOkna(o.minuty), dymek: t("Limit ({okno})", { okno: nazwaOkna(o.minuty) }), o: okno(o) }))
+    : [
+        { nazwa: t("5 h"), dymek: t("Limit sesji (5 godzin)"), o: okno(l.piec_godzin) },
+        { nazwa: t("Tydzień"), dymek: t("Limit tygodniowy"), o: okno(l.tydzien) },
+      ]);
 
   const wiek = $derived(l ? Math.max(0, Math.round((teraz - l.czas) / 60000)) : 0);
   const zrodlo = $derived(l ? deck.sesja(l.sesja)?.nazwa : undefined);
 
   /** Dymek kafla: oba okna z czasem odnowienia, wiek danych i skąd są. */
   const dymek = $derived.by(() => {
-    if (!l) return t("Brak danych - pojawią się po pierwszej odpowiedzi Claude (plan Pro / Max; przy kluczu API limitów planu nie ma).");
-    const linie = [t("Limity planu Claude (Pro / Max) - wspólne dla wszystkich sesji Claude.")];
+    if (!l) return agent === "codex"
+      ? t("Brak danych - pojawią się po starcie sesji Codexa w oknie (logowanie kontem ChatGPT; przy kluczu API limitów planu nie ma).")
+      : t("Brak danych - pojawią się po pierwszej odpowiedzi Claude (plan Pro / Max; przy kluczu API limitów planu nie ma).");
+    const linie = [agent === "codex" ? t("Limity planu Codexa (konto ChatGPT) - wspólne dla wszystkich sesji Codexa.") : t("Limity planu Claude (Pro / Max) - wspólne dla wszystkich sesji Claude.")];
     for (const w of okna) if (w.o) linie.push(`${w.dymek}: ${w.o.odnowiony ? t("odnowiony") : `${w.o.procent}%`}${w.o.opis && !w.o.odnowiony ? ` · ${w.o.opis}` : ""}`);
     const czas = wiek < 1 ? t("dane z tej chwili") : t("dane sprzed {czas}", { czas: wiek < 60 ? t("{n} min", { n: wiek }) : t("{h} h", { h: Math.floor(wiek / 60) }) });
     linie.push(zrodlo ? `${czas} · ${t("Z sesji „{nazwa}”", { nazwa: zrodlo })}` : czas);
@@ -54,11 +66,11 @@
   });
 </script>
 
-{#if l || saClaude}
-  <!-- zwarty kafel obok liczników stanów: dwa paski z procentami, reszta w dymku -->
-  <section class="limity" aria-label={t("Limity planu Claude")} title={dymek}>
-    <span class="tytul">Claude</span>
-    {#if l}
+{#if l || saSesje}
+  <!-- zwarty kafel obok liczników stanów: paski z procentami, reszta w dymku -->
+  <section class="limity" aria-label={agent === "codex" ? t("Limity planu Codexa") : t("Limity planu Claude")} title={dymek}>
+    <span class="tytul">{agent === "codex" ? "Codex" : "Claude"}</span>
+    {#if l && okna.length}
       <span class="okna">
         {#each okna as w (w.nazwa)}
           {#if w.o}

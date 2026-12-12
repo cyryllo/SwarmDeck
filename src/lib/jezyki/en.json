@@ -605,5 +605,12 @@
   "Kompaktuję rozmowę…": "Compacting the conversation…",
   "Klik - pokaż / schowaj streszczenie": "Click - show / hide the summary",
   "Agent wymaga zalogowania.": "The agent needs you to sign in.",
-  "Agent nie jest zalogowany - zaloguj się, potem uruchom sesję ponownie.": "The agent is not signed in - sign in, then restart the session."
+  "Agent nie jest zalogowany - zaloguj się, potem uruchom sesję ponownie.": "The agent is not signed in - sign in, then restart the session.",
+  "Dzień": "Day",
+  "{n} dni": "{n} days",
+  "Limit": "Limit",
+  "Limit ({okno})": "Limit ({okno})",
+  "Brak danych - pojawią się po starcie sesji Codexa w oknie (logowanie kontem ChatGPT; przy kluczu API limitów planu nie ma).": "No data yet - it appears when a Codex session starts in a window (sign-in with a ChatGPT account; with an API key there are no plan limits).",
+  "Limity planu Codexa (konto ChatGPT) - wspólne dla wszystkich sesji Codexa.": "Codex plan limits (ChatGPT account) - shared by all Codex sessions.",
+  "Limity planu Codexa": "Codex plan limits"
 }

@@ -72,6 +72,7 @@
       api.naPytanieZakonczenia((zajete) => (pytanieKonca = zajete)),
       api.naOtworzSesje((id) => deck.otworz(id)),
       api.naLimity((l) => (deck.limity = l)),
+      api.naLimityCodexa((l) => (deck.limityCodexa = l)),
       // nowa rozmowa agenta (np. po /clear) - po restarcie programu wznawiamy właśnie ją
       api.naSesjeAgenta(({ id, sesja }) => {
         const s = deck.sesja(id);
@@ -98,6 +99,7 @@
       wiedza.wczytaj();
       deck.wczytajSzablony();
       api.limity().then((l) => (deck.limity = l)).catch(() => {});
+      api.limityCodexa().then((l) => (deck.limityCodexa = l)).catch(() => {});
       deck.odswiezAgentow(true); // w tle: wersje agentów i najnowsze z sieci (licznik aktualizacji)
       // nowa wersja SwarmDecka (Windows - na Linuksie apt): przy starcie i co 6 godzin
       getVersion().then((v) => {

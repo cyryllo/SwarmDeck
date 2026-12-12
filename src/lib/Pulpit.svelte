@@ -31,6 +31,7 @@
       <p>{t("Wszystkie sesje naraz - najpierw czekające.")}</p>
     </div>
     <LimityClaude {teraz} />
+    <LimityClaude {teraz} agent="codex" />
     {#each KOLEJNOSC_STANOW as st (st)}
       <button type="button" class="licznik" class:wybrany={filtr === st} title={t("Pokaż tylko: {stan}", { stan: t(st) })} onclick={() => (deck.filtrPulpitu = filtr === st ? null : st)}>
         <span class="kropka" style:background={KOLORY_STANU[st]}></span>

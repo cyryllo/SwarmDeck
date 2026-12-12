@@ -374,6 +374,56 @@ pub fn limity_z_acp(status: &Value) -> Value {
     Value::Object(wynik)
 }
 
+/// Limity Codexa z `quota/status` nakładki codex-acp: pula „codex” (plan ChatGPT), liczniki primary / secondary
+/// z długością okna (ISO 8601, np. PT5H, P7D, P30D). Pule kredytów i modeli pomijamy. Pusta lista = brak danych.
+pub fn limity_codexa_z_acp(status: &Value) -> Vec<crate::limity::OknoCodexa> {
+    let pule = status.get("pools").or_else(|| status.get("status").and_then(|s| s.get("pools")));
+    let mut okna: Vec<crate::limity::OknoCodexa> = pule
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter(|p| p["poolId"] == "codex")
+        .flat_map(|p| p["meters"].as_array().cloned().unwrap_or_default())
+        .filter_map(|m| {
+            Some(crate::limity::OknoCodexa {
+                procent: m["usedPercent"].as_f64()?.clamp(0.0, 100.0),
+                odnowienie: m["resetsAt"].as_str().and_then(sekundy_iso).unwrap_or(0),
+                minuty: m["window"].as_str().map(minuty_okna).unwrap_or(0),
+            })
+        })
+        .collect();
+    // od najkrótszego (5 h przed tygodniem)
+    okna.sort_by_key(|o| if o.minuty == 0 { u64::MAX } else { o.minuty });
+    okna
+}
+
+/// Długość okna ISO 8601 („PT5H”, „P7D”, „P30D”, „PT90M”, „P1M”) -> minuty; nieznana = 0.
+fn minuty_okna(t: &str) -> u64 {
+    let Some(reszta) = t.strip_prefix('P') else { return 0 };
+    let (data, czas) = reszta.split_once('T').unwrap_or((reszta, ""));
+    let mut suma = 0u64;
+    let mut liczba = String::new();
+    for (czesc, w_czasie) in [(data, false), (czas, true)] {
+        for z in czesc.chars() {
+            if z.is_ascii_digit() {
+                liczba.push(z);
+                continue;
+            }
+            let n: u64 = std::mem::take(&mut liczba).parse().unwrap_or(0);
+            suma += n * match (z, w_czasie) {
+                ('Y', false) => 525_600,
+                ('M', false) => 43_200,
+                ('W', false) => 10_080,
+                ('D', false) => 1_440,
+                ('H', true) => 60,
+                ('M', true) => 1,
+                _ => 0,
+            };
+        }
+    }
+    suma
+}
+
 /// „2026-12-11T15:00:00Z” / „…+01:00” -> sekundy od 1970 (bez dodatkowych bibliotek).
 fn sekundy_iso(t: &str) -> Option<u64> {
     let (data, reszta) = t.split_once('T')?;
@@ -423,6 +473,60 @@ mod testy {
         assert!(limity_z_acp(&json!({ "pools": [] })).as_object().unwrap().is_empty());
         // tak podaje nakładka Claude (sprawdzone 2026-12-11): ISO z milisekundami
         assert_eq!(sekundy_iso("2026-12-11T02:00:00.000Z"), Some(1_796_954_400));
+    }
+
+    #[test]
+    fn limity_codexa_z_statusu_acp() {
+        // tak odpowiada codex-acp 2.14.1 na darmowym koncie ChatGPT (sprawdzone 2026-12-12)
+        let darmowe = json!({ "pools": [
+            { "poolId": "codex", "state": "available", "meters": [
+                { "meterId": "primary", "usedPercent": 0, "window": "P30D", "resetsAt": "2027-01-11T15:34:09.000Z" }] },
+            { "poolId": "credits", "label": "Credits", "state": "exhausted", "meters": [] },
+        ] });
+        let o = limity_codexa_z_acp(&darmowe);
+        assert_eq!(o.len(), 1);
+        assert_eq!((o[0].procent, o[0].minuty), (0.0, 30 * 1440));
+        assert_eq!(o[0].odnowienie, sekundy_iso("2027-01-11T15:34:09Z").unwrap());
+        // plan płatny: 5 h + tydzień, ułożone od najkrótszego
+        let platne = json!({ "pools": [{ "poolId": "codex", "meters": [
+            { "meterId": "secondary", "usedPercent": 40.5, "window": "P7D" },
+            { "meterId": "primary", "usedPercent": 130, "window": "PT5H" }] }] });
+        let o = limity_codexa_z_acp(&platne);
+        assert_eq!(o.iter().map(|x| (x.minuty, x.procent)).collect::<Vec<_>>(), vec![(300, 100.0), (10_080, 40.5)]);
+        assert!(limity_codexa_z_acp(&json!({ "pools": [{ "poolId": "credits", "meters": [] }] })).is_empty());
+        assert_eq!((minuty_okna("PT90M"), minuty_okna("P1DT2H"), minuty_okna("x")), (90, 1560, 0));
+    }
+
+    /// Na żywo z zalogowanym Codexem (codex-acp w PATH): start sesji i limity konta. Nie wysyła wiadomości do modelu.
+    /// `cargo test -p swarmdeck limity_prawdziwego_codexa -- --ignored`
+    #[test]
+    #[ignore]
+    fn limity_prawdziwego_codexa() {
+        let program = which_codex_acp().expect("brak codex-acp w PATH");
+        let katalog = std::env::temp_dir().join(format!("swarmdeck-codex-{}", std::process::id()));
+        std::fs::create_dir_all(&katalog).unwrap();
+        let (tx, rx) = mpsc::channel::<Value>();
+        let tx = Mutex::new(tx);
+        let k = Klient::uruchom(&program, &[], &katalog, &[], Arc::new(move |v| {
+            let _ = tx.lock().unwrap().send(v);
+        }))
+        .unwrap();
+        rozpocznij(&k, "test", None).expect("start sesji Codexa (zalogowany?)");
+        odswiez_limity(&k);
+        let okna = loop {
+            let v = rx.recv_timeout(Duration::from_secs(30)).expect("brak limitów od Codexa");
+            if v["typ"] == "limity" {
+                break limity_codexa_z_acp(&v["status"]);
+            }
+        };
+        println!("limity Codexa: {okna:?}");
+        assert!(!okna.is_empty() && okna.iter().all(|o| o.minuty > 0 && o.odnowienie > 0));
+        k.zakoncz();
+        let _ = std::fs::remove_dir_all(&katalog);
+    }
+
+    fn which_codex_acp() -> Option<std::path::PathBuf> {
+        std::env::var_os("PATH").and_then(|p| std::env::split_paths(&p).map(|d| d.join("codex-acp")).find(|p| p.is_file()))
     }
 
     #[test]

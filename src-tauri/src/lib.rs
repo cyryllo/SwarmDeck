@@ -188,6 +188,52 @@ fn limity(app: AppHandle, stan: State<Limity>) -> Option<limity::Limity> {
     l.clone()
 }
 
+/// Ostatnie limity Codexa (quota/status nakładki codex-acp) - drugi kafel na Pulpicie; zapamiętane w limity-codexa.json.
+#[derive(Default)]
+struct LimityCodexa(Mutex<Option<limity::LimityCodexa>>);
+
+fn plik_limitow_codexa(app: &AppHandle) -> Option<PathBuf> {
+    app.path().app_cache_dir().ok().map(|k| k.join("limity-codexa.json"))
+}
+
+/// Limity Codexa do kafla: ostatnie z tego uruchomienia albo zapamiętane. Pokaz - brak (w pokazie nie ma Codexa).
+#[tauri::command]
+fn limity_codexa(app: AppHandle, stan: State<LimityCodexa>) -> Option<limity::LimityCodexa> {
+    if tryb_pokazowy() {
+        return None;
+    }
+    let mut l = stan.0.lock().unwrap();
+    if l.is_none() {
+        *l = plik_limitow_codexa(&app).and_then(|p| std::fs::read_to_string(p).ok()).and_then(|t| serde_json::from_str(&t).ok());
+    }
+    l.clone()
+}
+
+/// Nowe limity Codexa z sesji `id`: zapamiętane i wysłane do okna (tylko gdy się zmieniły albo minęła minuta).
+fn nowe_limity_codexa(app: &AppHandle, id: &str, status: &serde_json::Value) {
+    let okna = acp::limity_codexa_z_acp(status);
+    if okna.is_empty() {
+        return;
+    }
+    let czas = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as u64;
+    let nowe = limity::LimityCodexa { okna, czas, sesja: id.into() };
+    {
+        let stan = app.state::<LimityCodexa>();
+        let mut l = stan.0.lock().unwrap();
+        if l.as_ref().is_some_and(|s| s.okna == nowe.okna && czas.saturating_sub(s.czas) < 60_000) {
+            return;
+        }
+        *l = Some(nowe.clone());
+    }
+    if let (Some(p), Ok(t)) = (plik_limitow_codexa(app), serde_json::to_string(&nowe)) {
+        if let Some(k) = p.parent() {
+            let _ = std::fs::create_dir_all(k);
+        }
+        let _ = std::fs::write(p, t);
+    }
+    let _ = app.emit("limity-codexa", nowe);
+}
+
 /// Nowe limity z paska stanu sesji `id`: zapamiętane i wysłane do okna (tylko gdy się zmieniły).
 fn nowe_limity(app: &AppHandle, id: &str, rate_limits: &serde_json::Value) {
     let czas = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as u64;
@@ -1183,8 +1229,13 @@ async fn acp_start(app: AppHandle, id: String, profil: String, katalog: String, 
     tauri::async_runtime::spawn_blocking(move || {
         let kanal = zdarzenia.clone();
         let (app3, id3) = (app2.clone(), id.clone());
+        let codex = p.id == "codex";
         let k = acp::Klient::uruchom(&program, &a.argumenty, &katalog, &zmienne, Arc::new(move |v| {
-            // limity planu (nakładka Claude) - do wspólnego kafla na Pulpicie, nie do rozmowy
+            // limity planu (nakładki Claude i Codexa) - do kafli na Pulpicie, nie do rozmowy
+            if v["typ"] == "limity" && codex {
+                nowe_limity_codexa(&app3, &id3, &v["status"]);
+                return;
+            }
             if v["typ"] == "limity" {
                 let l = acp::limity_z_acp(&v["status"]);
                 if l.as_object().is_some_and(|o| !o.is_empty()) {
@@ -1773,6 +1824,7 @@ pub fn run() {
         .manage(Sesje::default())
         .manage(KtoZmienil::default())
         .manage(Limity::default())
+        .manage(LimityCodexa::default())
         .manage(MenuStanu::default())
         .manage(Okna::default())
         .manage(Dostepy::default())
@@ -1812,7 +1864,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![zakoncz_program, ustawienia_programu, zapisz_ustawienia_programu, agenci_stan, najnowsze_wersje, najnowsze_wydanie, akcja_agenta, ustawienia_agentow, zapisz_ustawienia_agentow, stan_zasobnika, powiadom, zmien_nazwe_pliku, plik_do_kosza, ustaw_dostep, piaskownica, ustawienia_internetu, zapisz_ustawienia_internetu, sprawdz_wyszukiwarke, lista_plikow, wiedza_ustawienia, wiedza_zapisz, wiedza_stan, wiedza_plan, wiedza_polacz, wiedza_odlacz, wiedza_pomin, wiedza_projekty, wiedza_konflikty, wiedza_rozwiaz, wiedza_synchronizuj, czytaj_plik, zapisz_plik, czas_pliku, czy_plik, czy_katalog, acp_start, acp_wyslij, acp_przerwij, acp_zgoda, acp_pytania, acp_tryb, acp_opcja, acp_rozmowy, acp_logowanie, obraz_base64, pliki_projektu, limity, eksportuj_ustawienia, importuj_ustawienia, zmiany_pliku, zmienione_pliki, ustaw_jezyk, wczytaj_stan, zapisz_stan, wczytaj_szablony, zapisz_szablony, profile, start, zrodla, modele, ostatnie_katalogi, polaczenia_ssh, zapisz_polaczenia_ssh, podsumowanie, uruchom_sesje, pisz, zmien_rozmiar, zamknij_sesje, oznacz_widziana])
+        .invoke_handler(tauri::generate_handler![zakoncz_program, ustawienia_programu, zapisz_ustawienia_programu, agenci_stan, najnowsze_wersje, najnowsze_wydanie, akcja_agenta, ustawienia_agentow, zapisz_ustawienia_agentow, stan_zasobnika, powiadom, zmien_nazwe_pliku, plik_do_kosza, ustaw_dostep, piaskownica, ustawienia_internetu, zapisz_ustawienia_internetu, sprawdz_wyszukiwarke, lista_plikow, wiedza_ustawienia, wiedza_zapisz, wiedza_stan, wiedza_plan, wiedza_polacz, wiedza_odlacz, wiedza_pomin, wiedza_projekty, wiedza_konflikty, wiedza_rozwiaz, wiedza_synchronizuj, czytaj_plik, zapisz_plik, czas_pliku, czy_plik, czy_katalog, acp_start, acp_wyslij, acp_przerwij, acp_zgoda, acp_pytania, acp_tryb, acp_opcja, acp_rozmowy, acp_logowanie, limity_codexa, obraz_base64, pliki_projektu, limity, eksportuj_ustawienia, importuj_ustawienia, zmiany_pliku, zmienione_pliki, ustaw_jezyk, wczytaj_stan, zapisz_stan, wczytaj_szablony, zapisz_szablony, profile, start, zrodla, modele, ostatnie_katalogi, polaczenia_ssh, zapisz_polaczenia_ssh, podsumowanie, uruchom_sesje, pisz, zmien_rozmiar, zamknij_sesje, oznacz_widziana])
         .on_window_event(|okno, zdarzenie| {
             // ✕ chowa okno do zasobnika (jeśli włączone i zasobnik jest) - agenci pracują dalej
             if let tauri::WindowEvent::CloseRequested { api, .. } = zdarzenie {

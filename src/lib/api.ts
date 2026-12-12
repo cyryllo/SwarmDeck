@@ -71,6 +71,21 @@ export interface LimityClaude {
   sesja: string;
 }
 
+/** Jedno okno limitu Codexa: długość okna podaje sam Codex (5 h, tydzień; darmowe konto - 30 dni). */
+export interface OknoCodexa {
+  procent: number;
+  odnowienie: number;
+  /** długość okna w minutach (0 = nie wiadomo) */
+  minuty: number;
+}
+
+/** Limity Codexa (plan ChatGPT) z nakładki codex-acp - wspólne dla konta. */
+export interface LimityCodexa {
+  okna: OknoCodexa[];
+  czas: number;
+  sesja: string;
+}
+
 /** Krótki obraz sesji dla Pulpitu: ostatnie wiersze ekranu, ostatnie polecenie, gałąź git. */
 export interface Podsumowanie {
   id: string;
@@ -384,6 +399,7 @@ export const api = {
   widziana: (id: string) => invoke<void>("oznacz_widziana", { id }),
   naStan: (f: (z: { id: string; stan: StanSesji }) => void) => listen<{ id: string; stan: StanSesji }>("stan-sesji", (e) => f(e.payload)),
   limity: () => invoke<LimityClaude | null>("limity"),
+  limityCodexa: () => invoke<LimityCodexa | null>("limity_codexa"),
   // panel okienkowy (ACP) - zdarzenia rozmowy idą kanałem do `naZdarzenie`
   acpStart: (a: { id: string; profil: string; katalog: string; poprzednia?: string; czat?: UstawieniaCzatu; dostep?: Przelaczniki; naZdarzenie: (z: unknown) => void }) => {
     const zdarzenia = new Channel<unknown>();
@@ -401,6 +417,7 @@ export const api = {
   acpTryb: (id: string, tryb: string) => invoke<void>("acp_tryb", { id, tryb }),
   plikiProjektu: (katalog: string) => invoke<string[]>("pliki_projektu", { katalog }),
   naLimity: (f: (l: LimityClaude) => void) => listen<LimityClaude>("limity", (e) => f(e.payload)),
+  naLimityCodexa: (f: (l: LimityCodexa) => void) => listen<LimityCodexa>("limity-codexa", (e) => f(e.payload)),
   naSesjeAgenta: (f: (z: { id: string; sesja: string }) => void) => listen<{ id: string; sesja: string }>("sesja-agenta", (e) => f(e.payload)),
   naKoniec: (f: (z: { id: string; kod: number | null }) => void) => listen<{ id: string; kod: number | null }>("sesja-koniec", (e) => f(e.payload)),
 };

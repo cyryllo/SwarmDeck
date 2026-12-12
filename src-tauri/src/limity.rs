@@ -29,6 +29,24 @@ pub struct Limity {
     pub sesja: String,
 }
 
+/// Jedno okno limitu Codexa - długość okna podaje sam Codex (5 h, tydzień; na darmowym koncie 30 dni).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct OknoCodexa {
+    pub procent: f64,
+    /// kiedy się odnowi (sekundy od 1970, 0 = nie wiadomo)
+    pub odnowienie: u64,
+    /// długość okna w minutach (0 = nie wiadomo)
+    pub minuty: u64,
+}
+
+/// Ostatnie znane limity Codexa (plan ChatGPT) - z `quota/status` nakładki codex-acp, wspólne dla konta.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct LimityCodexa {
+    pub okna: Vec<OknoCodexa>,
+    pub czas: u64,
+    pub sesja: String,
+}
+
 fn okno(v: &Value) -> Option<Okno> {
     let procent = v.get("used_percentage")?.as_f64()?;
     let odnowienie = v.get("resets_at").and_then(|r| r.as_u64().or_else(|| r.as_f64().map(|f| f as u64))).unwrap_or(0);

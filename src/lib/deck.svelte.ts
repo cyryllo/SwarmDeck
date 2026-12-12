@@ -1,6 +1,6 @@
 // Stan programu: zestawy, sesje, układy paneli, pinezki, widoki. Zasada: panele NIGDY nie zmieniają się same -
 // tylko po kliknięciu użytkownika (inaczej znowu myliłby okna).
-import { api, type LimityClaude, type StanAgenta, type Przelaczniki, type ZmienionyPlik, type Podsumowanie, type Polaczenie, type ProfilAgenta, type SesjaSsh, type StanSesji, type UstawieniaCzatu } from "./api";
+import { api, type LimityClaude, type LimityCodexa, type StanAgenta, type Przelaczniki, type ZmienionyPlik, type Podsumowanie, type Polaczenie, type ProfilAgenta, type SesjaSsh, type StanSesji, type UstawieniaCzatu } from "./api";
 import { t } from "./i18n.svelte";
 import { KOLUMNY_STARTOWE, WIERSZE_STARTOWE, koniecSzukania, terminal, usunTerminal, utworzTerminal } from "./terminale";
 import { nowaRozmowa, rozmowa, usunRozmowe } from "./rozmowa.svelte";
@@ -240,6 +240,7 @@ class Deck {
   private logowaniePrzyStarcie = new Set<string>();
   /** Limity planu Claude (kafel na dole Pulpitu) - ostatnie zgłoszone przez pasek stanu którejś sesji Claude. */
   limity = $state<LimityClaude | null>(null);
+  limityCodexa = $state<LimityCodexa | null>(null);
   /** Terminal z otwartym paskiem szukania (Ctrl+Shift+F) - id sesji albo jej dolnego terminala. */
   szukanie = $state<string | null>(null);
   /** Wysokość dolnego terminala (część wysokości panelu / widoku sesji) - przeciągana, zapamiętana w oknie. */
