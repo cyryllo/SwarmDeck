@@ -316,6 +316,16 @@
             deck.pokazSesje(id);
             setTimeout(() => deck.zalogujAgenta(id), 500);
           }, 5000);
+          // agent nie wystartował bez logowania (udawany z UDAWANY_LOGOWANIE=<plik>): pasek „Zaloguj” + „Uruchom
+          // ponownie”; „logowanie” = zapis pliku, potem ponowny start - pasek i terminal znikają
+          if (start.widok_pokazowy?.startsWith("okno-logowanie-start:")) setTimeout(() => {
+            deck.pokazSesje(id);
+            deck.zalogujAgenta(id);
+            setTimeout(async () => {
+              await api.zapiszPlik(start.widok_pokazowy!.slice(21), "ok");
+              document.querySelector<HTMLElement>(".logowanie button.drugi")?.click();
+            }, 5000);
+          }, 4000);
           if (start.widok_pokazowy === "okno-logowanie") setTimeout(() => (rozmowa(id)?.zdarzenie({ typ: "logowanie", status: { state: "unauthenticated" } }), deck.pokazSesje(id)), 5000);
           // ponowne uruchomienie sesji okienkowej: nowa rozmowa w tym samym panelu + historia wczytana od agenta
           if (start.widok_pokazowy === "okno-restart") setTimeout(() => {

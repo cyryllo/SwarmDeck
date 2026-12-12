@@ -603,5 +603,7 @@
   "Kompaktowanie nieudane": "Compaction failed",
   "Kompaktowanie przerwane": "Compaction cancelled",
   "Kompaktuję rozmowę…": "Compacting the conversation…",
-  "Klik - pokaż / schowaj streszczenie": "Click - show / hide the summary"
+  "Klik - pokaż / schowaj streszczenie": "Click - show / hide the summary",
+  "Agent wymaga zalogowania.": "The agent needs you to sign in.",
+  "Agent nie jest zalogowany - zaloguj się, potem uruchom sesję ponownie.": "The agent is not signed in - sign in, then restart the session."
 }

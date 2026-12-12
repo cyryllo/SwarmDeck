@@ -234,6 +234,10 @@ class Deck {
   /** dolny terminal otwarty przez „Zaloguj” - co najmniej pół wysokości, dopóki użytkownik nie przeciągnie krawędzi */
   dolnyLogowanie = $state<Record<string, boolean>>({});
   private czasomierzeLogowania: Record<string, number> = {};
+  /** sesje, których dolny terminal otworzył „Zaloguj” (po zalogowaniu zamykany, nie tylko chowany) */
+  private terminalLogowania = new Set<string>();
+  /** „Zaloguj” przy sesji, która nie wystartowała bez logowania - po udanym ponownym starcie sprzątamy */
+  private logowaniePrzyStarcie = new Set<string>();
   /** Limity planu Claude (kafel na dole Pulpitu) - ostatnie zgłoszone przez pasek stanu którejś sesji Claude. */
   limity = $state<LimityClaude | null>(null);
   /** Terminal z otwartym paskiem szukania (Ctrl+Shift+F) - id sesji albo jej dolnego terminala. */
@@ -569,10 +573,16 @@ class Deck {
       const start = await api.acpStart({ id, profil: s.profil, katalog: s.katalog, poprzednia: s.sesjaAgenta, czat, dostep: s.dostep ? { ...s.dostep } : undefined, naZdarzenie: (z) => r.zdarzenie(z) });
       s.sesjaAgenta = start.sessionId;
       r.start(start);
+      // start po „Zaloguj” (agent nie chciał wystartować bez logowania) - terminal logowania już niepotrzebny
+      if (this.logowaniePrzyStarcie.delete(id)) this.poZalogowaniu(id);
     } catch (e) {
       r.startuje = false;
       r.wczytuje = false;
-      r.info(t("Nie udało się uruchomić sesji: {blad}", { blad: String(e) }), "blad");
+      if (String(e) === "swarmdeck:wymaga-logowania") {
+        // pasek „Zaloguj” (polecenie logowania tego agenta) + „Uruchom ponownie”
+        r.konto = { stan: "unauthenticated", opis: "" };
+        r.info(t("Agent wymaga zalogowania."), "blad");
+      } else r.info(t("Nie udało się uruchomić sesji: {blad}", { blad: String(e) }), "blad");
       s.zakonczona = true;
     }
   }
@@ -738,14 +748,17 @@ class Deck {
     setTimeout(() => api.pisz(tid, polecenie + "\r").catch(() => {}), byl ? 0 : 700);
     // agent sam nie zauważy logowania w innym procesie (sprawdza przy starcie i przy wiadomości) - pytamy co 3 s,
     // najwyżej 10 min; nakładka Claude odpowiada od razu starym stanem, a nowy wysyła potem auth/status_update
+    if (!byl) this.terminalLogowania.add(id);
     clearInterval(this.czasomierzeLogowania[id]);
+    // agent nie wystartował bez logowania - nie ma kogo pytać; po zalogowaniu użytkownik uruchamia sesję ponownie
+    if (this.sesja(id)?.zakonczona) return void this.logowaniePrzyStarcie.add(id);
     const od = Date.now();
     this.czasomierzeLogowania[id] = window.setInterval(() => {
       const stan = rozmowa(id)?.konto?.stan;
       if (!this.sesja(id) || stan !== "unauthenticated" || Date.now() - od > 600_000) {
         clearInterval(this.czasomierzeLogowania[id]);
         delete this.czasomierzeLogowania[id];
-        if (stan === "authenticated" && this.sesja(id)) this.poZalogowaniu(id, !byl);
+        if (stan === "authenticated" && this.sesja(id)) this.poZalogowaniu(id);
         return;
       }
       api.acpLogowanie(id).catch(() => {});
@@ -753,8 +766,9 @@ class Deck {
   }
 
   /** Zalogowano: terminal otwarty przez „Zaloguj” zamykamy (w środku zostałby agent), wcześniejszy tylko chowamy. */
-  private poZalogowaniu(id: string, nasz: boolean) {
+  private poZalogowaniu(id: string) {
     delete this.dolnyLogowanie[id];
+    const nasz = this.terminalLogowania.delete(id);
     if (!this.terminalDolny[id]) return;
     if (!nasz) return void this.przelaczTerminalDolny(id);
     const tid = idTerminalaDolnego(id);

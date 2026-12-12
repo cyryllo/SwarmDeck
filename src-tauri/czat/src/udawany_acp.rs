@@ -92,6 +92,10 @@ pub fn uruchom() -> i32 {
                 "authMethods": [],
             })));
             }
+            // test „Zaloguj” przy starcie: bez pliku z UDAWANY_LOGOWANIE agent odmawia jak niezalogowana nakładka
+            "session/new" if std::env::var_os("UDAWANY_LOGOWANIE").is_some_and(|p| !std::path::Path::new(&p).exists()) => {
+                wyslij(json!({ "jsonrpc": "2.0", "id": id.unwrap_or(Value::Null), "error": { "code": -32000, "message": "Authentication required" } }));
+            }
             "session/new" => {
                 katalog = params["cwd"].as_str().unwrap_or(".").to_string();
                 sesja = format!("udawana-{}", std::process::id());

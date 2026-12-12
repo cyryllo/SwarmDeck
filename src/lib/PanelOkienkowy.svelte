@@ -471,9 +471,12 @@
     {#if r?.konto?.stan === "unauthenticated"}
       <!-- agent zgłosił brak logowania: logowanie w terminalu pod panelem, potem kolejna wiadomość już działa -->
       <div class="logowanie">
-        <span>{t("Agent nie jest zalogowany - zaloguj się, potem wyślij wiadomość jeszcze raz.")}</span>
+        <span>{s.zakonczona ? t("Agent nie jest zalogowany - zaloguj się, potem uruchom sesję ponownie.") : t("Agent nie jest zalogowany - zaloguj się, potem wyślij wiadomość jeszcze raz.")}</span>
         {#if deck.polecenieLogowania(s.id)}
           <button type="button" onclick={() => deck.zalogujAgenta(s.id)} title={deck.polecenieLogowania(s.id) ?? ""}>{t("Zaloguj")}</button>
+        {/if}
+        {#if s.zakonczona}
+          <button type="button" class="drugi" onclick={() => deck.uruchomPonownie(s.id)}>{t("Uruchom ponownie")}</button>
         {/if}
       </div>
     {/if}
@@ -659,6 +662,7 @@
   .przyciski .reject_once, .przyciski .reject_always { border-color: #6b3a3f; color: #f47c84; }
   .logowanie { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; padding: 6px 8px 6px 12px; border-radius: 7px; border: 1px solid #6b5426; background: #2a2418; color: #f3d39a; font-size: 12.5px; }
   .logowanie span { flex: 1; }
+  .logowanie button.drugi { background: transparent; border: 1px solid #6b5426; color: #f3d39a; font-weight: 600; }
   .logowanie button { height: 26px; padding: 0 12px; border: none; border-radius: 6px; background: var(--bursztyn); color: #241a08; font-weight: 700; font-size: 12px; cursor: pointer; }
   .kompakt .streszczenie { max-height: 420px; overflow: auto; padding: 6px 14px 10px; border-top: 1px solid var(--ramka); font-size: 12.5px; }
   .komunikat { display: flex; gap: 10px; align-items: flex-start; padding: 8px 12px; border-radius: 8px; border: 1px solid #2f4a5c; background: #18242d; font-size: 12.5px; color: var(--tekst-2); }

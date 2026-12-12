@@ -1197,8 +1197,8 @@ async fn acp_start(app: AppHandle, id: String, profil: String, katalog: String, 
         let wynik = acp::rozpocznij(&k, &wersja, poprzednia.as_deref()).map_err(|e| {
             k.zakoncz();
             if e.kod == -32000 {
-                tr("Agent wymaga zalogowania: uruchom go raz w zwykłym terminalu i zaloguj się (np. claude, potem /login).",
-                   "The agent needs you to sign in: run it once in a normal terminal and sign in (e.g. claude, then /login).").to_string()
+                // znacznik dla interfejsu: pokaże pasek „Zaloguj” z poleceniem logowania TEGO agenta
+                ZNACZNIK_LOGOWANIA.to_string()
             } else {
                 e.tekst
             }
@@ -1259,6 +1259,9 @@ async fn acp_rozmowy(app: AppHandle, id: String) -> Result<Vec<serde_json::Value
     let k = app.state::<Okna>().wez(&id)?;
     tauri::async_runtime::spawn_blocking(move || acp::lista_rozmow(&k).map_err(|e| e.tekst)).await.map_err(|e| e.to_string())?
 }
+
+/// Błąd acp_start, gdy agent wymaga zalogowania (ACP -32000) - interfejs pokazuje wtedy pasek „Zaloguj”.
+const ZNACZNIK_LOGOWANIA: &str = "swarmdeck:wymaga-logowania";
 
 /// Zapytaj agenta o stan logowania (po „Zaloguj” w terminalu) - wynik przychodzi zdarzeniem „logowanie”.
 #[tauri::command]
