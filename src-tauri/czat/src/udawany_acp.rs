@@ -30,6 +30,8 @@ pub fn uruchom() -> i32 {
     let mut katalog = String::new();
     let mut etap = Etap::Nic;
     let mut nastepne = 1000u64;
+    // klient obsługuje karty kompaktowania (session.compaction) - jak nakładka Claude
+    let mut kompakt = false;
     for linia in std::io::stdin().lock().lines() {
         let Ok(linia) = linia else { break };
         let Ok(v) = serde_json::from_str::<Value>(linia.trim()) else { continue };
@@ -81,12 +83,15 @@ pub fn uruchom() -> i32 {
         };
         let params = v.get("params").cloned().unwrap_or(Value::Null);
         match metoda {
-            "initialize" => wyslij(odp(&id.unwrap_or(Value::Null), json!({
+            "initialize" => {
+                kompakt = params["clientCapabilities"]["session"]["compaction"].is_object();
+                wyslij(odp(&id.unwrap_or(Value::Null), json!({
                 "protocolVersion": 1,
                 "agentCapabilities": { "loadSession": true, "promptCapabilities": { "image": true, "audio": false, "embeddedContext": false }, "auth": { "status": {} } },
                 "agentInfo": { "name": "udawany", "title": t("Udawany agent", "Fake agent"), "version": "1" },
                 "authMethods": [],
-            }))),
+            })));
+            }
             "session/new" => {
                 katalog = params["cwd"].as_str().unwrap_or(".").to_string();
                 sesja = format!("udawana-{}", std::process::id());
@@ -141,6 +146,21 @@ pub fn uruchom() -> i32 {
                         "question_1_custom": { "type": "string", "title": "Other" },
                     } } } }));
                 etap = Etap::Pytania { prompt, prosba: nastepne };
+            }
+            // /compact jak w nakładce Claude: karta kompaktowania ze streszczeniem, a bez session.compaction
+            // streszczenie przychodzi jako wiadomość użytkownika
+            "session/prompt" if params["prompt"].to_string().contains("/compact") => {
+                let prompt = id.unwrap_or(Value::Null);
+                let streszczenie = t("Rozmowa o kodach rabatowych: dodano RABAT.md, testy przechodzą.", "Conversation about discount codes: RABAT.md added, the tests pass.");
+                if kompakt {
+                    wyslij(aktualizacja(&sesja, json!({ "sessionUpdate": "compaction_update", "compactionId": "k1", "status": "in_progress" })));
+                    pauza();
+                    wyslij(aktualizacja(&sesja, json!({ "sessionUpdate": "compaction_update", "compactionId": "k1", "status": "completed",
+                        "summary": [{ "type": "text", "text": streszczenie }] })));
+                } else {
+                    wyslij(aktualizacja(&sesja, json!({ "sessionUpdate": "user_message_chunk", "content": { "type": "text", "text": streszczenie } })));
+                }
+                wyslij(odp(&prompt, json!({ "stopReason": "end_turn" })));
             }
             // stan logowania (jak nakładka Claude: auth/status) - konto testowe
             "auth/status" => wyslij(odp(&id.unwrap_or(Value::Null), json!({ "state": "authenticated",

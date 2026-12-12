@@ -64,7 +64,9 @@ export type Element =
   | { typ: "pytania"; numer: number; wiadomosc: string; pytania: Pytanie[] }
   | { typ: "info"; tekst: string; rodzaj: "ok" | "nie" | "blad" }
   /** komunikat agenta (ACP notice): ostrzeżenie o limicie, informacja... */
-  | { typ: "komunikat"; waga: string; tytul: string; opis: string };
+  | { typ: "komunikat"; waga: string; tytul: string; opis: string }
+  /** kompaktowanie rozmowy (ACP compaction_update): status + streszczenie do rozwinięcia */
+  | { typ: "kompakt"; id: string; status: string; streszczenie: string; blad: string; otwarty: boolean };
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Zdarzenie = any;
@@ -86,6 +88,11 @@ export class Rozmowa {
    *  więc bez odpowiedzi na nie. Początek = pierwsza aktywność; koniec = usage_update (nakładka Claude wysyła je na
    *  końcu każdej tury) albo cisza bez trwających kroków i bez prośby o zgodę. */
   private samodzielna = false;
+  /** Historia wczytywanej rozmowy (session/load przysyła ją kawałkami przed startem) - zbierana tu i rysowana raz
+   *  w start(); rysowanie kawałek po kawałku przewijało okno od początku do końca i trwało przy długiej rozmowie. */
+  private wczytywane: any[] = [];
+  /** trwa wczytywanie wcześniejszej rozmowy - okno pokazuje „Wczytuję rozmowę…” zamiast treści */
+  wczytuje = $state(false);
   private czasomierzCiszy = 0;
   startuje = $state(true);
   /** numer prośby o zgodę czekającej na odpowiedź */
@@ -105,7 +112,16 @@ export class Rozmowa {
   /** tytuł rozmowy od agenta (session_info_update) */
   naTytul: (tytul: string) => void = () => {};
 
+  /** Wczytana historia naraz: wszystkie kawałki w jednym przebiegu - jedno rysowanie i jedno przewinięcie. */
+  private wczytajHistorie() {
+    const kawalki = this.wczytywane;
+    this.wczytywane = [];
+    for (const u of kawalki) this.aktualizacja(u);
+    this.wczytuje = false;
+  }
+
   start(r: { modes?: { currentModeId?: string; availableModes?: { id: string; name: string; description?: string }[] } | null; agentInfo?: { title?: string; name?: string }; configOptions?: OpcjaAcp[] | null; obrazy?: boolean; historia?: boolean }) {
+    this.wczytajHistorie(); // jeszcze przy startuje = true - historia to nie praca agenta
     this.startuje = false;
     this.opcje = r.configOptions ?? [];
     this.obrazy = !!r.obrazy;
@@ -136,6 +152,12 @@ export class Rozmowa {
   zdarzenie(z: Zdarzenie) {
     switch (z.typ) {
       case "update":
+        // przed startem to historia wczytywanej rozmowy - na raz w start()
+        if (this.startuje) {
+          this.wczytywane.push(z.update ?? {});
+          this.wczytuje = true;
+          return;
+        }
         return this.aktualizacja(z.update ?? {});
       case "zgoda": {
         const p = z.params ?? {};
@@ -269,6 +291,26 @@ export class Rozmowa {
       case "notice":
         this.elementy.push({ typ: "komunikat", waga: String(u.severity ?? "info"), tytul: String(u.title ?? ""), opis: String(u.description ?? "") });
         return;
+      // NIE w aktywnosc(): nakładka Claude sama kompaktuje bezczynną rozmowę przed wygaśnięciem pamięci podręcznej -
+      // to nie praca dla użytkownika, więc bez „pracuje” / „gotowe” i powiadomienia
+      case "compaction_update":
+      case "compaction_summary_chunk": {
+        const id = String(u.compactionId ?? "");
+        let k = this.elementy.find((e): e is Extract<Element, { typ: "kompakt" }> => e.typ === "kompakt" && e.id === id);
+        if (!k) {
+          this.elementy.push({ typ: "kompakt", id, status: "in_progress", streszczenie: "", blad: "", otwarty: false });
+          k = this.elementy.at(-1) as Extract<Element, { typ: "kompakt" }>;
+        }
+        if (u.sessionUpdate === "compaction_summary_chunk") {
+          k.streszczenie += tekst(u.content);
+          return;
+        }
+        if (u.status) k.status = String(u.status);
+        // łatka: brak pola = bez zmian, null / [] = wyczyść
+        if (u.summary !== undefined) k.streszczenie = (u.summary ?? []).map(tekst).join("");
+        if (u.error !== undefined) k.blad = String(u.error ?? "");
+        return;
+      }
       case "session_info_update":
         if (typeof u.title === "string" && u.title.trim()) this.naTytul(u.title);
         return;
@@ -340,6 +382,7 @@ export class Rozmowa {
       else if (e.typ === "pytania") linie.push(pierwsza(e.pytania[0]?.tytul ?? e.wiadomosc));
       else if (e.typ === "info") linie.push(pierwsza(e.tekst));
       else if (e.typ === "komunikat") linie.push(`⚠ ${pierwsza(e.tytul)}`);
+      else if (e.typ === "kompakt") linie.push(`⇣ ${tytulKompaktu(e.status)}`);
     }
     const prosba = this.elementy.find((e) => (e.typ === "zgoda" || e.typ === "pytania") && e.numer === this.zgoda);
     return {
@@ -348,6 +391,14 @@ export class Rozmowa {
       komunikat: prosba?.typ === "zgoda" ? prosba.tytul : prosba?.typ === "pytania" ? t("Agent zadaje pytania ({n})", { n: prosba.pytania.length }) : "",
     };
   }
+}
+
+/** Napis karty kompaktowania (okno i kafelek Pulpitu). */
+export function tytulKompaktu(status: string) {
+  return status === "completed" ? t("Rozmowa skompaktowana")
+    : status === "failed" ? t("Kompaktowanie nieudane")
+    : status === "cancelled" ? t("Kompaktowanie przerwane")
+    : t("Kompaktuję rozmowę…");
 }
 
 // mapa reaktywna: panel narysowany przed startem rozmowy (przywracanie sesji po uruchomieniu programu, ponowne

@@ -10,6 +10,8 @@
   let kontener: HTMLDivElement | undefined = $state();
   let dolny: HTMLDivElement | undefined = $state();
   const rodzaj = $derived(maly ? "panel" : "sesja");
+  // logowanie agenta pokazuje link i kod - wyjątkowo co najmniej pół wysokości
+  const wysokosc = $derived(deck.dolnyLogowanie[s.id] ? Math.max(0.5, deck.wysokoscDolnego[rodzaj]) : deck.wysokoscDolnego[rodzaj]);
 
   /** Przeciąganie górnej krawędzi: wysokość jako część rodzica (panelu / widoku sesji), 10-80%. */
   function ciagnij(e: PointerEvent) {
@@ -19,6 +21,7 @@
     const uchwyt = e.currentTarget as HTMLElement;
     uchwyt.setPointerCapture(e.pointerId);
     const r = rodzic.getBoundingClientRect();
+    delete deck.dolnyLogowanie[s.id];
     const ruch = (ev: PointerEvent) => {
       deck.wysokoscDolnego[rodzaj] = Math.min(0.8, Math.max(0.1, (r.bottom - ev.clientY) / r.height));
     };
@@ -40,7 +43,7 @@
   });
 </script>
 
-<div class="dolny" bind:this={dolny} style:height="{deck.wysokoscDolnego[rodzaj] * 100}%">
+<div class="dolny" bind:this={dolny} style:height="{wysokosc * 100}%">
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="uchwyt" title={t("Przeciągnij, żeby zmienić wysokość · podwójny klik = domyślna")} onpointerdown={ciagnij} ondblclick={domyslna}></div>
   <div class="naglowek">

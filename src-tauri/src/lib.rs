@@ -1260,6 +1260,13 @@ async fn acp_rozmowy(app: AppHandle, id: String) -> Result<Vec<serde_json::Value
     tauri::async_runtime::spawn_blocking(move || acp::lista_rozmow(&k).map_err(|e| e.tekst)).await.map_err(|e| e.to_string())?
 }
 
+/// Zapytaj agenta o stan logowania (po „Zaloguj” w terminalu) - wynik przychodzi zdarzeniem „logowanie”.
+#[tauri::command]
+fn acp_logowanie(app: AppHandle, id: String) -> Result<(), String> {
+    acp::odswiez_logowanie(&app.state::<Okna>().wez(&id)?);
+    Ok(())
+}
+
 #[tauri::command]
 async fn acp_opcja(app: AppHandle, id: String, opcja: String, wartosc: serde_json::Value) -> Result<serde_json::Value, String> {
     let k = app.state::<Okna>().wez(&id)?;
@@ -1802,7 +1809,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![zakoncz_program, ustawienia_programu, zapisz_ustawienia_programu, agenci_stan, najnowsze_wersje, najnowsze_wydanie, akcja_agenta, ustawienia_agentow, zapisz_ustawienia_agentow, stan_zasobnika, powiadom, zmien_nazwe_pliku, plik_do_kosza, ustaw_dostep, piaskownica, ustawienia_internetu, zapisz_ustawienia_internetu, sprawdz_wyszukiwarke, lista_plikow, wiedza_ustawienia, wiedza_zapisz, wiedza_stan, wiedza_plan, wiedza_polacz, wiedza_odlacz, wiedza_pomin, wiedza_projekty, wiedza_konflikty, wiedza_rozwiaz, wiedza_synchronizuj, czytaj_plik, zapisz_plik, czas_pliku, czy_plik, czy_katalog, acp_start, acp_wyslij, acp_przerwij, acp_zgoda, acp_pytania, acp_tryb, acp_opcja, acp_rozmowy, obraz_base64, pliki_projektu, limity, eksportuj_ustawienia, importuj_ustawienia, zmiany_pliku, zmienione_pliki, ustaw_jezyk, wczytaj_stan, zapisz_stan, wczytaj_szablony, zapisz_szablony, profile, start, zrodla, modele, ostatnie_katalogi, polaczenia_ssh, zapisz_polaczenia_ssh, podsumowanie, uruchom_sesje, pisz, zmien_rozmiar, zamknij_sesje, oznacz_widziana])
+        .invoke_handler(tauri::generate_handler![zakoncz_program, ustawienia_programu, zapisz_ustawienia_programu, agenci_stan, najnowsze_wersje, najnowsze_wydanie, akcja_agenta, ustawienia_agentow, zapisz_ustawienia_agentow, stan_zasobnika, powiadom, zmien_nazwe_pliku, plik_do_kosza, ustaw_dostep, piaskownica, ustawienia_internetu, zapisz_ustawienia_internetu, sprawdz_wyszukiwarke, lista_plikow, wiedza_ustawienia, wiedza_zapisz, wiedza_stan, wiedza_plan, wiedza_polacz, wiedza_odlacz, wiedza_pomin, wiedza_projekty, wiedza_konflikty, wiedza_rozwiaz, wiedza_synchronizuj, czytaj_plik, zapisz_plik, czas_pliku, czy_plik, czy_katalog, acp_start, acp_wyslij, acp_przerwij, acp_zgoda, acp_pytania, acp_tryb, acp_opcja, acp_rozmowy, acp_logowanie, obraz_base64, pliki_projektu, limity, eksportuj_ustawienia, importuj_ustawienia, zmiany_pliku, zmienione_pliki, ustaw_jezyk, wczytaj_stan, zapisz_stan, wczytaj_szablony, zapisz_szablony, profile, start, zrodla, modele, ostatnie_katalogi, polaczenia_ssh, zapisz_polaczenia_ssh, podsumowanie, uruchom_sesje, pisz, zmien_rozmiar, zamknij_sesje, oznacz_widziana])
         .on_window_event(|okno, zdarzenie| {
             // ✕ chowa okno do zasobnika (jeśli włączone i zasobnik jest) - agenci pracują dalej
             if let tauri::WindowEvent::CloseRequested { api, .. } = zdarzenie {

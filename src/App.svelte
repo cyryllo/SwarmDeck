@@ -300,7 +300,22 @@
             rozmowa(id)?.zdarzenie({ typ: "update", update: { sessionUpdate: "tool_call", toolCallId: "czytaj-readme", title: `Read ${plik}`, kind: "read", status: "completed", locations: [{ path: plik, line: 40 }] } });
             setTimeout(() => [...document.querySelectorAll<HTMLElement>(".link-pliku")].at(-1)?.click(), 800);
           }, 4000);
+          // /compact po turze: karta „Rozmowa skompaktowana” z rozwiniętym streszczeniem (nie dymek „od Ciebie”)
+          if (start.widok_pokazowy === "okno-kompakt") setTimeout(() => {
+            deck.odpowiedz(id, true);
+            setTimeout(() => deck.wyslijOkno(id, "/compact", []), 3000);
+            setTimeout(() => {
+              document.querySelector<HTMLElement>(".kompakt .krok")?.click();
+              setTimeout(() => document.querySelector(".kompakt")?.closest(".rozmowa")?.scrollTo({ top: 1e6 }), 200);
+            }, 4500);
+          }, 4000);
           // agent zgłasza brak logowania - pasek „Zaloguj” nad polem wiadomości
+          // „Zaloguj”: wysoki terminal z poleceniem, potem (udawany agent jest zalogowany) pasek i terminal znikają
+          if (start.widok_pokazowy === "okno-logowanie-klik") setTimeout(() => {
+            rozmowa(id)?.zdarzenie({ typ: "logowanie", status: { state: "unauthenticated" } });
+            deck.pokazSesje(id);
+            setTimeout(() => deck.zalogujAgenta(id), 500);
+          }, 5000);
           if (start.widok_pokazowy === "okno-logowanie") setTimeout(() => (rozmowa(id)?.zdarzenie({ typ: "logowanie", status: { state: "unauthenticated" } }), deck.pokazSesje(id)), 5000);
           // ponowne uruchomienie sesji okienkowej: nowa rozmowa w tym samym panelu + historia wczytana od agenta
           if (start.widok_pokazowy === "okno-restart") setTimeout(() => {

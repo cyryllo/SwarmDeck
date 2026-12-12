@@ -263,8 +263,11 @@ pub fn rozpocznij(k: &Klient, wersja: &str, poprzednia: Option<&str>) -> Result<
         json!({
             "protocolVersion": 1,
             // elicitation.form - umiemy pokazać pytania (formularz); bez tego Claude Code nie dostaje AskUserQuestion
-            // session.notices - komunikaty agenta (ostrzeżenia, informacje) jako osobne karty, nie tekst w odpowiedzi
-            "clientCapabilities": { "fs": { "readTextFile": true, "writeTextFile": true }, "terminal": false, "elicitation": { "form": {} }, "session": { "notices": {} } },
+            // session.notices - komunikaty agenta (ostrzeżenia, informacje) jako osobne karty, nie tekst w odpowiedzi;
+            // session.compaction - kompaktowanie rozmowy jako karta (bez tego nakładka Claude wysyła streszczenie
+            // jako wiadomość użytkownika i w oknie pojawiał się wielki dymek „od Ciebie”)
+            "clientCapabilities": { "fs": { "readTextFile": true, "writeTextFile": true }, "terminal": false, "elicitation": { "form": {} },
+                "session": { "notices": {}, "compaction": {} } },
             "clientInfo": { "name": "swarmdeck", "title": "SwarmDeck", "version": wersja },
         }),
         Duration::from_secs(60),
@@ -474,6 +477,12 @@ mod testy {
         let koniec = czekaj(&mut rodzaje, "koniec_tury");
         assert_eq!(koniec["stopReason"], "end_turn");
         assert!(katalog.join("RABAT.md").exists(), "agent zapisał plik przez fs/write_text_file");
+        // /compact: klient zgłasza session.compaction, więc streszczenie przychodzi jako karta, nie wiadomość użytkownika
+        rodzaje.clear();
+        wyslij(&k, json!([{ "type": "text", "text": "/compact" }]));
+        czekaj(&mut rodzaje, "koniec_tury");
+        assert!(rodzaje.contains(&"compaction_update".to_string()), "{rodzaje:?}");
+        assert!(!rodzaje.contains(&"user_message_chunk".to_string()), "{rodzaje:?}");
         k.zakoncz();
         let _ = std::fs::remove_dir_all(&katalog);
     }

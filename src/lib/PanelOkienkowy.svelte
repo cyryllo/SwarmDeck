@@ -15,7 +15,7 @@
   import type { OpcjaAcp } from "./api";
   import { api } from "./api";
   import { deck, type Sesja } from "./deck.svelte";
-  import { rozmowa, roznice, type Element } from "./rozmowa.svelte";
+  import { rozmowa, roznice, tytulKompaktu, type Element } from "./rozmowa.svelte";
   import { t } from "./i18n.svelte";
 
   let { s }: { s: Sesja } = $props();
@@ -338,7 +338,7 @@
     <!-- podświetlenia szukania (rysuje je szukajOkno.ts) -->
     <div class="warstwa" bind:this={warstwa} aria-hidden="true"></div>
     {#if r?.startuje}
-      <div class="info">{t("Uruchamiam agenta…")}</div>
+      <div class="info">{r.wczytuje ? t("Wczytuję rozmowę…") : t("Uruchamiam agenta…")}</div>
     {/if}
     {#each r?.elementy ?? [] as e, i (i)}
       {#if e.typ === "ty"}
@@ -424,6 +424,21 @@
         <div class="info czeka">? {t("Agent zadaje pytania - odpowiedz poniżej.")}</div>
       {:else if e.typ === "info"}
         <div class="info {e.rodzaj}">{e.tekst}</div>
+      {:else if e.typ === "kompakt"}
+        <!-- kompaktowanie rozmowy: streszczenie (to, co agent pamięta z wcześniejszej części) zwinięte -->
+        {@const st = STATUS[e.status] ?? (e.status === "cancelled" ? STATUS.failed : STATUS.pending)}
+        {@const da = !!(e.streszczenie.trim() || e.blad)}
+        <div class="karta kompakt">
+          <button type="button" class="krok" class:nieaktywny={!da} aria-disabled={!da} title={da ? t("Klik - pokaż / schowaj streszczenie") : ""} onclick={() => da && (e.otwarty = !e.otwarty)}>
+            <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M4 4h16M4 20h16M12 7v10M8 10l4-3 4 3M8 14l4 3 4-3" /></svg>
+            <span class="tytul">{tytulKompaktu(e.status)}{#if e.blad}: {e.blad}{/if}</span>
+            <span class="status {st[1]}" class:pulsuje={e.status === "in_progress"}>{st[0]}</span>
+            {#if da}<span class="strzalka">{e.otwarty ? "▾" : "▸"}</span>{/if}
+          </button>
+          {#if e.otwarty && e.streszczenie.trim()}
+            <div class="streszczenie tekst md">{@html md(e.streszczenie.trim())}</div>
+          {/if}
+        </div>
       {:else if e.typ === "komunikat"}
         <div class="komunikat {e.waga}" role="note">
           <span class="ikona-kom">{e.waga === "error" ? "✕" : e.waga === "warning" ? "⚠" : "ℹ"}</span>
@@ -645,6 +660,7 @@
   .logowanie { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; padding: 6px 8px 6px 12px; border-radius: 7px; border: 1px solid #6b5426; background: #2a2418; color: #f3d39a; font-size: 12.5px; }
   .logowanie span { flex: 1; }
   .logowanie button { height: 26px; padding: 0 12px; border: none; border-radius: 6px; background: var(--bursztyn); color: #241a08; font-weight: 700; font-size: 12px; cursor: pointer; }
+  .kompakt .streszczenie { max-height: 420px; overflow: auto; padding: 6px 14px 10px; border-top: 1px solid var(--ramka); font-size: 12.5px; }
   .komunikat { display: flex; gap: 10px; align-items: flex-start; padding: 8px 12px; border-radius: 8px; border: 1px solid #2f4a5c; background: #18242d; font-size: 12.5px; color: var(--tekst-2); }
   .komunikat.warning { border-color: #6b5426; background: #2a2418; color: #f3d39a; }
   .komunikat.error { border-color: #6b2f35; background: #2a1719; color: #f4b4b9; }

@@ -231,6 +231,9 @@ class Deck {
   oknoNowej = $state(false);
   /** Widok jednej sesji: czy dolny terminal (lokalna powłoka w katalogu projektu) jest pokazany - per sesja. */
   terminalDolny = $state<Record<string, boolean>>({});
+  /** dolny terminal otwarty przez „Zaloguj” - co najmniej pół wysokości, dopóki użytkownik nie przeciągnie krawędzi */
+  dolnyLogowanie = $state<Record<string, boolean>>({});
+  private czasomierzeLogowania: Record<string, number> = {};
   /** Limity planu Claude (kafel na dole Pulpitu) - ostatnie zgłoszone przez pasek stanu którejś sesji Claude. */
   limity = $state<LimityClaude | null>(null);
   /** Terminal z otwartym paskiem szukania (Ctrl+Shift+F) - id sesji albo jej dolnego terminala. */
@@ -568,6 +571,7 @@ class Deck {
       r.start(start);
     } catch (e) {
       r.startuje = false;
+      r.wczytuje = false;
       r.info(t("Nie udało się uruchomić sesji: {blad}", { blad: String(e) }), "blad");
       s.zakonczona = true;
     }
@@ -717,18 +721,46 @@ class Deck {
   /** Polecenie logowania agenta w terminalu (dla „Zaloguj” w oknie) - null, gdy nie znamy. */
   polecenieLogowania(id: string): string | null {
     const p = this.sesja(id)?.profil;
-    return p === "claude" ? "claude /login" : p === "codex" ? "codex login" : p === "gemini" ? "gemini" : null;
+    return p === "claude" ? "claude /login" : p === "codex" ? "codex login" : p === "gemini" ? "gemini"
+      : p === "udawany" ? "echo udawane logowanie" : null;
   }
 
-  /** „Zaloguj” w oknie: terminal pod panelem (powłoka w katalogu projektu) z poleceniem logowania agenta. */
+  /** „Zaloguj” w oknie: terminal pod panelem (powłoka w katalogu projektu) z poleceniem logowania agenta. Terminal
+   *  wyższy niż zwykle (logowanie pokazuje link i kod), a po udanym logowaniu pasek i terminal znikają same. */
   async zalogujAgenta(id: string) {
     const polecenie = this.polecenieLogowania(id);
     if (!polecenie) return;
     const tid = idTerminalaDolnego(id);
     const byl = !!terminal(tid);
+    this.dolnyLogowanie[id] = true;
     if (!this.terminalDolny[id]) await this.przelaczTerminalDolny(id);
     // świeża powłoka potrzebuje chwili na monit
     setTimeout(() => api.pisz(tid, polecenie + "\r").catch(() => {}), byl ? 0 : 700);
+    // agent sam nie zauważy logowania w innym procesie (sprawdza przy starcie i przy wiadomości) - pytamy co 3 s,
+    // najwyżej 10 min; nakładka Claude odpowiada od razu starym stanem, a nowy wysyła potem auth/status_update
+    clearInterval(this.czasomierzeLogowania[id]);
+    const od = Date.now();
+    this.czasomierzeLogowania[id] = window.setInterval(() => {
+      const stan = rozmowa(id)?.konto?.stan;
+      if (!this.sesja(id) || stan !== "unauthenticated" || Date.now() - od > 600_000) {
+        clearInterval(this.czasomierzeLogowania[id]);
+        delete this.czasomierzeLogowania[id];
+        if (stan === "authenticated" && this.sesja(id)) this.poZalogowaniu(id, !byl);
+        return;
+      }
+      api.acpLogowanie(id).catch(() => {});
+    }, 3000);
+  }
+
+  /** Zalogowano: terminal otwarty przez „Zaloguj” zamykamy (w środku zostałby agent), wcześniejszy tylko chowamy. */
+  private poZalogowaniu(id: string, nasz: boolean) {
+    delete this.dolnyLogowanie[id];
+    if (!this.terminalDolny[id]) return;
+    if (!nasz) return void this.przelaczTerminalDolny(id);
+    const tid = idTerminalaDolnego(id);
+    api.zamknij(tid).catch(() => {});
+    usunTerminal(tid);
+    delete this.terminalDolny[id];
   }
 
   /** Tytuł rozmowy od agenta: w dymku nagłówka; sesja z nazwą nadaną automatycznie - „projekt · tytuł”. */
@@ -833,6 +865,7 @@ class Deck {
     if (id.endsWith(PRZYROSTEK_DOLNEGO)) {
       usunTerminal(id);
       delete this.terminalDolny[id.slice(0, -PRZYROSTEK_DOLNEGO.length)];
+      delete this.dolnyLogowanie[id.slice(0, -PRZYROSTEK_DOLNEGO.length)];
       return;
     }
     const s = this.sesja(id);
@@ -1035,6 +1068,7 @@ class Deck {
     if (!s) return;
     const pokaz = !this.terminalDolny[id];
     this.terminalDolny[id] = pokaz;
+    if (!pokaz) delete this.dolnyLogowanie[id];
     const tid = idTerminalaDolnego(id);
     if (!pokaz || terminal(tid)) {
       if (pokaz) requestAnimationFrame(() => terminal(tid)?.term.focus());

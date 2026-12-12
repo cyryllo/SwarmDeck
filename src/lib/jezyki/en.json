@@ -597,5 +597,11 @@
   "Konto:": "Account:",
   "Wyślij ponownie": "Send again",
   "Agent nie jest zalogowany - zaloguj się, potem wyślij wiadomość jeszcze raz.": "The agent is not signed in - sign in, then send your message again.",
-  "Zaloguj": "Sign in"
+  "Zaloguj": "Sign in",
+  "Wczytuję rozmowę…": "Loading the conversation…",
+  "Rozmowa skompaktowana": "Conversation compacted",
+  "Kompaktowanie nieudane": "Compaction failed",
+  "Kompaktowanie przerwane": "Compaction cancelled",
+  "Kompaktuję rozmowę…": "Compacting the conversation…",
+  "Klik - pokaż / schowaj streszczenie": "Click - show / hide the summary"
 }

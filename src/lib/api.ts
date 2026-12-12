@@ -397,6 +397,7 @@ export const api = {
   acpOpcja: (id: string, opcja: string, wartosc: string | boolean) => invoke<OpcjaAcp[]>("acp_opcja", { id, opcja, wartosc }),
   obrazBase64: (sciezka: string) => invoke<[string, string]>("obraz_base64", { sciezka }),
   acpRozmowy: (id: string) => invoke<{ sessionId: string; title?: string | null; updatedAt?: string | null }[]>("acp_rozmowy", { id }),
+  acpLogowanie: (id: string) => invoke<void>("acp_logowanie", { id }),
   acpTryb: (id: string, tryb: string) => invoke<void>("acp_tryb", { id, tryb }),
   plikiProjektu: (katalog: string) => invoke<string[]>("pliki_projektu", { katalog }),
   naLimity: (f: (l: LimityClaude) => void) => listen<LimityClaude>("limity", (e) => f(e.payload)),
