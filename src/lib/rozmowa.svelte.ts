@@ -55,6 +55,9 @@ export function pytaniaZeSchematu(schemat: any, wiadomosc: string): Pytanie[] {
   return lista;
 }
 
+/** najkrótsza przerwa między powiadomieniami z tur zaczętych przez agenta (jedna sesja) */
+const PRZERWA_SAMO_POWIADOMIEN = 3 * 60_000;
+
 export type Element =
   | { typ: "ty"; tekst: string; pliki: string[]; obrazy?: string[] }
   | { typ: "tekst"; tekst: string; mysl: boolean }
@@ -88,6 +91,11 @@ export class Rozmowa {
    *  więc bez odpowiedzi na nie. Początek = pierwsza aktywność; koniec = usage_update (nakładka Claude wysyła je na
    *  końcu każdej tury) albo cisza bez trwających kroków i bez prośby o zgodę. */
   private samodzielna = false;
+  /** agent coś do nas napisał w turze zaczętej przez siebie (nie tylko myśli i kroki) */
+  private napisalSam = false;
+  /** kiedy ostatnio tura zaczęta przez agenta dała powiadomienie - długie polecenia w tle (np. docker przez SSH)
+   *  budzą Claude Code co chwilę, a każde przebudzenie to osobna tura */
+  private ostatnieSamoPowiadomienie = 0;
   /** Historia wczytywanej rozmowy (session/load przysyła ją kawałkami przed startem) - zbierana tu i rysowana raz
    *  w start(); rysowanie kawałek po kawałku przewijało okno od początku do końca i trwało przy długiej rozmowie. */
   private wczytywane: any[] = [];
@@ -107,7 +115,8 @@ export class Rozmowa {
   /** stan logowania agenta (auth/status): authenticated / unauthenticated / unknown + opis konta */
   konto = $state<{ stan: string; opis: string } | null>(null);
   /** zmiana stanu sesji (pracuje / czeka / gotowe) - ustawia ją deck */
-  naStan: (s: StanSesji) => void = () => {};
+  /** `cicho` - zmiana stanu bez powiadomienia */
+  naStan: (s: StanSesji, cicho?: boolean) => void = () => {};
   naKoniec: (blad: string) => void = () => {};
   /** tytuł rozmowy od agenta (session_info_update) */
   naTytul: (tytul: string) => void = () => {};
@@ -210,13 +219,13 @@ export class Rozmowa {
     return this.wToku === 0;
   }
 
-  private koniecTury(uwaga: string) {
+  private koniecTury(uwaga: string, cicho = false) {
     this.pracuje = false;
     // niewykorzystane prośby o zgodę (anulowane przy przerwaniu) - już nieaktualne
     if (this.zgoda !== null) this.elementy = this.elementy.filter((e) => e.typ !== "zgoda" && e.typ !== "pytania");
     this.zgoda = null;
     if (uwaga) this.info(uwaga, "nie");
-    this.naStan("gotowe");
+    this.naStan("gotowe", cicho);
   }
 
   /** Aktywność agenta, gdy nic od nas nie czeka na odpowiedź = tura zaczęta przez agenta. `nowa` - tekst, myśl
@@ -225,6 +234,7 @@ export class Rozmowa {
     if (this.startuje) return; // historia wczytywanej rozmowy (session/load) to nie praca
     if (nowa && this.wToku === 0 && !this.pracuje) {
       this.samodzielna = true;
+      this.napisalSam = false;
       this.pracuje = true;
       this.naStan("pracuje");
     }
@@ -245,7 +255,11 @@ export class Rozmowa {
     clearTimeout(this.czasomierzCiszy);
     if (!this.samodzielna) return;
     this.samodzielna = false;
-    if (this.wToku === 0) this.koniecTury("");
+    if (this.wToku > 0) return;
+    // powiadomienie tylko, gdy agent coś napisał, i najwyżej raz na 3 min na sesję; inaczej „gotowe” po cichu
+    const cicho = !this.napisalSam || Date.now() - this.ostatnieSamoPowiadomienie < PRZERWA_SAMO_POWIADOMIEN;
+    if (!cicho) this.ostatnieSamoPowiadomienie = Date.now();
+    this.koniecTury("", cicho);
   }
 
   private aktualizacja(u: any) {
@@ -256,6 +270,7 @@ export class Rozmowa {
       case "agent_message_chunk":
       case "agent_thought_chunk": {
         const mysl = u.sessionUpdate === "agent_thought_chunk";
+        if (this.samodzielna && !mysl && tekst(u.content).trim()) this.napisalSam = true;
         const ost = this.elementy.at(-1);
         if (ost?.typ === "tekst" && ost.mysl === mysl) ost.tekst += tekst(u.content);
         else this.elementy.push({ typ: "tekst", tekst: tekst(u.content), mysl });

@@ -563,7 +563,7 @@ class Deck {
     s.stan = "bezczynna";
     s.odKiedy = Date.now();
     const r = nowaRozmowa(id);
-    r.naStan = (st) => this.ustawStan(id, st);
+    r.naStan = (st, cicho) => this.ustawStan(id, st, cicho);
     r.naTytul = (tytul) => this.tytulRozmowy(id, tytul);
     r.naKoniec = () => {
       // koniec STAREGO procesu (ponowne uruchomienie, przełączenie na terminal) nie kończy nowej sesji
@@ -792,13 +792,14 @@ class Deck {
     }
   }
 
-  ustawStan(id: string, stan: StanSesji) {
+  /** `cicho` - bez powiadomienia (np. tura, którą agent zaczął sam i nic nie napisał) */
+  ustawStan(id: string, stan: StanSesji, cicho = false) {
     const s = this.sesja(id);
     if (!s || s.zakonczona || s.stan === stan) return;
     const poprzedni = s.stan;
     s.stan = stan;
     s.odKiedy = Date.now();
-    if (stan === "czeka" || (stan === "gotowe" && poprzedni === "pracuje")) {
+    if (!cicho && (stan === "czeka" || (stan === "gotowe" && poprzedni === "pracuje"))) {
       const agent = s.model ?? t(this.profilSesji(id)?.nazwa ?? s.profil);
       const kontekst = { zestaw: this.zestaw(s.zestaw)?.nazwa ?? "", agent: s.ssh ? `${agent} · ${s.ssh.adres}` : agent };
       powiadom(s, kontekst, this.widoczna(id));

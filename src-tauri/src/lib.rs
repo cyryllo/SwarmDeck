@@ -601,8 +601,9 @@ struct OtworzSesje {
 /// „otworz-sesje” dla interfejsu). Gdzie indziej zwykłe powiadomienie wtyczki.
 #[tauri::command]
 fn powiadom(app: AppHandle, id: String, tytul: String, tresc: String) {
-    // tryb pokazowy (zrzuty, testy) nie wysyła powiadomień na prawdziwy pulpit użytkownika
+    // tryb pokazowy (zrzuty, testy) nie wysyła powiadomień na prawdziwy pulpit użytkownika - tylko ślad do testów
     if tryb_pokazowy() {
+        eprintln!("swarmdeck: powiadomienie (pokaz): {tytul}");
         return;
     }
     #[cfg(target_os = "linux")]

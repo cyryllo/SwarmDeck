@@ -170,6 +170,24 @@
       // edycja sesji i menu sesji (zrzuty) / zamiana paneli miejscami
       // zrzut do README i na stronę: panele 2×2 - dwa terminale i dwa panele okienkowe (zgoda z różnicami, pytania)
       // tura zaczęta przez samego agenta (bez naszej wiadomości): tekst + krok, po 4 s zużycie = koniec tury
+      // seria tur zaczętych przez agenta (polecenia w tle): sam krok - po cichu; z tekstem - powiadomienie;
+      // drugi tekst w ciągu 3 min - po cichu. Pulpit, żeby sesja nie była „widoczna” (wtedy i tak bez powiadomień).
+      if (start.widok_pokazowy === "okno-samo-seria" && start.katalog_pokazowy) {
+        const katalog = start.katalog_pokazowy;
+        setTimeout(async () => {
+          const id = await deck.nowa({ nazwa: "serwer · docker", profil: "udawany", katalog, kolor: "#4fd1c5", okno: true });
+          deck.pokazPulpit();
+          const tura = (n: number, tekst: string) => {
+            const r = rozmowa(id);
+            if (tekst) r?.zdarzenie({ typ: "update", update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: tekst } } });
+            r?.zdarzenie({ typ: "update", update: { sessionUpdate: "tool_call", toolCallId: `seria-${n}`, title: "ssh dev docker ps", kind: "execute", status: "completed" } });
+            setTimeout(() => r?.zdarzenie({ typ: "update", update: { sessionUpdate: "usage_update", used: 1000 * n, size: 200000 } }), 1500);
+          };
+          setTimeout(() => tura(1, ""), 3000);
+          setTimeout(() => tura(2, "Obraz zbudowany, kontener działa."), 6000);
+          setTimeout(() => tura(3, "Testy w kontenerze przeszły."), 9000);
+        }, 2500);
+      }
       if (start.widok_pokazowy === "okno-samo" && start.katalog_pokazowy) {
         const katalog = start.katalog_pokazowy;
         setTimeout(async () => {
