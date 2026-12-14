@@ -597,7 +597,8 @@ fn stan_zasobnika(app: AppHandle, pracuje: u32, czeka: u32, gotowe: u32, bezczyn
     }
 }
 
-#[cfg(target_os = "linux")]
+/// Zdarzenie „otworz-sesje” po kliknięciu powiadomienia (Linux: akcja „Pokaż”, Windows: klik w toast).
+#[cfg(any(target_os = "linux", windows))]
 #[derive(Clone, Serialize)]
 struct OtworzSesje {
     id: String,
