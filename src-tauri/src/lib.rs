@@ -334,10 +334,14 @@ fn znajdz_polecenie(polecenie: &str) -> Option<PathBuf> {
     if p.is_absolute() {
         return p.exists().then(|| p.to_path_buf());
     }
-    let rozszerzenia: &[&str] = if cfg!(windows) { &["", ".exe", ".cmd", ".bat"] } else { &[""] };
-    std::env::split_paths(&sciezka()).find_map(|k| {
-        rozszerzenia.iter().map(|r| k.join(format!("{polecenie}{r}"))).find(|f| f.is_file())
-    })
+    znajdz_w_katalogach(polecenie, std::env::split_paths(&sciezka()), cfg!(windows))
+}
+
+/// Windows: najpierw .exe / .cmd / .bat, bez rozszerzenia na końcu - npm kładzie obok `program.cmd` także
+/// `program` (skrypt basha), którego Windows nie uruchomi (os error 193).
+fn znajdz_w_katalogach(polecenie: &str, katalogi: impl Iterator<Item = PathBuf>, windows: bool) -> Option<PathBuf> {
+    let rozszerzenia: &[&str] = if windows { &[".exe", ".cmd", ".bat", ""] } else { &[""] };
+    katalogi.into_iter().find_map(|k| rozszerzenia.iter().map(|r| k.join(format!("{polecenie}{r}"))).find(|f| f.is_file()))
 }
 
 fn tryb_pokazowy() -> bool {
@@ -1214,7 +1218,8 @@ async fn acp_start(app: AppHandle, id: String, profil: String, katalog: String, 
     zmienne.push(("UDAWANY_JEZYK".to_string(), if jezyk::angielski() { "en" } else { "pl" }.to_string()));
     zmienne.extend(p.zmienne.iter().filter_map(|z| z.split_once('=')).map(|(k, v)| (k.trim().to_string(), v.to_string())));
     // nakładka Claude korzysta z zainstalowanego Claude Code (jego logowanie i ustawienia)
-    if p.id == "claude" && let Some(c) = znajdz_polecenie("claude") {
+    // (Windows: tylko claude.exe - nakładka uruchamia go bez powłoki, a claude.cmd z npm tak nie wystartuje)
+    if p.id == "claude" && let Some(c) = znajdz_polecenie("claude").filter(|c| !cfg!(windows) || c.extension().is_some_and(|e| e.eq_ignore_ascii_case("exe"))) {
         zmienne.push(("CLAUDE_CODE_EXECUTABLE".to_string(), c.to_string_lossy().into_owned()));
     }
     // Ollama / LiteLLM w oknie: ten sam swarmdeck-czat co w terminalu, tylko w trybie --acp
@@ -1908,4 +1913,22 @@ mod testy_zasobnika {
         assert_eq!(liczniki_stanow(0, 0, 0, 4), "bezczynna 4");
         assert_eq!(liczniki_stanow(0, 0, 0, 0), "Brak sesji");
     }
+}
+
+#[cfg(test)]
+#[test]
+fn windows_wybiera_cmd_z_npm_a_nie_skrypt_basha() {
+    let d = std::env::temp_dir().join(format!("swarmdeck-polecenie-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    for plik in ["narzedzie", "narzedzie.cmd", "narzedzie.ps1", "tylko-bez"] {
+        std::fs::write(d.join(plik), "").unwrap();
+    }
+    let szukaj = |p: &str, w: bool| znajdz_w_katalogach(p, std::iter::once(d.clone()), w);
+    assert_eq!(szukaj("narzedzie", true), Some(d.join("narzedzie.cmd")));
+    assert_eq!(szukaj("narzedzie", false), Some(d.join("narzedzie")));
+    // polecenie podane już z rozszerzeniem i plik bez rozszerzenia - dalej znajdowane
+    assert_eq!(szukaj("narzedzie.cmd", true), Some(d.join("narzedzie.cmd")));
+    assert_eq!(szukaj("tylko-bez", true), Some(d.join("tylko-bez")));
+    let _ = std::fs::remove_dir_all(&d);
 }

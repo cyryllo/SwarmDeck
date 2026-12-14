@@ -104,6 +104,7 @@ pub fn wersja(sciezka_programu: &std::path::Path, path: &str) -> Option<String> 
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
+        .inspect_err(|e| eprintln!("swarmdeck: {} --version: {e}", sciezka_programu.display()))
         .ok()?;
     let start = std::time::Instant::now();
     loop {

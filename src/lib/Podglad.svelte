@@ -11,6 +11,7 @@
   import { deck } from "./deck.svelte";
   import Edytor from "./Edytor.svelte";
   import { t } from "./i18n.svelte";
+  import { obrazyLokalne } from "./obrazyMarkdown";
 
   type Widok = "kod" | "zmiany" | "strona" | "obraz" | "markdown";
 
@@ -162,7 +163,11 @@
   //     pola wyboru [ ] / [x] klikalne - zmieniają plik.
   const html = $derived(
     widok === "markdown" && tekst !== null
-      ? DOMPurify.sanitize(marked.parse(edycja ?? tekst, { async: false }) as string).replace(/(<input[^>]*?) disabled(="")?/g, "$1")
+      ? obrazyLokalne(
+          DOMPurify.sanitize(marked.parse(edycja ?? tekst, { async: false }) as string).replace(/(<input[^>]*?) disabled(="")?/g, "$1"),
+          sciezka ?? "",
+          convertFileSrc,
+        )
       : "",
   );
   const ZADANIE = /^(\s*(?:[-*+]|\d+[.)])\s+)\[( |x|X)\]/gm;
@@ -348,6 +353,7 @@
   .markdown :global(pre) { background: #0f1114; padding: 10px; border-radius: 6px; overflow: auto; }
   .markdown :global(pre code) { background: none; padding: 0; }
   .markdown :global(a) { color: var(--akcent-jasny); }
+  .markdown :global(img) { max-width: 100%; height: auto; }
   .markdown :global(li:has(> input[type="checkbox"])) { list-style: none; margin-left: -18px; }
   .markdown :global(input[type="checkbox"]) { cursor: pointer; accent-color: var(--akcent); }
   .markdown :global(table) { border-collapse: collapse; }

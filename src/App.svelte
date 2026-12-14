@@ -392,6 +392,12 @@
   }
 
   function klawisze(e: KeyboardEvent) {
+    // F5 / Ctrl+R przeładowałyby program (i przerwały sesje); w terminalu należą do powłoki (Ctrl+R = historia)
+    const przeladuj = e.key === "F5" || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "r");
+    if (przeladuj && !(e.target as HTMLElement | null)?.closest?.(".xterm")) {
+      e.preventDefault();
+      return;
+    }
     if (!czySkrotProgramu(e)) return;
     e.preventDefault();
     const k = e.key.toLowerCase();
@@ -409,6 +415,16 @@
     else if (k === "d") deck.widok = deck.widok === "pulpit" ? "panele" : "pulpit";
   }
 
+  // Menu prawego kliku z przeglądarki (WebKitGTK / WebView2) ma „Odśwież” / „Wstecz” - jeden klik przeładowuje
+  // program i przerywa wszystkie sesje. Zostaje tylko w polach tekstowych i przy zaznaczeniu (wytnij / kopiuj / wklej).
+  function menuPrzegladarki(e: MouseEvent) {
+    if (e.defaultPrevented) return; // własne menu (terminal, sesja)
+    const cel = e.target as HTMLElement | null;
+    if (cel?.closest("input, textarea, [contenteditable='true'], [contenteditable='']")) return;
+    if (!window.getSelection()?.isCollapsed) return;
+    e.preventDefault();
+  }
+
   function opisSesji(id: string, stan: string) {
     const z = deck.zestaw(deck.sesja(id)?.zestaw ?? "");
     if (z?.przypiete.includes(id) && deck.naPanelu(id)) return `${t(stan)} · ${t("przypięta")}`;
@@ -416,7 +432,7 @@
   }
 </script>
 
-<svelte:window onkeydowncapture={klawisze} />
+<svelte:window onkeydowncapture={klawisze} oncontextmenu={menuPrzegladarki} />
 
 <div class="aplikacja">
   <header>
