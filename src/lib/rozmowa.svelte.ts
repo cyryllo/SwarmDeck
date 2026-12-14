@@ -129,15 +129,35 @@ export class Rozmowa {
     this.wczytuje = false;
   }
 
-  start(r: { modes?: { currentModeId?: string; availableModes?: { id: string; name: string; description?: string }[] } | null; agentInfo?: { title?: string; name?: string }; configOptions?: OpcjaAcp[] | null; obrazy?: boolean; historia?: boolean }) {
+  /** Koniec startu przychodzi dwiema drogami: wynik acp_start (polecenie) i znacznik „wczytano” w kanale zdarzeń, po
+   *  ostatnim kawałku wczytywanej rozmowy. Kolejność między nimi nie jest pewna - przy długiej rozmowie wynik bywał
+   *  pierwszy, a spóźnione kawałki historii wyglądały jak tura zaczęta przez agenta („pracuje”, potem „gotowe” i
+   *  powiadomienie przy starcie programu). Start kończy się dopiero, gdy są oba. */
+  private wynikStartu = false;
+  private znacznikStartu = false;
+  private czasomierzStartu = 0;
+
+  private dokonczStart() {
+    if (!this.startuje || !this.wynikStartu || !this.znacznikStartu) return;
+    clearTimeout(this.czasomierzStartu);
     this.wczytajHistorie(); // jeszcze przy startuje = true - historia to nie praca agenta
     this.startuje = false;
+  }
+
+  start(r: { modes?: { currentModeId?: string; availableModes?: { id: string; name: string; description?: string }[] } | null; agentInfo?: { title?: string; name?: string }; configOptions?: OpcjaAcp[] | null; obrazy?: boolean; historia?: boolean }) {
     this.opcje = r.configOptions ?? [];
     this.obrazy = !!r.obrazy;
     this.historia = !!r.historia;
     this.tryby = (r.modes?.availableModes ?? []).map((m) => ({ id: m.id, nazwa: m.name, opis: m.description ?? "" }));
     this.tryb = r.modes?.currentModeId ?? "";
     this.agent = r.agentInfo?.title || r.agentInfo?.name || "";
+    this.wynikStartu = true;
+    // zapas: gdyby znacznik nie przyszedł (stary backend), nie blokujemy okna
+    this.czasomierzStartu = window.setTimeout(() => {
+      this.znacznikStartu = true;
+      this.dokonczStart();
+    }, 10_000);
+    this.dokonczStart();
   }
 
   /** Wiadomość użytkownika - na ekran od razu, zanim agent odpowie. */
@@ -160,6 +180,10 @@ export class Rozmowa {
 
   zdarzenie(z: Zdarzenie) {
     switch (z.typ) {
+      case "wczytano":
+        this.znacznikStartu = true;
+        this.dokonczStart();
+        return;
       case "update":
         // przed startem to historia wczytywanej rozmowy - na raz w start()
         if (this.startuje) {

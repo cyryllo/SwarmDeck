@@ -1,7 +1,8 @@
 <script lang="ts">
-  // Karty zestawów nad panelami (Ctrl+1..9). Podwójny klik = zmiana nazwy; × na pustym zestawie = usuń.
+  // Karty zestawów nad panelami (Ctrl+1..9). Podwójny klik = zmiana nazwy; ✕ = zamknij (pusty od razu, z sesjami -
+  // po potwierdzeniu, razem z agentami).
   // Prawy klik na karcie = menu (zmień nazwę, zapisz jako szablon, usuń); „+” = pusty zestaw albo z szablonu.
-  import { deck } from "./deck.svelte";
+  import { deck, KOLORY_STANU } from "./deck.svelte";
   import { t } from "./i18n.svelte";
 
   let edytowany = $state<string | null>(null);
@@ -102,8 +103,8 @@
           {#if deck.czyZestawCzeka(z.id)}<span class="czeka" title={t("Sesja w tym zestawie czeka")}></span>{/if}
           {#if i < 9}<span class="skrot">Ctrl+{i + 1}</span>{/if}
         </button>
-        {#if !deck.sesjeZestawu(z.id).length && deck.zestawy.length > 1}
-          <button type="button" class="usun" title={t("Usuń pusty zestaw")} aria-label={t("Usuń zestaw")} onclick={() => deck.usunZestaw(z.id)}>✕</button>
+        {#if deck.zestawy.length > 1}
+          <button type="button" class="usun" title={deck.sesjeZestawu(z.id).length ? t("Zamknij zestaw razem z sesjami…") : t("Usuń pusty zestaw")} aria-label={t("Zamknij zestaw")} onclick={() => deck.poprosOZamkniecieZestawu(z.id)}>✕</button>
         {/if}
       {/if}
     </div>
@@ -142,11 +143,45 @@
     <button type="button" role="menuitem" disabled={!deck.sesje.length} title={t("Wszystkie karty z sesjami i katalogami projektów - obszar pracy wróci jednym kliknięciem")} onclick={() => ((deck.oknoSzablonu = { tryb: "zapisz-wszystkie" }), zamknijMenu())}>{t("Zapisz wszystkie jako szablon…")}</button>
     <button type="button" role="menuitem" disabled={nr <= 0} onclick={() => (deck.przesunZestaw(nr, nr - 1), zamknijMenu())}>← {t("Przesuń w lewo")}</button>
     <button type="button" role="menuitem" disabled={nr >= deck.zestawy.length - 1} onclick={() => (deck.przesunZestaw(nr, nr + 1), zamknijMenu())}>{t("Przesuń w prawo")} →</button>
-    <button type="button" role="menuitem" class="usun-menu" disabled={!!deck.sesjeZestawu(id).length || deck.zestawy.length < 2} title={deck.sesjeZestawu(id).length ? t("Tylko pusty zestaw") : ""} onclick={() => (deck.usunZestaw(id), zamknijMenu())}>{t("Usuń zestaw")}</button>
+    <button type="button" role="menuitem" class="usun-menu" disabled={deck.zestawy.length < 2} title={deck.zestawy.length < 2 ? t("To jedyny zestaw") : ""} onclick={() => (deck.poprosOZamkniecieZestawu(id), zamknijMenu())}>{deck.sesjeZestawu(id).length ? t("Zamknij zestaw…") : t("Usuń zestaw")}</button>
+  </div>
+{/if}
+
+{#if deck.pytanieZestawu}
+  {@const z = deck.zestaw(deck.pytanieZestawu)}
+  {@const sesje = deck.sesjeZestawu(deck.pytanieZestawu)}
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <div class="tlo-pytania" onclick={(e) => e.target === e.currentTarget && (deck.pytanieZestawu = null)} onkeydown={(e) => e.key === "Escape" && (deck.pytanieZestawu = null)}>
+    <div class="pytanie" role="alertdialog" aria-label={t("Zamknąć zestaw?")}>
+      <h2>{t("Zamknąć zestaw „{nazwa}”?", { nazwa: z?.nazwa ?? "" })}</h2>
+      <p>{t("Te sesje zostaną zamknięte, a ich agenci zatrzymani:")}</p>
+      <ul>
+        {#each sesje as s (s.id)}
+          <li><span class="pasek" style:background={s.kolor}></span>{s.nazwa}<span class="stan" style:color={s.zakonczona ? "var(--szary-2)" : KOLORY_STANU[s.stan]}>{t(s.zakonczona ? "zakończona" : s.stan)}</span></li>
+        {/each}
+      </ul>
+      <div class="przyciski">
+        <!-- svelte-ignore a11y_autofocus -->
+        <button type="button" class="anuluj" autofocus onclick={() => (deck.pytanieZestawu = null)}>{t("Anuluj")}</button>
+        <button type="button" class="zamknij" onclick={() => deck.pytanieZestawu && deck.zamknijZestaw(deck.pytanieZestawu)}>{t("Zamknij zestaw i sesje ({liczba})", { liczba: sesje.length })}</button>
+      </div>
+    </div>
   </div>
 {/if}
 
 <style>
+  .tlo-pytania { position: fixed; inset: 0; background: #0009; display: grid; place-items: center; z-index: 40; }
+  .pytanie { width: 460px; padding: 18px 20px; border-radius: 12px; background: var(--karta); border: 1px solid #4a525c; box-shadow: 0 20px 60px #000a; }
+  .pytanie h2 { margin: 0 0 8px; font-size: 16px; }
+  .pytanie p { margin: 0 0 10px; color: var(--tekst-2); line-height: 1.45; }
+  .pytanie ul { list-style: none; margin: 0 0 14px; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 50vh; overflow: auto; }
+  .pytanie li { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .pytanie .pasek { width: 4px; height: 16px; border-radius: 2px; flex: none; }
+  .pytanie .stan { margin-left: auto; font-size: 12px; }
+  .przyciski { display: flex; justify-content: flex-end; gap: 8px; }
+  .przyciski button { height: 32px; padding: 0 14px; border-radius: 7px; font-size: 12.5px; cursor: pointer; color: var(--tekst); }
+  .anuluj { border: 1px solid var(--ramka-jasna); background: #2c3138; }
+  .zamknij { border: 1px solid #6b3a3f; background: #3a1d21; color: #f47c84 !important; font-weight: 600; }
   nav {
     height: 38px;
     flex: none;

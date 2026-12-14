@@ -188,6 +188,15 @@
           setTimeout(() => tura(3, "Testy w kontenerze przeszły."), 9000);
         }, 2500);
       }
+      // wczytanie długiej rozmowy (udawany agent z UDAWANY_HISTORIA) na Pulpicie: nie może dać „pracuje” ani powiadomienia
+      if (start.widok_pokazowy === "okno-wczytaj-dluga" && start.katalog_pokazowy) {
+        const katalog = start.katalog_pokazowy;
+        setTimeout(async () => {
+          const id = await deck.nowa({ nazwa: "serwer · wczytana", profil: "udawany", katalog, kolor: "#4fd1c5", okno: true });
+          deck.pokazPulpit();
+          setTimeout(() => deck.wznowRozmowe(id, "stara-rozmowa"), 3000);
+        }, 2500);
+      }
       if (start.widok_pokazowy === "okno-samo" && start.katalog_pokazowy) {
         const katalog = start.katalog_pokazowy;
         setTimeout(async () => {
@@ -259,6 +268,11 @@
       if (start.widok_pokazowy?.startsWith("podglad:") && start.katalog_pokazowy) {
         const plik = `${start.katalog_pokazowy}/${start.widok_pokazowy.slice(8)}`;
         setTimeout(() => deck.otworzPlik(plik), 3000);
+      }
+      // zamykanie zestawu z sesjami: pytanie; „zestaw-zamknij-tak” od razu potwierdza
+      if (start.widok_pokazowy?.startsWith("zestaw-zamknij")) {
+        setTimeout(() => deck.poprosOZamkniecieZestawu(deck.zestawy[0].id), 3000);
+        if (start.widok_pokazowy === "zestaw-zamknij-tak") setTimeout(() => deck.zamknijZestaw(deck.zestawy[0].id), 5000);
       }
       if (start.widok_pokazowy === "pulpit") setTimeout(() => deck.pokazPulpit(), 4000);
       if (start.widok_pokazowy === "sesja") setTimeout(() => deck.pokazSesje(deck.sesje[1].id), 4000);

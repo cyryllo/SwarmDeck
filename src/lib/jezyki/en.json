@@ -322,7 +322,6 @@
   "Z SZABLONU": "FROM A TEMPLATE",
   "Zarządzaj szablonami… (Ustawienia)": "Manage templates… (Settings)",
   "Zapisz jako szablon…": "Save as template…",
-  "Tylko pusty zestaw": "Only an empty set",
   "Claude + terminal": "Claude + terminal",
   "Claude ×2 + terminal": "Claude ×2 + terminal",
   "Pominięte (agent niezainstalowany): {agenci}": "Skipped (agent not installed): {agenci}",
@@ -612,5 +611,13 @@
   "Limit ({okno})": "Limit ({okno})",
   "Brak danych - pojawią się po starcie sesji Codexa w oknie (logowanie kontem ChatGPT; przy kluczu API limitów planu nie ma).": "No data yet - it appears when a Codex session starts in a window (sign-in with a ChatGPT account; with an API key there are no plan limits).",
   "Limity planu Codexa (konto ChatGPT) - wspólne dla wszystkich sesji Codexa.": "Codex plan limits (ChatGPT account) - shared by all Codex sessions.",
-  "Limity planu Codexa": "Codex plan limits"
+  "Limity planu Codexa": "Codex plan limits",
+  "Zamknij zestaw razem z sesjami…": "Close the set with its sessions…",
+  "Zamknij zestaw": "Close the set",
+  "To jedyny zestaw": "This is the only set",
+  "Zamknij zestaw…": "Close the set…",
+  "Zamknąć zestaw?": "Close the set?",
+  "Zamknąć zestaw „{nazwa}”?": "Close the set “{nazwa}”?",
+  "Te sesje zostaną zamknięte, a ich agenci zatrzymani:": "These sessions will be closed and their agents stopped:",
+  "Zamknij zestaw i sesje ({liczba})": "Close the set and sessions ({liczba})"
 }

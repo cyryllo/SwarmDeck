@@ -1260,6 +1260,8 @@ async fn acp_start(app: AppHandle, id: String, profil: String, katalog: String, 
                 e.tekst
             }
         })?;
+        // znacznik w kanale PO ostatnim kawałku wczytanej rozmowy - wynik polecenia może dojść do okna wcześniej
+        let _ = zdarzenia.send(serde_json::json!({ "typ": "wczytano" }));
         acp::odswiez_limity(&k);
         if wynik["logowanie"] == true {
             acp::odswiez_logowanie(&k);

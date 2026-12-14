@@ -124,6 +124,13 @@ pub fn uruchom() -> i32 {
                 sesja = params["sessionId"].as_str().unwrap_or("udawana").to_string();
                 wyslij(aktualizacja(&sesja, json!({ "sessionUpdate": "user_message_chunk", "content": { "type": "text", "text": t("Poprzednie pytanie", "Earlier question") } })));
                 wyslij(aktualizacja(&sesja, json!({ "sessionUpdate": "agent_message_chunk", "content": { "type": "text", "text": t("Poprzednia odpowiedź (wczytana).", "Earlier answer (loaded).") } })));
+                // długa rozmowa (UDAWANY_HISTORIA=<liczba tur>) - test wyścigu: wynik startu przed ostatnimi kawałkami
+                let tury: usize = std::env::var("UDAWANY_HISTORIA").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
+                for i in 0..tury {
+                    wyslij(aktualizacja(&sesja, json!({ "sessionUpdate": "user_message_chunk", "content": { "type": "text", "text": format!("Pytanie {i}") } })));
+                    wyslij(aktualizacja(&sesja, json!({ "sessionUpdate": "tool_call", "toolCallId": format!("h{i}"), "title": format!("ssh dev docker build #{i}"), "kind": "execute", "status": "completed" })));
+                    wyslij(aktualizacja(&sesja, json!({ "sessionUpdate": "agent_message_chunk", "content": { "type": "text", "text": format!("Odpowiedź {i}: {}", "obraz zbudowany, kontener działa. ".repeat(400)) } })));
+                }
                 wyslij(odp(&id.unwrap_or(Value::Null), json!({ "modes": { "currentModeId": "default", "availableModes": [{ "id": "default", "name": t("Pytaj o zgodę", "Ask for permission") }] } })));
             }
             "session/set_config_option" => {

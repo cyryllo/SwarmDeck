@@ -329,11 +329,31 @@ class Deck {
     this.zestawy = lista;
   }
 
-  /** Usuwa pusty zestaw (z sesjami - nie, żeby nic nie zginęło przypadkiem). */
+  /** Usuwa pusty zestaw (z sesjami - nie, żeby nic nie zginęło przypadkiem; do tego zamknijZestaw). */
   usunZestaw(id: string) {
     if (this.sesjeZestawu(id).length || this.zestawy.length < 2) return;
+    const nr = this.zestawy.findIndex((x) => x.id === id);
     this.zestawy = this.zestawy.filter((x) => x.id !== id);
-    if (this.zestawId === id) this.zestawId = this.zestawy[0].id;
+    // jak w przeglądarce: karta obok zamkniętej, nie zawsze pierwsza
+    if (this.zestawId === id) this.zestawId = this.zestawy[Math.min(nr, this.zestawy.length - 1)].id;
+  }
+
+  /** Zestaw, o którego zamknięcie (razem z sesjami) pytamy - okno w Zestawy.svelte. */
+  pytanieZestawu = $state<string | null>(null);
+
+  /** ✕ / „Zamknij zestaw…”: pusty od razu, z sesjami - najpierw pytanie. */
+  poprosOZamkniecieZestawu(id: string) {
+    if (this.zestawy.length < 2) return;
+    if (this.sesjeZestawu(id).length) this.pytanieZestawu = id;
+    else this.usunZestaw(id);
+  }
+
+  /** Zamyka zestaw razem z jego sesjami (agenci zatrzymani) - po potwierdzeniu użytkownika. */
+  zamknijZestaw(id: string) {
+    this.pytanieZestawu = null;
+    if (this.zestawy.length < 2) return;
+    for (const s of this.sesjeZestawu(id)) this.usun(s.id);
+    this.usunZestaw(id);
   }
 
   // --- panele bieżącego zestawu ---
