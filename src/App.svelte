@@ -5,6 +5,7 @@
   import { deck, KOLORY_STANU, UKLADY, czySkrotProgramu, opisCzasu, type SekcjaUstawien } from "./lib/deck.svelte";
   import { i18n, t, zsynchronizujJezyk } from "./lib/i18n.svelte";
   import { polaczPulpit } from "./lib/polaczenia";
+  import PrzyciskPolaczen from "./lib/PrzyciskPolaczen.svelte";
   import { rozmowa } from "./lib/rozmowa.svelte";
   import { ostatniTerminal, szukaj, terminal, zaznaczWszystko } from "./lib/terminale";
   import Ustawienia from "./lib/Ustawienia.svelte";
@@ -290,6 +291,49 @@
       }
       // klik w powiadomienie sesji spoza paneli (to samo, co robi prawdziwe powiadomienie)
       if (start.widok_pokazowy === "powiadomienie-klik") setTimeout(() => deck.poKlikuPowiadomienia(deck.sesje[1].id), 3000);
+      // pusty zestaw („Zestaw N”) + pierwsza sesja w nim -> karta dostaje nazwę projektu
+      if (start.widok_pokazowy === "zestaw-nazwa-projektu" && start.katalog_pokazowy) {
+        const katalog = start.katalog_pokazowy;
+        setTimeout(async () => {
+          const zid = deck.dodajZestaw();
+          await deck.nowa({ nazwa: "sesja", profil: "udawany", katalog, kolor: "#4fd1c5", zestaw: zid });
+        }, 3000);
+      }
+      // edycja grupy połączenia litera po literze: pole nie może tracić kursora (wynik w pasku na dole)
+      if (start.widok_pokazowy === "grupa-pisanie") {
+        deck.pokazUstawienia("ssh");
+        setTimeout(async () => {
+          const wiersz = [...document.querySelectorAll(".wiersz")].find((w) => w.textContent?.includes("gitlab"));
+          [...(wiersz?.querySelectorAll("button") ?? [])].find((b) => b.textContent === t("Edytuj"))?.click();
+          await new Promise((r) => setTimeout(r, 300));
+          const pole = () => document.querySelector<HTMLInputElement>(".grupa-pole input");
+          pole()?.focus();
+          const tekst = "Nowa grupa\\Testy";
+          for (let i = 1; i <= tekst.length; i++) {
+            const p = pole();
+            if (!p || document.activeElement !== p) break;
+            p.value = tekst.slice(0, i);
+            p.dispatchEvent(new Event("input", { bubbles: true }));
+            await new Promise((r) => setTimeout(r, 60));
+          }
+          const p = pole();
+          deck.komunikat = `pole: ${p?.value ?? "brak"} · kursor w polu: ${document.activeElement === p ? "tak" : "nie"}`;
+        }, 3000);
+      }
+      // przycisk „Połączenia” w górnym pasku otwarty (lista z grupami); „polaczenia-szukaj:<tekst>” - z wpisanym tekstem
+      if (start.widok_pokazowy?.startsWith("polaczenia-lista")) {
+        setTimeout(async () => {
+          document.querySelector<HTMLButtonElement>(".kotwica .przycisk")?.click();
+          const tekst = start.widok_pokazowy!.split(":")[1];
+          if (!tekst) return;
+          // „polaczenia-lista-klik:<tekst>” - klik w pierwsze znalezione (jak Enter)
+          const klik = start.widok_pokazowy!.startsWith("polaczenia-lista-klik");
+          await new Promise((r) => setTimeout(r, 500));
+          const pole = document.querySelector<HTMLInputElement>(".kotwica input");
+          if (pole) (pole.value = tekst), pole.dispatchEvent(new Event("input", { bubbles: true }));
+          if (klik) setTimeout(() => document.querySelector<HTMLButtonElement>(".kotwica .polacz")?.click(), 400);
+        }, 3000);
+      }
       if (start.widok_pokazowy === "pulpit") setTimeout(() => deck.pokazPulpit(), 4000);
       if (start.widok_pokazowy === "sesja") setTimeout(() => deck.pokazSesje(deck.sesje[1].id), 4000);
       // zakończona sesja (Ctrl+D) -> przycisk „Uruchom ponownie”; „restart-po” od razu go klika
@@ -534,6 +578,7 @@
       {/if}
     {/if}
     <div class="odstep"></div>
+    <PrzyciskPolaczen {katalogDomowy} />
     <button type="button" class="przejdz" title={t("Szybkie przełączanie: sesja, zestaw, plik albo akcja (Ctrl+Shift+K)")} onclick={() => (deck.przelacznik = true)}>
       <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
       <span>{t("Przejdź do…")}</span>

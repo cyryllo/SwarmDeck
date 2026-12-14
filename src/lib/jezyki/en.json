@@ -646,5 +646,13 @@
   "nowa sesja w panelu": "new session in a panel",
   "program pulpitu zdalnego": "remote desktop program",
   "„{nazwa}” - otwieram w {program}.": "“{nazwa}” - opening in {program}.",
-  "Nie udało się otworzyć „{nazwa}”: {blad}": "Could not open “{nazwa}”: {blad}"
+  "Nie udało się otworzyć „{nazwa}”: {blad}": "Could not open “{nazwa}”: {blad}",
+  "Połącz - sesja w panelu (zwykła powłoka)": "Connect - session in a panel (plain shell)",
+  "Połącz - program pulpitu zdalnego": "Connect - remote desktop program",
+  "Nowa sesja z tym połączeniem - agent na serwerze, katalog, zestaw": "New session with this connection - agent on the server, folder, set",
+  "Nowa sesja z tym połączeniem": "New session with this connection",
+  "Połączenia: SSH w panelu, RDP / VNC w programie pulpitu zdalnego": "Connections: SSH in a panel, RDP / VNC in a remote desktop program",
+  "Szukaj połączenia…": "Find a connection…",
+  "Klik - połącz · ⋯ - z opcjami": "Click - connect · ⋯ - with options",
+  "Zarządzaj…": "Manage…"
 }

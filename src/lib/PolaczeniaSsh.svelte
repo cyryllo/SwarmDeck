@@ -12,6 +12,9 @@
   let zapisane = $state<Polaczenie[]>([]);
   let zConfigu = $state<HostConfigu[]>([]);
   let edytowane = $state<string | null>(null);
+  /** grupa edytowanego połączenia sprzed edycji - w drzewie zostaje w niej do „Zapisz”; inaczej każda wpisana litera
+   *  przenosiła wiersz do nowej gałęzi, formularz rysował się od nowa i pole traciło kursor */
+  let grupaPrzedEdycja = $state("");
   let usuwane = $state<string | null>(null);
   // widok testowy: import z podanego pliku od razu
   let importuj = $state(!!deck.importPlik);
@@ -24,8 +27,14 @@
   });
 
   const doDodania = $derived(zConfigu.filter((h) => !zapisane.some((z) => z.host === h.polaczenie.host)));
-  const galaz = $derived(drzewo(zapisane, (p) => p.grupa));
-  const grupy = $derived(wszystkieGrupy(zapisane));
+  const galaz = $derived(drzewo(zapisane, (p) => (p.id === edytowane ? grupaPrzedEdycja : p.grupa)));
+
+  function edytuj(p: Polaczenie) {
+    grupaPrzedEdycja = p.grupa ?? "";
+    edytowane = p.id;
+  }
+  // podpowiedzi bez niedokończonego wpisu edytowanego połączenia („S”, „Se”...)
+  const grupy = $derived(wszystkieGrupy(zapisane.map((p) => (p.id === edytowane ? { grupa: grupaPrzedEdycja } : p))));
 
   function zapisz() {
     api.zapiszPolaczeniaSsh($state.snapshot(zapisane)).catch(() => {});
@@ -40,7 +49,7 @@
     const p: Polaczenie = z ? { ...z, id: `p${Date.now().toString(36)}` } : { id: `p${Date.now().toString(36)}`, nazwa: "", host: "", port: "", uzytkownik: "", klucz: "", rodzaj: "ssh", grupa: "" };
     zapisane = [...zapisane, p];
     if (z) zapisz();
-    else edytowane = p.id;
+    else edytuj(p);
   }
 
   function zamknijEdycje(p: Polaczenie) {
@@ -95,7 +104,7 @@
     {:else}
       <button type="button" class="polacz" title={t("Otwórz w programie pulpitu zdalnego (KRDC, Remmina, FreeRDP; Windows: mstsc)")} onclick={() => polaczPulpit(p)}>{t("Połącz")}</button>
     {/if}
-    <button type="button" class="drugi" onclick={() => (edytowane === p.id ? zamknijEdycje(p) : (edytowane = p.id))}>{t("Edytuj")}</button>
+    <button type="button" class="drugi" onclick={() => (edytowane === p.id ? zamknijEdycje(p) : edytuj(p))}>{t("Edytuj")}</button>
     <button type="button" class="usun" class:pewne={usuwane === p.id} onclick={() => usun(p.id)}>{usuwane === p.id ? t("Na pewno?") : t("Usuń")}</button>
   </div>
   {#if edytowane === p.id}

@@ -236,6 +236,9 @@ klucz.
   `\`, np. `Serwery Linux\Testowe`) - lista i „Nowa sesja” pokazują je w zwijanych gałęziach.
 - Na tej samej liście trzymasz też **RDP i VNC**. Pulpitu zdalnego nie widać w panelu - **Połącz** otwiera go
   w programie systemu (KRDC, Remmina albo FreeRDP; na Windowsie `mstsc`). Znajdziesz je też w **Ctrl+Shift+K**.
+- **Połączenia** w górnym pasku (obok „Przejdź do…”) to najszybsza droga: lista z grupami i szukaniem; klik
+  w RDP / VNC otwiera program pulpitu zdalnego, klik w SSH od razu otwiera sesję w panelu (zwykła powłoka),
+  a **⋯** przy SSH - „Nową sesję” z tym połączeniem (agent na serwerze, katalog).
 - **Importuj z CSV…** wczytuje eksport z Remote Desktop Managera (Eksportuj → CSV): grupy przechodzą jak
   katalogi, haseł import nie przenosi, a połączenia, które już masz, są pomijane. Przed zapisem widzisz drzewo
   grup i wybierasz, co zaimportować.

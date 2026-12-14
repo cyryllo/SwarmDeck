@@ -242,6 +242,9 @@ or from your `~/.ssh/config`. **+ Add** saves a new one: name, host or IP, port,
   subgroup after `\`, e.g. `Linux servers\Test`) - the list and "New session" show them as collapsible branches.
 - The same list holds **RDP and VNC** too. A remote desktop does not show in a panel - **Connect** opens it in
   the system program (KRDC, Remmina or FreeRDP; `mstsc` on Windows). You also find them in **Ctrl+Shift+K**.
+- **Connections** in the top bar (next to "Go to…") is the quickest way: a list with groups and search; a click
+  on RDP / VNC opens the remote desktop program, a click on SSH opens a session in a panel right away (plain
+  shell), and **⋯** next to SSH opens "New session" with that connection (agent on the server, folder).
 - **Import from CSV…** reads an export from Remote Desktop Manager (Export → CSV): groups come over like
   folders, the import never carries passwords, and connections you already have are skipped. Before saving you
   see the group tree and choose what to import.

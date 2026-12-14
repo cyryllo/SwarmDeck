@@ -44,6 +44,8 @@ export interface Zestaw {
   przypiete: string[];
   /** Proporcje kolumn i wierszy (przeciągane granice), osobno dla każdego układu. Brak = równe. */
   podzialy?: Record<string, { kol: number[]; wier: number[] }>;
+  /** nazwa nadana sama („Zestaw 3”) - pierwsza sesja zmienia ją na nazwę projektu; zmiana ręczna to wyłącza */
+  nazwaAuto?: boolean;
 }
 
 /** Liczba kolumn i wierszy siatki dla układu. */
@@ -222,7 +224,8 @@ export function opisCzasu(s: Sesja, teraz: number) {
 
 class Deck {
   sesje = $state<Sesja[]>([]);
-  zestawy = $state<Zestaw[]>([nowyZestaw(t("Zestaw {n}", { n: 1 }), KOLORY_SESJI[4])]);
+  // pierwszy zestaw na czystej instalacji też bierze nazwę od projektu pierwszej sesji
+  zestawy = $state<Zestaw[]>([{ ...nowyZestaw(t("Zestaw {n}", { n: 1 }), KOLORY_SESJI[4]), nazwaAuto: true }]);
   zestawId = $state("");
   widok = $state<Widok>("panele");
   /** Sesja otwarta w widoku „jedna sesja”. */
@@ -317,13 +320,17 @@ class Deck {
     const zajete = new Set(this.zestawy.map((x) => x.kolor));
     const kolor = KOLORY_SESJI.find((k) => !zajete.has(k)) ?? KOLORY_SESJI[this.zestawy.length % KOLORY_SESJI.length];
     const z = nowyZestaw(nazwa || t("Zestaw {n}", { n: this.zestawy.length + 1 }), kolor);
+    if (!nazwa) z.nazwaAuto = true;
     this.zestawy.push(z);
     this.wybierzZestaw(z.id);
     return z.id;
   }
   zmienNazweZestawu(id: string, nazwa: string) {
     const z = this.zestaw(id);
-    if (z && nazwa.trim()) z.nazwa = nazwa.trim();
+    if (z && nazwa.trim()) {
+      z.nazwa = nazwa.trim();
+      z.nazwaAuto = false;
+    }
   }
   /** Zmiana kolejności kart zestawów (przeciąganie karty, menu karty) - Ctrl+1..9 idzie za kolejnością. */
   przesunZestaw(skad: number, dokad: number) {
@@ -545,6 +552,16 @@ class Deck {
   async nowa(d: NowaSesja) {
     let zestaw = d.zestaw ?? this.zestawId;
     if (zestaw.startsWith("+")) zestaw = this.dodajZestaw(zestaw.slice(1));
+    // pierwsza sesja w zestawie z nazwą nadaną samą („Zestaw 3”) - zestaw dostaje nazwę projektu
+    const cel = this.zestaw(zestaw);
+    if (cel?.nazwaAuto && !this.sesjeZestawu(zestaw).length) {
+      const ostatni = (sciezka: string) => sciezka.replace(/[\\/]+$/, "").split(/[\\/]/).pop() ?? "";
+      const projekt = d.ssh ? (d.ssh.katalog ? ostatni(d.ssh.katalog) : "") || d.nazwa : ostatni(d.katalog) || d.nazwa;
+      if (projekt.trim()) {
+        cel.nazwa = projekt.trim();
+        cel.nazwaAuto = false;
+      }
+    }
     const id = noweId("s");
     const wznawia = this.profile.find((p) => p.id === d.profil)?.wznawia;
     this.sesje.push({
