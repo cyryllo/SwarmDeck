@@ -222,8 +222,8 @@ jest na każdym komputerze.
 
 ## Sesje SSH
 
-W „Nowej sesji” wybierz agenta **SSH (zdalny serwer)**, potem połączenie z listy - zapisane w programie albo
-z Twojego `~/.ssh/config`. **+ Dodaj** zapisuje nowe: nazwa, host lub IP, port, użytkownik, opcjonalnie
+W „Nowej sesji” wybierz agenta **SSH (zdalny serwer)**, potem połączenie z listy zapisanych w programie (hosty
+z Twojego `~/.ssh/config` pokażą się po włączeniu tej opcji na dole Ustawienia → Połączenia). **+ Dodaj** zapisuje nowe: nazwa, host lub IP, port, użytkownik, opcjonalnie
 klucz.
 
 ![Nowa sesja SSH](img/pl/nowa-ssh.png)

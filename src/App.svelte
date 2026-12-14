@@ -334,6 +334,17 @@
           if (klik) setTimeout(() => document.querySelector<HTMLButtonElement>(".kotwica .polacz")?.click(), 400);
         }, 3000);
       }
+      // nowy zestaw z układem 1 i trzy sesje dodawane po kolei: układ ma urosnąć do 3, a 1 i 2 być zablokowane
+      if (start.widok_pokazowy === "zestaw-rosnie" && start.katalog_pokazowy) {
+        const katalog = start.katalog_pokazowy;
+        setTimeout(async () => {
+          const zid = deck.dodajZestaw();
+          deck.wybierzUklad("1");
+          for (const [i, kolor] of ["#4fd1c5", "#f0b453", "#c792ea"].entries()) {
+            await deck.nowa({ nazwa: `sesja ${i + 1}`, profil: "udawany", katalog, kolor, zestaw: zid });
+          }
+        }, 3000);
+      }
       if (start.widok_pokazowy === "pulpit") setTimeout(() => deck.pokazPulpit(), 4000);
       if (start.widok_pokazowy === "sesja") setTimeout(() => deck.pokazSesje(deck.sesje[1].id), 4000);
       // zakończona sesja (Ctrl+D) -> przycisk „Uruchom ponownie”; „restart-po” od razu go klika
@@ -568,7 +579,7 @@
             {@const zablokowany = u.n < deck.minimumPaneli}
             <button
               type="button"
-              title={zablokowany ? t("Za mało paneli na przypięte sesje - odepnij panel, żeby wybrać ten układ") : t(u.opis)}
+              title={zablokowany ? t("Za mało paneli na sesje tego zestawu - zamknij, przenieś albo odepnij sesję, żeby wybrać ten układ") : t(u.opis)}
               class:wybrany={u.k === deck.z.uklad}
               disabled={zablokowany}
               onclick={() => deck.wybierzUklad(u.k)}

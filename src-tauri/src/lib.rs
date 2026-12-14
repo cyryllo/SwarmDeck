@@ -363,11 +363,13 @@ fn ustaw_jezyk(app: AppHandle, jezyk: String) {
 struct UstawieniaProgramu {
     /// ✕ chowa okno do zasobnika (agenci pracują dalej); koniec - „Zakończ” w menu zasobnika
     do_zasobnika: bool,
+    /// hosty z ~/.ssh/config na listach połączeń - domyślnie nie (decyzja użytkownika: tam są np. wpisy dla gita)
+    hosty_ssh_config: bool,
 }
 
 impl Default for UstawieniaProgramu {
     fn default() -> Self {
-        Self { do_zasobnika: true }
+        Self { do_zasobnika: true, hosty_ssh_config: false }
     }
 }
 
@@ -933,10 +935,11 @@ fn polaczenia_ssh(app: AppHandle) -> PolaczeniaSsh {
                 w_grupie(p("p5", "AD / DNS", "10.0.2.10", "3389", "Administrator", ""), "rdp", "Windows Server"),
                 w_grupie(p("p6", tr("Kiosk recepcja", "Reception kiosk"), "10.0.2.30", "5900", "", ""), "vnc", "Windows Server"),
             ],
-            z_configu: vec![ssh::HostConfigu { polaczenie: p("config:vps", "vps", "vps", "", "root", ""), adres: "vps.example.com".into() }],
+            z_configu: if !wczytaj_program(&app).hosty_ssh_config { vec![] } else { vec![ssh::HostConfigu { polaczenie: p("config:vps", "vps", "vps", "", "root", ""), adres: "vps.example.com".into() }] },
         };
     }
-    PolaczeniaSsh { zapisane: plik_ssh(&app).map(|p| ssh::wczytaj(&p)).unwrap_or_default(), z_configu: hosty_configu(&app) }
+    let z_configu = if wczytaj_program(&app).hosty_ssh_config { hosty_configu(&app) } else { vec![] };
+    PolaczeniaSsh { zapisane: plik_ssh(&app).map(|p| ssh::wczytaj(&p)).unwrap_or_default(), z_configu }
 }
 
 /// Zapis listy połączeń (bez haseł - tych SwarmDeck nigdy nie dostaje).

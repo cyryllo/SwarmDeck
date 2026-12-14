@@ -33,7 +33,7 @@
   // Internet dla lokalnych modeli: wyszukiwarka, z którą SwarmDeck się łączy (niczego nie instaluje).
   let internet = $state<UstawieniaInternetu>({ wyszukiwarka: "searxng", searxng: "http://127.0.0.1:8888", ollama_klucz: "" });
   let wynikSprawdzenia = $state("");
-  let program = $state({ do_zasobnika: true });
+  let program = $state({ do_zasobnika: true, hosty_ssh_config: false });
   let sprawdzam = $state(false);
 
   onMount(() => {

@@ -3,7 +3,7 @@
   // SSH (sesja w panelu) oraz RDP / VNC („Połącz” = program pulpitu zdalnego), edycja w miejscu, usuwanie z
   // potwierdzeniem, import z CSV RDM i hosty z ~/.ssh/config (SwarmDeck go tylko czyta). Haseł nie zapisujemy.
   import { onMount } from "svelte";
-  import { api, type HostConfigu, type Polaczenie } from "./api";
+  import { api, type HostConfigu, type Polaczenie, type UstawieniaProgramu } from "./api";
   import { adresPolaczenia, deck } from "./deck.svelte";
   import { t } from "./i18n.svelte";
   import ImportPolaczen from "./ImportPolaczen.svelte";
@@ -21,10 +21,20 @@
   let zwinieteGrupy = $state(zwiniete());
   let czasomierz = 0;
 
+  /** hosty z ~/.ssh/config na listach - domyślnie wyłączone (tam bywają wpisy np. dla gita) */
+  let program = $state<UstawieniaProgramu | null>(null);
+
   onMount(() => {
     // zapisy sprzed RDP i grup nie mają tych pól - lista wyboru „Rodzaj” potrzebuje wartości
     api.polaczeniaSsh().then((l) => ((zapisane = l.zapisane.map((p) => ({ ...p, rodzaj: rodzaj(p), grupa: p.grupa ?? "" }))), (zConfigu = l.z_configu))).catch(() => {});
+    api.ustawieniaProgramu().then((u) => (program = u)).catch(() => {});
   });
+
+  async function hostyConfigu() {
+    if (!program) return;
+    await api.zapiszUstawieniaProgramu({ ...program }).catch(() => {});
+    zConfigu = (await api.polaczeniaSsh().catch(() => null))?.z_configu ?? [];
+  }
 
   const doDodania = $derived(zConfigu.filter((h) => !zapisane.some((z) => z.host === h.polaczenie.host)));
   const galaz = $derived(drzewo(zapisane, (p) => (p.id === edytowane ? grupaPrzedEdycja : p.grupa)));
@@ -183,6 +193,13 @@
       {/each}
     </div>
   {/if}
+
+  {#if program}
+    <label class="opcja">
+      <input type="checkbox" bind:checked={program.hosty_ssh_config} onchange={hostyConfigu} />
+      {t("Pokazuj też hosty z ~/.ssh/config (w Nowej sesji i liście „Połączenia”)")}
+    </label>
+  {/if}
 </div>
 
 {#if importuj}
@@ -220,6 +237,8 @@
   .uzycie { width: 110px; flex: none; color: var(--szary); font-size: 11.5px; text-align: right; }
   .uzycie.teraz { color: var(--zielony); }
   .uwaga { color: #6b737d; font-size: 11.5px; }
+  .opcja { display: flex; align-items: center; gap: 8px; margin-top: 6px; color: var(--szary); font-size: 12px; cursor: pointer; }
+  .opcja input { width: auto; height: auto; accent-color: var(--akcent); }
   .naglowek-configu { margin-top: 10px; color: var(--szary); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; }
   .edycja { margin: -2px 0 4px 14px; padding: 12px; border-radius: 9px; border: 1px solid var(--akcent); background: #1f2830; display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
   .edycja label { display: flex; flex-direction: column; gap: 5px; min-width: 0; flex: 1 1 140px; }

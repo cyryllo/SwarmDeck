@@ -228,8 +228,8 @@ see ordinary files. Put that folder in Nextcloud or on a NAS and the same knowle
 
 ## SSH sessions
 
-In "New session" choose the **SSH (remote server)** agent, then a connection from the list - saved in the app
-or from your `~/.ssh/config`. **+ Add** saves a new one: name, host or IP, port, user, optional key.
+In "New session" choose the **SSH (remote server)** agent, then a connection from the list saved in the app (hosts
+from your `~/.ssh/config` show up once you turn that option on at the bottom of Settings → Connections). **+ Add** saves a new one: name, host or IP, port, user, optional key.
 
 ![New SSH session](img/en/nowa-ssh.png)
 

@@ -434,9 +434,35 @@ class Deck {
   }
 
   /** Ile paneli musi mieć układ, żeby zmieściły się przypięte sesje (przypięty panel nigdy nie znika z ekranu). */
+  /** Najmniejszy układ zestawu: tyle paneli, ile sesji (najwyżej 4 - reszta w tle), i nie mniej niż sięgają
+   *  przypięte. Mniejszego układu nie da się wybrać - sesje nie „giną” w tle (prośba użytkownika). */
+  minimumPaneliZestawu(z: Zestaw): number {
+    return Math.max(Math.min(this.sesjeZestawu(z.id).length, MAKS_PANELI), ...z.przypiete.map((id) => z.panele.indexOf(id) + 1));
+  }
   get minimumPaneli(): number {
-    const z = this.z;
-    return Math.max(0, ...z.przypiete.map((id) => z.panele.indexOf(id) + 1));
+    return this.minimumPaneliZestawu(this.z);
+  }
+
+  /** Po dodaniu sesji do zestawu: układ rośnie do liczby sesji (kolumny zostają kolumnami, siatka siatką), a sesje
+   *  spoza paneli wchodzą w wolne miejsca. Nigdy nie zmniejsza układu. */
+  dopasujUklad(zid: string) {
+    const z = this.zestaw(zid);
+    if (!z) return;
+    const potrzeba = this.minimumPaneliZestawu(z);
+    if (uklad(z).n < potrzeba) {
+      const siatkowy = z.uklad === "2x2" || z.uklad === "1+2";
+      z.uklad = potrzeba >= 4 ? (siatkowy ? "2x2" : "4") : potrzeba === 3 ? (siatkowy ? "1+2" : "3") : String(potrzeba);
+    }
+    const n = uklad(z).n;
+    const poza = this.sesjeZestawu(zid).filter((s) => !z.panele.slice(0, n).includes(s.id));
+    for (let i = 0; i < n && poza.length; i++) {
+      if (z.panele[i] === null || !this.sesja(z.panele[i]!)) {
+        const s = poza.shift()!;
+        // sesja mogła stać na niewidocznym miejscu (dalej niż n) - zdejmij ją stamtąd
+        z.panele = z.panele.map((p) => (p === s.id ? null : p));
+        z.panele[i] = s.id;
+      }
+    }
   }
 
   wybierzUklad(k: string) {
@@ -571,6 +597,8 @@ class Deck {
       ...(d.okno ? { okno: true, sesjaAgenta: undefined } : {}),
     });
     if (!d.okno) this.terminalSesji(id);
+    // układ rośnie do liczby sesji w zestawie - nowa sesja nie ląduje w tle, jeśli jest miejsce na panel
+    this.dopasujUklad(zestaw);
     if (!d.wTle) this.otworz(id);
     await this.uruchom(id, { argumenty: d.argumenty, klucz: d.czat?.klucz ?? "", wznow: false });
     return id;
@@ -774,6 +802,8 @@ class Deck {
     }));
     this.zestawId = this.zestaw(stan.zestawId) ? stan.zestawId : this.zestawy[0].id;
     this.sesje = sesje.map((s) => ({ ...s, stan: "bezczynna", odKiedy: Date.now(), zakonczona: false }));
+    // sesje zapisane w tle przy za małym układzie - teraz każdy zestaw pokazuje tyle paneli, ile ma sesji (max 4)
+    for (const z of this.zestawy) this.dopasujUklad(z.id);
     for (const s of sesje) {
       await this.uruchom(s.id, { klucz: (s.adresCzatu && klucze[s.adresCzatu]) || "", wznow: !!s.sesjaAgenta });
     }
@@ -914,6 +944,7 @@ class Deck {
       stary.przypiete = stary.przypiete.filter((p) => p !== id);
     }
     s.zestaw = zid;
+    this.dopasujUklad(zid);
   }
 
   zakonczona(id: string, kod: number | null) {

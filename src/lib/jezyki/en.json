@@ -273,7 +273,6 @@
   "Schowaj terminal": "Hide the terminal",
   "Przeciągnij, żeby zmienić wysokość · podwójny klik = domyślna": "Drag to change the height · double-click = default",
   "Przeciągnij, żeby zmienić szerokość · podwójny klik = domyślna": "Drag to change the width · double-click = default",
-  "Za mało paneli na przypięte sesje - odepnij panel, żeby wybrać ten układ": "Not enough panels for the pinned sessions - unpin a panel to choose this layout",
   "Uruchom ponownie": "Restart",
   "Połącz ponownie": "Reconnect",
   "Szukaj w terminalu": "Search in the terminal",
@@ -654,5 +653,7 @@
   "Połączenia: SSH w panelu, RDP / VNC w programie pulpitu zdalnego": "Connections: SSH in a panel, RDP / VNC in a remote desktop program",
   "Szukaj połączenia…": "Find a connection…",
   "Klik - połącz · ⋯ - z opcjami": "Click - connect · ⋯ - with options",
-  "Zarządzaj…": "Manage…"
+  "Zarządzaj…": "Manage…",
+  "Pokazuj też hosty z ~/.ssh/config (w Nowej sesji i liście „Połączenia”)": "Also show hosts from ~/.ssh/config (in New session and the “Connections” list)",
+  "Za mało paneli na sesje tego zestawu - zamknij, przenieś albo odepnij sesję, żeby wybrać ten układ": "Too few panels for the sessions of this set - close, move or unpin a session to choose this layout"
 }

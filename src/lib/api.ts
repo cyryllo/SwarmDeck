@@ -285,6 +285,12 @@ export interface Polaczenie {
   grupa?: string;
 }
 
+/** Ustawienia programu (program.json): zasobnik, hosty z ~/.ssh/config na listach połączeń. */
+export interface UstawieniaProgramu {
+  do_zasobnika: boolean;
+  hosty_ssh_config: boolean;
+}
+
 /** Połączenie z pliku CSV (podgląd importu); `haslo` - w pliku było hasło (nie przenosimy go). */
 export interface Importowane {
   nazwa: string;
@@ -356,10 +362,10 @@ export const api = {
   zapiszPlik: (sciezka: string, tekst: string) => invoke<number>("zapisz_plik", { sciezka, tekst }),
   naPytanieZakonczenia: (f: (zajete: string[]) => void) => listen<{ zajete: string[] }>("pytanie-zakonczenia", (e) => f(e.payload.zajete)),
   zakoncz: () => invoke<void>("zakoncz_program"),
-  ustawieniaProgramu: () => invoke<{ do_zasobnika: boolean }>("ustawienia_programu"),
+  ustawieniaProgramu: () => invoke<UstawieniaProgramu>("ustawienia_programu"),
   eksportujUstawienia: (sciezka: string, klucze: boolean, interfejs: unknown) => invoke<void>("eksportuj_ustawienia", { sciezka, klucze, interfejs }),
   importujUstawienia: (sciezka: string) => invoke<{ czesci: string[]; interfejs: { jezyk?: string } | null }>("importuj_ustawienia", { sciezka }),
-  zapiszUstawieniaProgramu: (ustawienia: { do_zasobnika: boolean }) => invoke<void>("zapisz_ustawienia_programu", { ustawienia }),
+  zapiszUstawieniaProgramu: (ustawienia: UstawieniaProgramu) => invoke<void>("zapisz_ustawienia_programu", { ustawienia }),
   agenciStan: () => invoke<StanAgenta[]>("agenci_stan"),
   /** Najnowsze wydanie SwarmDecka (tylko Windows; null = nie sprawdzano / brak sieci). */
   najnowszeWydanie: () => invoke<{ wersja: string; adres: string } | null>("najnowsze_wydanie"),
