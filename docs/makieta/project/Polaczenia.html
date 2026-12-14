@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>SwarmDeck - połączenia: grupy, RDP, import z CSV (makieta)</title>
+<style>
+@font-face { font-family: "Inter"; src: url("../../../public/fonts/Inter-Regular.ttf"); font-weight: 400; }
+@font-face { font-family: "Inter"; src: url("../../../public/fonts/Inter-Medium.ttf"); font-weight: 500; }
+@font-face { font-family: "Inter"; src: url("../../../public/fonts/Inter-SemiBold.ttf"); font-weight: 600; }
+@font-face { font-family: "Inter"; src: url("../../../public/fonts/Inter-Bold.ttf"); font-weight: 700; }
+@font-face { font-family: "JetBrains Mono"; src: url("../../../public/fonts/JetBrainsMono-Regular.ttf"); font-weight: 400; }
+body { margin: 0; padding: 0 20px 30px; background: #111316; font-family: Inter, sans-serif; color: #e8eaed; font-size: 13px; }
+.tytul { width: 1600px; padding: 28px 0 10px 4px; font-size: 18px; font-weight: 600; color: #c9cfd6; box-sizing: border-box; }
+.tytul small { font-weight: 400; color: #8a929c; font-size: 13px; margin-left: 10px; }
+.ekran { width: 1600px; height: 900px; background: #1b1e22; display: flex; flex-direction: column; overflow: hidden; position: relative; }
+.mono { font-family: "JetBrains Mono", monospace; }
+header { height: 48px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-bottom: 1px solid #2c3138; }
+.logo { display: flex; align-items: center; gap: 8px; width: 160px; font-weight: 700; font-size: 14px; }
+.logo i { width: 28px; height: 28px; border-radius: 7px; background: #1d3a4f; display: block; }
+.przycisk { height: 30px; padding: 0 12px; border-radius: 7px; border: 1px solid #3a4048; background: #2c3138; color: #e8eaed; font-size: 12.5px; display: inline-flex; align-items: center; gap: 6px; font-family: inherit; box-sizing: border-box; white-space: nowrap; flex: none; }
+.przycisk.akcent { background: #3daee9; color: #0b1a24; border: none; font-weight: 700; }
+.przycisk.maly { height: 26px; font-size: 12px; padding: 0 10px; }
+.przycisk.czerw { color: #f47c84; border-color: #6b3a3f; background: transparent; }
+.przycisk.zielony { color: #5fd38d; border-color: #2f5a40; background: #1b2b22; }
+.szukaj { margin-left: auto; width: 200px; height: 30px; border: 1px solid #3a4048; border-radius: 7px; display: flex; align-items: center; padding: 0 10px; color: #8a929c; font-size: 12.5px; box-sizing: border-box; }
+.srodek { flex: 1; display: flex; min-height: 0; }
+footer { height: 28px; flex: none; border-top: 1px solid #2c3138; display: flex; align-items: center; padding: 0 14px; font-size: 12px; color: #8a929c; }
+.menuUst { width: 200px; border-right: 1px solid #2c3138; padding: 18px 10px; box-sizing: border-box; flex: none; }
+.menuUst h3 { margin: 4px 8px 16px; font-size: 15px; }
+.menuUst div { padding: 7px 10px; border-radius: 6px; color: #c9cfd6; margin-bottom: 2px; }
+.menuUst div.wyb { background: #1d3a4f; color: #7cc8f0; font-weight: 600; }
+.tresc { padding: 24px 28px; flex: 1; overflow: hidden; }
+.naglowek { width: 924px; display: flex; align-items: flex-start; gap: 8px; }
+.naglowek h2 { margin: 0 0 4px; font-size: 22px; }
+.opis { color: #8a929c; font-size: 13px; }
+.lista { width: 924px; margin-top: 14px; }
+.ostrzezenie { border: 1px solid #6b5326; background: #2b2417; color: #f0d08a; border-radius: 8px; padding: 9px 12px; font-size: 12px; margin-bottom: 10px; }
+.grupa { display: flex; align-items: center; gap: 8px; padding: 9px 4px 5px; color: #c9cfd6; font-weight: 600; font-size: 12.5px; }
+.grupa .str { color: #8a929c; width: 10px; font-size: 10px; }
+.grupa .ile { color: #8a929c; font-weight: 400; font-size: 11.5px; }
+.grupa.zwinieta { color: #8a929c; }
+.wcieta { margin-left: 18px; }
+.poz { display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 12px; border: 1px solid #2f343b; background: #23272c; border-radius: 8px; margin-bottom: 5px; }
+.poz .pasek { width: 4px; height: 20px; border-radius: 2px; background: #59616b; flex: none; }
+.poz .nazwa { width: 190px; font-weight: 600; }
+.poz .adres { flex: 1; color: #a3abb5; font-family: "JetBrains Mono", monospace; font-size: 11.5px; }
+.poz .uzycie { color: #8a929c; font-size: 11.5px; width: 110px; text-align: right; }
+.typ { font-size: 10px; font-weight: 700; letter-spacing: .04em; padding: 2px 6px; border-radius: 4px; width: 30px; text-align: center; flex: none; }
+.typ.ssh { background: #1d3a4f; color: #7cc8f0; }
+.typ.rdp { background: #2d2540; color: #b9a2f0; }
+.typ.vnc { background: #213530; color: #7fd6b4; }
+.dymek { position: absolute; background: #0f1114; border: 1px solid #3a4048; border-radius: 7px; padding: 8px 10px; font-size: 11.5px; color: #c9cfd6; box-shadow: 0 8px 24px #0008; line-height: 1.45; }
+.notka { position: absolute; width: 300px; font-size: 12px; color: #f0b453; line-height: 1.45; border-left: 2px solid #f0b453; padding-left: 10px; }
+/* okno */
+.tlo { position: absolute; inset: 0; background: #0009; display: grid; place-items: center; }
+.okno { width: 760px; background: #262a30; border: 1px solid #4a525c; border-radius: 12px; box-shadow: 0 20px 60px #000a; padding: 18px 20px; }
+.okno h3 { margin: 0 0 4px; font-size: 16px; }
+.plik { display: flex; align-items: center; gap: 8px; margin: 10px 0; }
+.plik .pole { flex: 1; height: 30px; border: 1px solid #3a4048; border-radius: 7px; background: #15181b; display: flex; align-items: center; padding: 0 10px; font-family: "JetBrains Mono", monospace; font-size: 11.5px; color: #c9cfd6; }
+.chipy { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 10px; }
+.chip { font-size: 11.5px; padding: 3px 8px; border-radius: 10px; background: #2c3138; color: #c9cfd6; }
+.drzewo { border: 1px solid #353b43; border-radius: 8px; background: #1f2227; padding: 6px 8px; height: 330px; overflow: hidden; }
+.dw { display: flex; align-items: center; gap: 8px; height: 26px; font-size: 12.5px; }
+.dw .pp { width: 14px; height: 14px; border-radius: 3px; border: 1px solid #59616b; display: grid; place-items: center; font-size: 10px; flex: none; }
+.dw .pp.tak { background: #3daee9; border-color: #3daee9; color: #0b1a24; }
+.dw .pp.czesc { background: #1d3a4f; border-color: #3daee9; color: #7cc8f0; }
+.dw .g { font-weight: 600; }
+.dw .adr { color: #8a929c; font-family: "JetBrains Mono", monospace; font-size: 11px; margin-left: auto; }
+.dw.wyl { color: #6c747e; }
+.dw .jest { color: #8a929c; font-size: 11px; margin-left: 8px; }
+.stopka { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+.stopka .info { color: #8a929c; font-size: 12px; margin-right: auto; }
+/* nowa sesja */
+.nowa { width: 620px; }
+.etyk { color: #8a929c; font-size: 12px; margin: 12px 0 5px; }
+.wybor { height: 32px; border: 1px solid #3daee9; border-radius: 7px; background: #15181b; display: flex; align-items: center; padding: 0 10px; font-size: 12.5px; }
+.rozwiniete { border: 1px solid #3a4048; border-radius: 7px; background: #1f2227; margin-top: 4px; padding: 4px 0; }
+.rozwiniete .og { padding: 5px 12px 3px; color: #8a929c; font-size: 11px; font-weight: 600; }
+.rozwiniete .op { padding: 5px 12px 5px 22px; font-size: 12.5px; display: flex; }
+.rozwiniete .op span { margin-left: auto; color: #8a929c; font-family: "JetBrains Mono", monospace; font-size: 11px; }
+.rozwiniete .op.wyb { background: #1d3a4f; color: #7cc8f0; }
+.przel { width: 600px; background: #262a30; border: 1px solid #4a525c; border-radius: 12px; box-shadow: 0 20px 60px #000a; overflow: hidden; }
+.przel .wpis { height: 40px; display: flex; align-items: center; padding: 0 14px; border-bottom: 1px solid #353b43; font-size: 14px; }
+.przel .sek { padding: 8px 14px 4px; color: #8a929c; font-size: 11px; font-weight: 600; }
+.przel .el { display: flex; align-items: center; gap: 10px; padding: 7px 14px; font-size: 12.5px; }
+.przel .el.wyb { background: #1d3a4f; }
+.przel .el .gr { color: #8a929c; font-size: 11.5px; }
+.przel .el .akcja { margin-left: auto; color: #8a929c; font-size: 11.5px; }
+</style>
+</head>
+<body>
+
+<!-- 1 -->
+<div class="tytul">1. Ustawienia → Połączenia <small>grupy (zwijane, zagnieżdżone) jak katalogi w Remote Desktop Managerze; SSH, RDP i VNC na jednej liście</small></div>
+<div class="ekran">
+  <header><div class="logo"><i></i>SwarmDeck</div><span class="przycisk">Pulpit</span><span class="przycisk">Panele</span><span class="szukaj">Przejdź do…</span><span class="przycisk akcent">+ Nowa sesja</span></header>
+  <div class="srodek">
+    <div class="menuUst"><h3>Ustawienia</h3><div>Ogólne</div><div>Agenci</div><div>Szablony</div><div class="wyb">Połączenia</div><div>Internet</div><div>O programie</div><div>Wesprzyj</div></div>
+    <div class="tresc">
+      <div class="naglowek">
+        <div><h2>Połączenia</h2><div class="opis">SSH otwierasz w panelu („Nowa sesja”, agent „SSH”); RDP i VNC - w programie systemu (KRDC / Remmina, na Windowsie mstsc).</div></div>
+        <span class="przycisk" style="margin-left:auto">Importuj z CSV…</span><span class="przycisk akcent">+ Dodaj połączenie</span>
+      </div>
+      <div class="lista">
+        <div class="ostrzezenie">🔒 Hasła SwarmDeck nie zapisuje. Logowanie kluczem albo przez agenta SSH działa samo; o hasło zapyta serwer (SSH w terminalu panelu) albo program pulpitu zdalnego.</div>
+
+        <div class="poz"><span class="pasek"></span><span class="typ ssh">SSH</span><span class="nazwa">Serwer domowy</span><span class="adres">dev@192.168.1.20</span><span class="uzycie" style="color:#5fd38d">1 sesja teraz</span><span class="przycisk maly">Edytuj</span><span class="przycisk maly czerw">Usuń</span></div>
+
+        <div class="grupa"><span class="str">▾</span>Serwery Linux <span class="ile">· 6</span></div>
+        <div class="wcieta">
+          <div class="poz"><span class="pasek"></span><span class="typ ssh">SSH</span><span class="nazwa">gitlab</span><span class="adres">admin@10.0.0.12</span><span class="uzycie">nieużywane</span><span class="przycisk maly">Edytuj</span><span class="przycisk maly czerw">Usuń</span></div>
+          <div class="poz"><span class="pasek"></span><span class="typ ssh">SSH</span><span class="nazwa">monitoring</span><span class="adres">root@10.0.0.15</span><span class="uzycie">nieużywane</span><span class="przycisk maly">Edytuj</span><span class="przycisk maly czerw">Usuń</span></div>
+          <div class="grupa"><span class="str">▾</span>Testowe <span class="ile">· 2</span></div>
+          <div class="wcieta">
+            <div class="poz"><span class="pasek"></span><span class="typ ssh">SSH</span><span class="nazwa">dev-docker</span><span class="adres">dev@10.0.1.5</span><span class="uzycie">nieużywane</span><span class="przycisk maly">Edytuj</span><span class="przycisk maly czerw">Usuń</span></div>
+            <div class="poz"><span class="pasek"></span><span class="typ ssh">SSH</span><span class="nazwa">test-db</span><span class="adres">dev@10.0.1.6</span><span class="uzycie">nieużywane</span><span class="przycisk maly">Edytuj</span><span class="przycisk maly czerw">Usuń</span></div>
+          </div>
+          <div class="grupa zwinieta"><span class="str">▸</span>Klient A <span class="ile">· 2</span></div>
+        </div>
+
+        <div class="grupa"><span class="str">▾</span>Windows Server <span class="ile">· 3</span></div>
+        <div class="wcieta">
+          <div class="poz"><span class="pasek"></span><span class="typ rdp">RDP</span><span class="nazwa">AD / DNS</span><span class="adres">Administrator@10.0.2.10</span><span class="uzycie"></span><span class="przycisk maly zielony">Połącz</span><span class="przycisk maly">Edytuj</span><span class="przycisk maly czerw">Usuń</span></div>
+          <div class="poz"><span class="pasek"></span><span class="typ rdp">RDP</span><span class="nazwa">Księgowość</span><span class="adres">kasia@10.0.2.21:6784</span><span class="uzycie"></span><span class="przycisk maly zielony">Połącz</span><span class="przycisk maly">Edytuj</span><span class="przycisk maly czerw">Usuń</span></div>
+          <div class="poz"><span class="pasek"></span><span class="typ vnc">VNC</span><span class="nazwa">Kiosk recepcja</span><span class="adres">10.0.2.30:5900</span><span class="uzycie"></span><span class="przycisk maly zielony">Połącz</span><span class="przycisk maly">Edytuj</span><span class="przycisk maly czerw">Usuń</span></div>
+        </div>
+
+        <div class="grupa zwinieta"><span class="str">▸</span>Komputery <span class="ile">· 5</span></div>
+        <div class="grupa zwinieta" style="margin-top:6px"><span class="str">▸</span>Z PLIKU ~/.ssh/config <span class="ile">· 1</span></div>
+      </div>
+      <div class="dymek" style="left:1190px;top:560px;width:270px">„Połącz” = <span class="mono">krdc rdp://Administrator@10.0.2.10</span><br>(Windows: <span class="mono">mstsc /v:10.0.2.10</span>)</div>
+      <div class="notka" style="left:1170px;top:160px">Grupy: pole „Grupa” w edycji połączenia, z podpowiedzią istniejących (ścieżka jak w RDM: „Serwery Linux\Testowe”). Zwinięcie grupy zapamiętane.</div>
+      <div class="notka" style="left:1170px;top:280px">Sekcja „Połączenia SSH” → „Połączenia” (są też RDP i VNC).</div>
+    </div>
+  </div>
+  <footer>Ctrl+Tab - następna czekająca · Ctrl+Shift+K - przejdź do…</footer>
+</div>
+
+<!-- 2 -->
+<div class="tytul">2. „Importuj z CSV…” <small>eksport z Remote Desktop Managera; najpierw podgląd, nic nie zapisuje się bez „Importuj”</small></div>
+<div class="ekran">
+  <header><div class="logo"><i></i>SwarmDeck</div><span class="przycisk">Pulpit</span><span class="przycisk">Panele</span><span class="szukaj">Przejdź do…</span><span class="przycisk akcent">+ Nowa sesja</span></header>
+  <div class="srodek"><div class="menuUst"><h3>Ustawienia</h3><div>Ogólne</div><div>Agenci</div><div>Szablony</div><div class="wyb">Połączenia</div></div><div class="tresc"></div></div>
+  <div class="tlo">
+    <div class="okno">
+      <h3>Import połączeń z pliku CSV</h3>
+      <div class="opis">Remote Desktop Manager: „Eksportuj → CSV”. Grupy przechodzą tak jak katalogi w RDM.</div>
+      <div class="plik"><span class="pole">~/Pobrane/EntryList.csv</span><span class="przycisk maly">Inny plik…</span></div>
+      <div class="chipy"><span class="chip">28 SSH</span><span class="chip">8 RDP</span><span class="chip">1 VNC</span><span class="chip">8 grup</span><span class="chip" style="color:#8a929c">2 już są na liście</span></div>
+      <div class="ostrzezenie" style="margin-bottom:8px">Hasła pomijamy - w pliku 1 połączenie miało hasło („Kiosk recepcja”). Po imporcie najlepiej usuń ten plik.</div>
+      <div class="drzewo">
+        <div class="dw"><span class="pp czesc">–</span><span class="g">Serwery Linux</span><span class="ile" style="color:#8a929c">15</span></div>
+        <div class="dw" style="margin-left:22px"><span class="pp tak">✓</span>gitlab<span class="adr">admin@10.0.0.12</span></div>
+        <div class="dw wyl" style="margin-left:22px"><span class="pp"></span>monitoring<span class="jest">już jest</span><span class="adr">root@10.0.0.15</span></div>
+        <div class="dw" style="margin-left:22px"><span class="pp tak">✓</span><span class="g">Testowe</span><span style="color:#8a929c">4</span></div>
+        <div class="dw" style="margin-left:22px"><span class="pp tak">✓</span><span class="g">Klient A</span><span style="color:#8a929c">2</span></div>
+        <div class="dw" style="margin-left:22px;color:#8a929c">… 9 więcej</div>
+        <div class="dw"><span class="pp tak">✓</span><span class="g">Windows Server</span><span style="color:#8a929c">5</span><span class="adr">RDP ×4 · VNC ×1</span></div>
+        <div class="dw"><span class="pp tak">✓</span><span class="g">Komputery</span><span style="color:#8a929c">6</span></div>
+        <div class="dw"><span class="pp tak">✓</span><span class="g">Multimedia</span><span style="color:#8a929c">3</span></div>
+        <div class="dw"><span class="pp tak">✓</span><span class="g">(bez grupy)</span><span style="color:#8a929c">4</span></div>
+      </div>
+      <div class="stopka"><span class="info">Połączenia o tym samym adresie i użytkowniku są pomijane.</span><span class="przycisk">Anuluj</span><span class="przycisk akcent">Importuj 35 połączeń</span></div>
+    </div>
+  </div>
+  <div class="notka" style="left:1220px;top:220px">Pole przy grupie zaznacza / odznacza całą gałąź; „–” = część. Rozwijanie grup jak na liście.</div>
+  <footer>Ctrl+Tab - następna czekająca</footer>
+</div>
+
+<!-- 3 -->
+<div class="tytul">3. Nowa sesja (SSH) i Ctrl+Shift+K <small>lista połączeń z grupami; RDP / VNC w przełączniku otwiera program pulpitu zdalnego</small></div>
+<div class="ekran">
+  <header><div class="logo"><i></i>SwarmDeck</div><span class="przycisk">Pulpit</span><span class="przycisk">Panele</span><span class="szukaj">Przejdź do…</span><span class="przycisk akcent">+ Nowa sesja</span></header>
+  <div class="srodek" style="gap:60px;padding:40px 60px;align-items:flex-start">
+    <div class="okno nowa">
+      <h3>Nowa sesja</h3>
+      <div class="etyk">Agent</div><div class="wybor" style="border-color:#3a4048">SSH - terminal na serwerze</div>
+      <div class="etyk">Połączenie</div>
+      <div class="wybor">dev-docker <span class="mono" style="margin-left:auto;color:#8a929c;font-size:11px">Serwery Linux › Testowe</span></div>
+      <div class="rozwiniete">
+        <div class="op">Serwer domowy<span>dev@192.168.1.20</span></div>
+        <div class="og">SERWERY LINUX</div>
+        <div class="op">gitlab<span>admin@10.0.0.12</span></div>
+        <div class="op">monitoring<span>root@10.0.0.15</span></div>
+        <div class="og" style="padding-left:22px">SERWERY LINUX › TESTOWE</div>
+        <div class="op wyb" style="padding-left:32px">dev-docker<span>dev@10.0.1.5</span></div>
+        <div class="op" style="padding-left:32px">test-db<span>dev@10.0.1.6</span></div>
+        <div class="og">KOMPUTERY</div>
+        <div class="op">laptop-kuchnia<span>cyryl@10.0.3.4</span></div>
+      </div>
+      <div class="opis" style="margin-top:8px">Tylko SSH - RDP i VNC nie otwierają się w panelu.</div>
+    </div>
+    <div class="przel">
+      <div class="wpis">win<span style="margin-left:auto;color:#8a929c;font-size:11.5px">Ctrl+Shift+K</span></div>
+      <div class="sek">POŁĄCZENIA</div>
+      <div class="el wyb"><span class="typ rdp">RDP</span>AD / DNS<span class="gr">Windows Server</span><span class="akcja">Enter - otwórz w KRDC</span></div>
+      <div class="el"><span class="typ rdp">RDP</span>Księgowość<span class="gr">Windows Server</span></div>
+      <div class="el"><span class="typ ssh">SSH</span>win-build<span class="gr">Serwery Linux</span><span class="akcja">nowa sesja w panelu</span></div>
+      <div class="sek">SESJE</div>
+      <div class="el"><span style="width:8px;height:8px;border-radius:4px;background:#f0b453"></span>sklep · windows-fix</div>
+    </div>
+  </div>
+  <footer>Ctrl+Tab - następna czekająca</footer>
+</div>
+
+</body>
+</html>

@@ -24,6 +24,7 @@ declare -A WIDOKI=(
   [ustawienia]="ustawienia:ogolne"
   [ustawienia-szablony]="ustawienia:szablony"
   [ustawienia-ssh]="ustawienia:ssh"
+  [import-polaczen]="import-csv:scripts/przyklad-rdm.csv"
   [ustawienia-internet]="ustawienia:internet"
   [podglad]="podglad:README.md"
   [zakoncz]="zakoncz"

@@ -4,6 +4,7 @@
   import { api } from "./lib/api";
   import { deck, KOLORY_STANU, UKLADY, czySkrotProgramu, opisCzasu, type SekcjaUstawien } from "./lib/deck.svelte";
   import { i18n, t, zsynchronizujJezyk } from "./lib/i18n.svelte";
+  import { polaczPulpit } from "./lib/polaczenia";
   import { rozmowa } from "./lib/rozmowa.svelte";
   import { ostatniTerminal, szukaj, terminal, zaznaczWszystko } from "./lib/terminale";
   import Ustawienia from "./lib/Ustawienia.svelte";
@@ -70,7 +71,9 @@
       api.naNastepnaCzekajaca(() => deck.nastepnaCzekajaca()),
       api.naPulpitZeStanem((stan) => ((deck.filtrPulpitu = stan), deck.pokazPulpit())),
       api.naPytanieZakonczenia((zajete) => (pytanieKonca = zajete)),
-      api.naOtworzSesje((id) => deck.otworz(id)),
+      // klik w powiadomienie: sesja sama na cały ekran (jak z Pulpitu) - panele zestawu zostają nietknięte,
+      // „Pokaż w panelach” wraca do zestawu
+      api.naOtworzSesje((id) => deck.poKlikuPowiadomienia(id)),
       api.naLimity((l) => (deck.limity = l)),
       api.naLimityCodexa((l) => (deck.limityCodexa = l)),
       // nowa rozmowa agenta (np. po /clear) - po restarcie programu wznawiamy właśnie ją
@@ -125,6 +128,17 @@
         deck.pokazUstawienia((start.widok_pokazowy.split(":")[1] ?? "ogolne") as SekcjaUstawien);
       }
       if (start.widok_pokazowy === "agenci") deck.pokazUstawienia("agenci");
+      // import połączeń z podanego pliku CSV (okno wyboru pliku pominięte), np. import-csv:/tmp/test.csv
+      if (start.widok_pokazowy?.startsWith("import-csv:")) {
+        deck.importPlik = start.widok_pokazowy.slice(11);
+        deck.pokazUstawienia("ssh");
+      }
+      // „Połącz” przy RDP w Ustawieniach (w pokazie bez uruchamiania programu) i nowa sesja z połączeniem SSH
+      if (start.widok_pokazowy === "polacz-rdp") {
+        deck.pokazUstawienia("ssh");
+        setTimeout(() => polaczPulpit({ id: "p5", nazwa: "AD / DNS", host: "", port: "", uzytkownik: "", klucz: "", rodzaj: "rdp" }), 3000);
+      }
+      if (start.widok_pokazowy === "nowa-ssh-grupa") (deck.profilNowej = "ssh"), (deck.polaczenieNowej = "p4"), (deck.oknoNowej = true);
       // szablony: okno otwierania / zapis zestawu / otwarcie szablonu z udawanymi agentami (bez prawdziwego Claude)
       if (start.widok_pokazowy === "szablon-okno") setTimeout(() => (deck.oknoSzablonu = { tryb: "otworz", id: deck.szablony[1].id }), 3000);
       if (start.widok_pokazowy === "szablon-zapis") setTimeout(() => (deck.oknoSzablonu = { tryb: "zapisz", zestaw: deck.zestawId }), 3000);
@@ -274,6 +288,8 @@
         setTimeout(() => deck.poprosOZamkniecieZestawu(deck.zestawy[0].id), 3000);
         if (start.widok_pokazowy === "zestaw-zamknij-tak") setTimeout(() => deck.zamknijZestaw(deck.zestawy[0].id), 5000);
       }
+      // klik w powiadomienie sesji spoza paneli (to samo, co robi prawdziwe powiadomienie)
+      if (start.widok_pokazowy === "powiadomienie-klik") setTimeout(() => deck.poKlikuPowiadomienia(deck.sesje[1].id), 3000);
       if (start.widok_pokazowy === "pulpit") setTimeout(() => deck.pokazPulpit(), 4000);
       if (start.widok_pokazowy === "sesja") setTimeout(() => deck.pokazSesje(deck.sesje[1].id), 4000);
       // zakończona sesja (Ctrl+D) -> przycisk „Uruchom ponownie”; „restart-po” od razu go klika
@@ -586,7 +602,7 @@
   {/if}
 
   <footer>
-    {#if deck.komunikat && deck.widok === "panele"}
+    {#if deck.komunikat}
       <span>{deck.komunikat}</span>
     {:else if czekajace.length}
       <span class="czeka">{t("Czeka:")} {czekajace.map((s) => s.nazwa).join(", ")}</span>

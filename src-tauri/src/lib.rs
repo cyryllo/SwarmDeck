@@ -431,13 +431,19 @@ fn pokaz_okno(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.show();
         let _ = w.unminimize();
+        // Windows blokuje przejmowanie pierwszego planu przez proces w tle - samo set_focus zwykle tylko miga
+        // na pasku zadań; chwilowe „zawsze na wierzchu” wyciąga okno przed inne
+        #[cfg(windows)]
+        let _ = w.set_always_on_top(true);
         let _ = w.set_focus();
+        #[cfg(windows)]
+        let _ = w.set_always_on_top(false);
     }
 }
 
 /// Okno na wierzch po kliknięciu powiadomienia. Linux / Wayland: z tokenem aktywacji od serwera powiadomień (GTK
 /// przekazuje go kompozytorowi - xdg-activation), bez niego KDE nie pozwoli oknu wyjść przed inne. Tylko Linux
-/// (na Windowsie powiadomienia idą przez wtyczkę, bez kliknięcia z naszą obsługą).
+/// (Windows: pokaz_okno przy kliknięciu w toast).
 #[cfg(target_os = "linux")]
 fn pokaz_okno_z_tokenem(app: &AppHandle, token: Option<String>) {
     if let (Some(token), Some(w)) = (token, app.get_webview_window("main")) {
@@ -597,8 +603,8 @@ struct OtworzSesje {
     id: String,
 }
 
-/// Powiadomienie na pulpicie. Na Linuksie z akcją „Pokaż” - klik przenosi do sesji (okno na wierzch + zdarzenie
-/// „otworz-sesje” dla interfejsu). Gdzie indziej zwykłe powiadomienie wtyczki.
+/// Powiadomienie na pulpicie. Klik przenosi do sesji (okno na wierzch + zdarzenie „otworz-sesje” dla interfejsu):
+/// na Linuksie akcja „Pokaż”, na Windowsie klik w dymek (toast). Gdzie indziej zwykłe powiadomienie wtyczki.
 #[tauri::command]
 fn powiadom(app: AppHandle, id: String, tytul: String, tresc: String) {
     // tryb pokazowy (zrzuty, testy) nie wysyła powiadomień na prawdziwy pulpit użytkownika - tylko ślad do testów
@@ -628,7 +634,25 @@ fn powiadom(app: AppHandle, id: String, tytul: String, tresc: String) {
             }
         });
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(windows)]
+    {
+        // AppUserModelID = identyfikator programu (skrót z instalatora) - jak we wtyczce; klik wraca do NASZEGO procesu
+        let app2 = app.clone();
+        let wynik = tauri_winrt_notification::Toast::new(&app.config().identifier)
+            .title(&tytul)
+            .text1(&tresc)
+            .on_activated(move |_| {
+                pokaz_okno(&app2);
+                let _ = app2.emit("otworz-sesje", OtworzSesje { id: id.clone() });
+                Ok(())
+            })
+            .show();
+        if wynik.is_err() {
+            use tauri_plugin_notification::NotificationExt;
+            let _ = app.notification().builder().title(tytul).body(tresc).show();
+        }
+    }
+    #[cfg(not(any(target_os = "linux", windows)))]
     {
         use tauri_plugin_notification::NotificationExt;
         let _ = id;
@@ -892,12 +916,21 @@ fn polaczenia_ssh(app: AppHandle) -> PolaczeniaSsh {
     // tryb pokazowy - przykładowe serwery zamiast zapisanych i ~/.ssh/config użytkownika
     if tryb_pokazowy() {
         let p = |id: &str, nazwa: &str, host: &str, port: &str, u: &str, k: &str| ssh::Polaczenie {
-            id: id.into(), nazwa: nazwa.into(), host: host.into(), port: port.into(), uzytkownik: u.into(), klucz: k.into(),
+            id: id.into(), nazwa: nazwa.into(), host: host.into(), port: port.into(), uzytkownik: u.into(), klucz: k.into(), ..Default::default()
+        };
+        let w_grupie = |mut x: ssh::Polaczenie, rodzaj: &str, grupa: &str| {
+            x.rodzaj = rodzaj.into();
+            x.grupa = grupa.into();
+            x
         };
         return PolaczeniaSsh {
             zapisane: vec![
                 p("p1", tr("Serwer domowy", "Home server"), "192.168.1.20", "22", "dev", ""),
                 p("p2", "GPU (Ollama)", "10.0.0.7", "2222", "dev", "~/.ssh/id_ed25519"),
+                w_grupie(p("p3", "gitlab", "10.0.0.12", "", "admin", ""), "ssh", tr("Serwery Linux", "Linux servers")),
+                w_grupie(p("p4", "dev-docker", "10.0.1.5", "", "dev", ""), "ssh", tr("Serwery Linux\\Testowe", "Linux servers\\Test")),
+                w_grupie(p("p5", "AD / DNS", "10.0.2.10", "3389", "Administrator", ""), "rdp", "Windows Server"),
+                w_grupie(p("p6", tr("Kiosk recepcja", "Reception kiosk"), "10.0.2.30", "5900", "", ""), "vnc", "Windows Server"),
             ],
             z_configu: vec![ssh::HostConfigu { polaczenie: p("config:vps", "vps", "vps", "", "root", ""), adres: "vps.example.com".into() }],
         };
@@ -910,6 +943,42 @@ fn polaczenia_ssh(app: AppHandle) -> PolaczeniaSsh {
 fn zapisz_polaczenia_ssh(app: AppHandle, lista: Vec<ssh::Polaczenie>) -> Result<(), String> {
     let plik = plik_ssh(&app).ok_or("brak katalogu ustawień")?;
     zapisz_prywatnie(&plik, &serde_json::to_string_pretty(&lista).map_err(|e| e.to_string())?)
+}
+
+/// Podgląd importu połączeń z pliku CSV Remote Desktop Managera (nic nie zapisuje; hasła pomijane).
+#[tauri::command]
+fn import_polaczen_csv(sciezka: String) -> Result<ssh::PodgladImportu, String> {
+    let dane = std::fs::read(&sciezka).map_err(|e| format!("{sciezka}: {e}"))?;
+    if dane.len() > 20 * 1024 * 1024 {
+        return Err(tr("plik jest za duży jak na listę połączeń", "the file is too large for a connection list").into());
+    }
+    ssh::z_csv_rdm(&String::from_utf8_lossy(&dane)).map_err(|e| if jezyk::angielski() { "this is not a CSV export from Remote Desktop Manager (no ConnectionType, Name, Host columns)".into() } else { e })
+}
+
+/// RDP / VNC: otwiera połączenie w programie pulpitu zdalnego (KRDC / Remmina / xfreerdp, Windows: mstsc).
+/// Zwraca nazwę użytego programu.
+#[tauri::command]
+fn polacz_pulpit(app: AppHandle, id: String) -> Result<String, String> {
+    // pokaz: przykładowe połączenia nie są w ssh.json, a programu i tak nie uruchamiamy
+    if tryb_pokazowy() {
+        return Ok("krdc".into());
+    }
+    let p = znajdz_polaczenie(&app, &id).ok_or(tr("nie ma takiego połączenia", "no such connection"))?;
+    let (program, argumenty) = ssh::polecenie_pulpitu(&p, cfg!(windows), znajdz_polecenie).ok_or_else(|| {
+        if cfg!(windows) {
+            tr("brak programu VNC - zainstaluj np. TigerVNC (vncviewer)", "no VNC program - install e.g. TigerVNC (vncviewer)").to_string()
+        } else {
+            tr("brak programu pulpitu zdalnego - zainstaluj KRDC, Remminę albo FreeRDP", "no remote desktop program - install KRDC, Remmina or FreeRDP").to_string()
+        }
+    })?;
+    let mut proces = std::process::Command::new(&program);
+    proces.args(&argumenty).env("PATH", sciezka()).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
+    let mut dziecko = proces.spawn().map_err(|e| format!("{}: {e}", program.display()))?;
+    // program żyje osobno; czekamy w tle, żeby nie zostawić procesu-zombie
+    std::thread::spawn(move || {
+        let _ = dziecko.wait();
+    });
+    Ok(program.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default())
 }
 
 /// Połączenie po id: zapisane albo „config:<alias>” z ~/.ssh/config.
@@ -1872,7 +1941,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![zakoncz_program, ustawienia_programu, zapisz_ustawienia_programu, agenci_stan, najnowsze_wersje, najnowsze_wydanie, akcja_agenta, ustawienia_agentow, zapisz_ustawienia_agentow, stan_zasobnika, powiadom, zmien_nazwe_pliku, plik_do_kosza, ustaw_dostep, piaskownica, ustawienia_internetu, zapisz_ustawienia_internetu, sprawdz_wyszukiwarke, lista_plikow, wiedza_ustawienia, wiedza_zapisz, wiedza_stan, wiedza_plan, wiedza_polacz, wiedza_odlacz, wiedza_pomin, wiedza_projekty, wiedza_konflikty, wiedza_rozwiaz, wiedza_synchronizuj, czytaj_plik, zapisz_plik, czas_pliku, czy_plik, czy_katalog, acp_start, acp_wyslij, acp_przerwij, acp_zgoda, acp_pytania, acp_tryb, acp_opcja, acp_rozmowy, acp_logowanie, limity_codexa, obraz_base64, pliki_projektu, limity, eksportuj_ustawienia, importuj_ustawienia, zmiany_pliku, zmienione_pliki, ustaw_jezyk, wczytaj_stan, zapisz_stan, wczytaj_szablony, zapisz_szablony, profile, start, zrodla, modele, ostatnie_katalogi, polaczenia_ssh, zapisz_polaczenia_ssh, podsumowanie, uruchom_sesje, pisz, zmien_rozmiar, zamknij_sesje, oznacz_widziana])
+        .invoke_handler(tauri::generate_handler![zakoncz_program, ustawienia_programu, zapisz_ustawienia_programu, agenci_stan, najnowsze_wersje, najnowsze_wydanie, akcja_agenta, ustawienia_agentow, zapisz_ustawienia_agentow, stan_zasobnika, powiadom, zmien_nazwe_pliku, plik_do_kosza, ustaw_dostep, piaskownica, ustawienia_internetu, zapisz_ustawienia_internetu, sprawdz_wyszukiwarke, lista_plikow, wiedza_ustawienia, wiedza_zapisz, wiedza_stan, wiedza_plan, wiedza_polacz, wiedza_odlacz, wiedza_pomin, wiedza_projekty, wiedza_konflikty, wiedza_rozwiaz, wiedza_synchronizuj, czytaj_plik, zapisz_plik, czas_pliku, czy_plik, czy_katalog, acp_start, acp_wyslij, acp_przerwij, acp_zgoda, acp_pytania, acp_tryb, acp_opcja, acp_rozmowy, acp_logowanie, limity_codexa, obraz_base64, pliki_projektu, limity, eksportuj_ustawienia, importuj_ustawienia, zmiany_pliku, zmienione_pliki, ustaw_jezyk, wczytaj_stan, zapisz_stan, wczytaj_szablony, zapisz_szablony, profile, start, zrodla, modele, ostatnie_katalogi, polaczenia_ssh, zapisz_polaczenia_ssh, import_polaczen_csv, polacz_pulpit, podsumowanie, uruchom_sesje, pisz, zmien_rozmiar, zamknij_sesje, oznacz_widziana])
         .on_window_event(|okno, zdarzenie| {
             // ✕ chowa okno do zasobnika (jeśli włączone i zasobnik jest) - agenci pracują dalej
             if let tauri::WindowEvent::CloseRequested { api, .. } = zdarzenie {

@@ -21,7 +21,8 @@ color and shows at a glance which one is **working**, **waiting** for you, **don
 - **Local models** (Ollama, LiteLLM) with a built-in chat - in a window or a terminal - that can use files, a sandboxed
   terminal and the web.
 - **Quick switch** (`Ctrl+Shift+K`) - jump to any session, set, file or action by typing part of its name.
-- **SSH sessions** from a saved list - passwords are never stored.
+- **SSH sessions** from a saved list in groups, plus **RDP / VNC** opened in the system remote desktop program;
+  import from Remote Desktop Manager (CSV) - passwords are never stored.
 - **Knowledge base** (Linux) - `CLAUDE.md`, notes, TODO and Claude memory in one folder (Nextcloud, NAS), linked into
   your projects: the same knowledge on every computer.
 - **Files and preview** - who changed which file, a code editor, diffs, a shell under every agent.

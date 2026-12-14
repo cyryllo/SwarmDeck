@@ -168,9 +168,10 @@ function szablonyStartowe(): Szablon[] {
 }
 
 /** użytkownik@host (port, jeśli inny niż 22) - nagłówek panelu, listy połączeń. */
-export function adresPolaczenia(p: Pick<Polaczenie, "host" | "port" | "uzytkownik">) {
+export function adresPolaczenia(p: Pick<Polaczenie, "host" | "port" | "uzytkownik" | "rodzaj">) {
   const port = p.port.trim();
-  return (p.uzytkownik.trim() ? `${p.uzytkownik.trim()}@` : "") + p.host.trim() + (port && port !== "22" ? `:${port}` : "");
+  const domyslny = { rdp: "3389", vnc: "5900" }[p.rodzaj ?? ""] ?? "22";
+  return (p.uzytkownik.trim() ? `${p.uzytkownik.trim()}@` : "") + p.host.trim() + (port && port !== domyslny ? `:${port}` : "");
 }
 
 /** Gdzie działa sesja: katalog projektu albo (SSH) użytkownik@host i katalog na serwerze. */
@@ -229,6 +230,10 @@ class Deck {
   aktywna = $state<string | null>(null);
   komunikat = $state("");
   oknoNowej = $state(false);
+  /** Połączenie SSH do ustawienia w „Nowej sesji” (z Ctrl+Shift+K) - NowaSesja zabiera je przy otwarciu. */
+  polaczenieNowej = $state<string | null>(null);
+  /** Plik CSV do importu połączeń bez okna wyboru pliku (widok testowy import-csv:<plik>). */
+  importPlik = $state<string | null>(null);
   /** Widok jednej sesji: czy dolny terminal (lokalna powłoka w katalogu projektu) jest pokazany - per sesja. */
   terminalDolny = $state<Record<string, boolean>>({});
   /** dolny terminal otwarty przez „Zaloguj” - co najmniej pół wysokości, dopóki użytkownik nie przeciągnie krawędzi */
@@ -475,6 +480,12 @@ class Deck {
     this.widok = "sesja";
     this.aktywuj(id);
     requestAnimationFrame(() => terminal(id)?.term.focus());
+  }
+
+  /** Klik w powiadomienie: sesja sama na cały ekran (jak z Pulpitu) - panele zestawu zostają nietknięte,
+   *  „Pokaż w panelach” wraca do zestawu. */
+  poKlikuPowiadomienia(id: string) {
+    if (this.sesja(id)) this.pokazSesje(id);
   }
 
   pokazPulpit() {
@@ -1242,7 +1253,7 @@ async function powiadom(s: Sesja, kontekst: { zestaw: string; agent: string }, w
       ? // tylko nasz opis po polsku (hook: „Polecenie: npm test”) - nie tekst z ekranu agenta, ten bywa po angielsku
         p?.komunikat || t("Sesja czeka na Twoją odpowiedź.")
       : p?.polecenie ? t("Zadanie: {zadanie}", { zadanie: p.polecenie }) : t("Sesja skończyła pracę.");
-    // klik w powiadomienie (Linux) = okno na wierzch i ta sesja w panelu (zdarzenie „otworz-sesje”)
+    // klik w powiadomienie (Linux) = okno na wierzch i ta sesja w widoku jednej sesji (zdarzenie „otworz-sesje”)
     await api.powiadom(
       s.id,
       czeka ? t("{nazwa} czeka na odpowiedź", { nazwa: s.nazwa }) : t("{nazwa} skończyła pracę", { nazwa: s.nazwa }),

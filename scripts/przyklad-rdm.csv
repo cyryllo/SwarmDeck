@@ -1,0 +1,13 @@
+ConnectionType,ConnectionSubType,SubMode,Name,Group,Description,Keywords,Expiration,Parent,OTPSecret,Host,Port,CredentialUserName,CredentialDomain,CredentialPassword,OpenInConsole,WebUrl
+Katalog,,0,Serwery Linux,Serwery Linux,,,,,,,,,,,,
+Katalog,,0,Testowe,Serwery Linux\Testowe,,,,,,,,,,,,
+Katalog,,0,Windows Server,Windows Server,,,,,,,,,,,,
+Powłoka SSH,,0,gitlab,Serwery Linux,,,,,,10.0.0.12,,admin,,,,rdm://x
+Powłoka SSH,,0,monitoring,Serwery Linux,,,,,,10.0.0.15,,root,,,,rdm://x
+Powłoka SSH,,0,dev-docker,Serwery Linux\Testowe,,,,,,10.0.1.5,,dev,,,,rdm://x
+Powłoka SSH,,0,test-db,Serwery Linux\Testowe,,,,,,10.0.1.6,2222,dev,,,,rdm://x
+RDP (Pulpit zdalny firmy Microsoft),,0,AD / DNS,Windows Server,,,,,,10.0.2.10,3389,Administrator,,,,rdm://x
+RDP (Pulpit zdalny firmy Microsoft),,0,Księgowość,Windows Server,,,,,,10.0.2.21,6784,kasia,,,,rdm://x
+VNC,,0,Kiosk recepcja,Windows Server,,,,,,10.0.2.30,5900,,,tajne,,rdm://x
+Powłoka SSH,,0,Serwer domowy,,,,,,,192.168.1.20,,dev,,,,rdm://x
+Strona internetowa,,0,Panel routera,,,,,,,http://10.0.0.1,,,,,,rdm://x

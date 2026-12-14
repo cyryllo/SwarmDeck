@@ -271,7 +271,7 @@ export interface UstawieniaAgentow {
   wlasne: WlasnyAgent[];
 }
 
-/** Zapisane połączenie SSH (bez hasła - tego SwarmDeck nigdy nie zapisuje). Puste pola = domyślne ssh. */
+/** Zapisane połączenie (bez hasła - tego SwarmDeck nigdy nie zapisuje). Puste pola = domyślne ssh. */
 export interface Polaczenie {
   id: string;
   nazwa: string;
@@ -279,6 +279,21 @@ export interface Polaczenie {
   port: string;
   uzytkownik: string;
   klucz: string;
+  /** „ssh” (puste = ssh), „rdp”, „vnc” - RDP / VNC otwiera program pulpitu zdalnego, nie panel */
+  rodzaj?: string;
+  /** grupa jak katalog w Remote Desktop Managerze, zagnieżdżona przez „\\”; puste = bez grupy */
+  grupa?: string;
+}
+
+/** Połączenie z pliku CSV (podgląd importu); `haslo` - w pliku było hasło (nie przenosimy go). */
+export interface Importowane {
+  nazwa: string;
+  rodzaj: string;
+  grupa: string;
+  host: string;
+  port: string;
+  uzytkownik: string;
+  haslo: boolean;
 }
 
 /** Host z ~/.ssh/config (id „config:<alias>”) i jego adres (HostName). */
@@ -310,6 +325,9 @@ export const api = {
   zrodla: () => invoke<Zrodlo[]>("zrodla"),
   polaczeniaSsh: () => invoke<{ zapisane: Polaczenie[]; z_configu: HostConfigu[] }>("polaczenia_ssh"),
   zapiszPolaczeniaSsh: (lista: Polaczenie[]) => invoke<void>("zapisz_polaczenia_ssh", { lista }),
+  importPolaczenCsv: (sciezka: string) => invoke<{ polaczenia: Importowane[]; pominiete: number }>("import_polaczen_csv", { sciezka }),
+  /** RDP / VNC w programie pulpitu zdalnego; zwraca nazwę programu */
+  polaczPulpit: (id: string) => invoke<string>("polacz_pulpit", { id }),
   ostatnieKatalogi: () => invoke<string[]>("ostatnie_katalogi"),
   wczytajSzablony: () => invoke<string | null>("wczytaj_szablony"),
   zapiszSzablony: (szablony: string) => invoke<void>("zapisz_szablony", { szablony }),

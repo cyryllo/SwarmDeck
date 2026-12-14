@@ -238,9 +238,17 @@ or from your `~/.ssh/config`. **+ Add** saves a new one: name, host or IP, port,
 - **SwarmDeck never saves passwords.** When the server asks for one, you type it in the terminal (e.g. from
   your password manager) - the session shows as **waiting** meanwhile. Logging in with a key or an SSH agent
   just works.
-- Edit connections in Settings → **SSH connections**.
+- Edit connections in Settings → **Connections**. You can sort them into **groups** (the "Group" field, a
+  subgroup after `\`, e.g. `Linux servers\Test`) - the list and "New session" show them as collapsible branches.
+- The same list holds **RDP and VNC** too. A remote desktop does not show in a panel - **Connect** opens it in
+  the system program (KRDC, Remmina or FreeRDP; `mstsc` on Windows). You also find them in **Ctrl+Shift+K**.
+- **Import from CSV…** reads an export from Remote Desktop Manager (Export → CSV): groups come over like
+  folders, the import never carries passwords, and connections you already have are skipped. Before saving you
+  see the group tree and choose what to import.
 
-![SSH connections](img/en/ustawienia-ssh.png)
+![Connections](img/en/ustawienia-ssh.png)
+
+![Importing connections from CSV](img/en/import-polaczen.png)
 
 ## Local models (Ollama, LiteLLM)
 

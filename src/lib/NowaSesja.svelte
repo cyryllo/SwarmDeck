@@ -4,12 +4,16 @@
   import { api, type HostConfigu, type Polaczenie, type ProfilAgenta, type Zrodlo } from "./api";
   import { adresPolaczenia, deck, KOLORY_SESJI } from "./deck.svelte";
   import { t } from "./i18n.svelte";
+  import { czesciGrupy, nazwaGrupy, rodzaj as rodzajPolaczenia } from "./polaczenia";
 
   let { profile, katalogDomowy }: { profile: ProfilAgenta[]; katalogDomowy: string } = $props();
 
   // Wartości startowe formularza - świadomie tylko raz, przy otwarciu okna.
   let profil = $state(untrack(() => (deck.profilNowej && profile.some((p) => p.id === deck.profilNowej) ? deck.profilNowej : null) ?? profile.find((p) => p.dostepny)?.id ?? profile[0]?.id ?? ""));
   deck.profilNowej = null;
+  // połączenie wybrane w Ctrl+Shift+K („nowa sesja w panelu”)
+  const polaczenieStartowe = untrack(() => deck.polaczenieNowej);
+  deck.polaczenieNowej = null;
   // Katalog projektu trzeba wybrać świadomie (prośba użytkownika) - nie podstawiamy domyślnego.
   let katalog = $state("");
   let ostatnie = $state<string[]>([]);
@@ -45,11 +49,22 @@
   const wybrany = $derived(profile.find((p) => p.id === profil));
   const ssh = $derived(profil === "ssh");
   const wszystkiePolaczenia = $derived([
-    ...zapisane.map((p) => ({ p, adres: adresPolaczenia(p), configu: false })),
+    // RDP / VNC nie otwierają się w panelu - tylko SSH
+    ...zapisane.filter((p) => rodzajPolaczenia(p) === "ssh").map((p) => ({ p, adres: adresPolaczenia(p), configu: false })),
     // host z configu już dodany do listy (ten sam alias) - nie dublujemy
     ...zConfigu.filter((h) => !zapisane.some((z) => z.host === h.polaczenie.host)).map((h) => ({ p: h.polaczenie, adres: adresPolaczenia({ ...h.polaczenie, host: h.adres }), configu: true })),
   ]);
   const wybranePolaczenie = $derived(wszystkiePolaczenia.find((x) => x.p.id === polaczenie));
+  /** Lista wyboru: bez grupy na górze, potem grupy alfabetycznie („Serwery Linux › Testowe”). */
+  const bezGrupy = $derived(wszystkiePolaczenia.filter((x) => !czesciGrupy(x.p.grupa).length));
+  const wGrupach = $derived.by(() => {
+    const m = new Map<string, typeof wszystkiePolaczenia>();
+    for (const x of wszystkiePolaczenia) {
+      const g = nazwaGrupy(x.p.grupa);
+      if (g) m.set(g, [...(m.get(g) ?? []), x]);
+    }
+    return [...m.entries()].sort(([a], [b]) => a.localeCompare(b));
+  });
   // agenci, których można uruchomić na serwerze (konsolowi; czat SwarmDecka działa tylko lokalnie)
   const agenciZdalni = $derived(profile.filter((p) => !p.czat && !["powloka", "ssh", "udawany"].includes(p.id)));
   const agentZdalny = $derived(poPolaczeniu.startsWith("agent:") ? poPolaczeniu.slice(6) : null);
@@ -86,7 +101,7 @@
     api.polaczeniaSsh().then((l) => {
       zapisane = l.zapisane;
       zConfigu = l.z_configu;
-      polaczenie = wszystkiePolaczenia[0]?.p.id ?? "";
+      polaczenie = (wszystkiePolaczenia.some((x) => x.p.id === polaczenieStartowe) ? polaczenieStartowe : null) ?? bezGrupy[0]?.p.id ?? wszystkiePolaczenia[0]?.p.id ?? "";
       polaczeniaWczytane = true;
     }).catch(() => {});
     zrodla = await api.zrodla().catch(() => []);
@@ -276,8 +291,13 @@
         <span>{t("Połączenie")}</span>
         <div class="rzad">
           <select class="rosnie" bind:value={polaczenie} disabled={!wszystkiePolaczenia.length}>
-            {#each wszystkiePolaczenia as x (x.p.id)}
+            {#each bezGrupy as x (x.p.id)}
               <option value={x.p.id}>{x.p.nazwa}{x.configu ? t("  (z ~/.ssh/config)") : ""}</option>
+            {/each}
+            {#each wGrupach as [g, lista] (g)}
+              <optgroup label={g}>
+                {#each lista as x (x.p.id)}<option value={x.p.id}>{x.p.nazwa}</option>{/each}
+              </optgroup>
             {/each}
           </select>
           <button type="button" class="drugi wybierz" title={t("Dodaj nowe połączenie")} onclick={() => (dodawanie = !dodawanie)}>{t("+ Dodaj")}</button>

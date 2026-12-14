@@ -24,7 +24,7 @@
     { k: "agenci", nazwa: "Agenci" },
     { k: "szablony", nazwa: "Szablony" },
     { k: "wiedza", nazwa: "Baza wiedzy" },
-    { k: "ssh", nazwa: "Połączenia SSH" },
+    { k: "ssh", nazwa: "Połączenia" },
     { k: "internet", nazwa: "Internet" },
     { k: "o-programie", nazwa: "O programie" },
     { k: "wesprzyj", nazwa: "Wesprzyj" },

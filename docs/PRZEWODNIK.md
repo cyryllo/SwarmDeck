@@ -232,9 +232,17 @@ klucz.
   własne polecenie; opcjonalnie w katalogu na serwerze.
 - **Hasła SwarmDeck nie zapisuje.** Gdy serwer o nie zapyta, wpisujesz je w terminalu (np. z menedżera
   haseł) - sesja pokazuje się wtedy jako **czeka**. Logowanie kluczem albo przez agenta SSH działa samo.
-- Połączenia zmienisz w Ustawienia → **Połączenia SSH**.
+- Połączenia zmienisz w Ustawienia → **Połączenia**. Możesz je układać w **grupy** (pole „Grupa”, podgrupa po
+  `\`, np. `Serwery Linux\Testowe`) - lista i „Nowa sesja” pokazują je w zwijanych gałęziach.
+- Na tej samej liście trzymasz też **RDP i VNC**. Pulpitu zdalnego nie widać w panelu - **Połącz** otwiera go
+  w programie systemu (KRDC, Remmina albo FreeRDP; na Windowsie `mstsc`). Znajdziesz je też w **Ctrl+Shift+K**.
+- **Importuj z CSV…** wczytuje eksport z Remote Desktop Managera (Eksportuj → CSV): grupy przechodzą jak
+  katalogi, haseł import nie przenosi, a połączenia, które już masz, są pomijane. Przed zapisem widzisz drzewo
+  grup i wybierasz, co zaimportować.
 
-![Połączenia SSH](img/pl/ustawienia-ssh.png)
+![Połączenia](img/pl/ustawienia-ssh.png)
+
+![Import połączeń z CSV](img/pl/import-polaczen.png)
 
 ## Lokalne modele (Ollama, LiteLLM)
 

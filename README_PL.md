@@ -21,7 +21,8 @@ która **pracuje**, która **czeka** na Ciebie, która jest **gotowa**, a która
 - **Lokalne modele** (Ollama, LiteLLM) z wbudowanym czatem - w oknie albo w terminalu - który korzysta z plików,
   terminala w piaskownicy i internetu.
 - **Szybkie przełączanie** (`Ctrl+Shift+K`) - przejście do dowolnej sesji, zestawu, pliku albo akcji po kawałku nazwy.
-- **Sesje SSH** z zapisanej listy - hasła nigdy nie są zapisywane.
+- **Sesje SSH** z zapisanej listy w grupach, do tego **RDP / VNC** otwierane w programie pulpitu zdalnego;
+  import z Remote Desktop Managera (CSV) - hasła nigdy nie są zapisywane.
 - **Baza wiedzy** (Linux) - `CLAUDE.md`, notatki, TODO i pamięć Claude w jednym folderze (Nextcloud, NAS), w projektach
   dowiązania: ta sama wiedza na każdym komputerze.
 - **Pliki i podgląd** - kto zmienił który plik, edytor kodu, zmiany, powłoka pod każdym agentem.

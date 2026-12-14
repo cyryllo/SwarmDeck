@@ -1,19 +1,22 @@
 <script lang="ts">
   // Szybkie przełączanie (Ctrl+Shift+K albo przycisk w górnym pasku): wpisujesz kawałek nazwy -> sesja, zestaw,
-  // plik projektu aktywnej sesji albo akcja (Nowa sesja, Pulpit, Ustawienia...). Strzałki + Enter, Esc zamyka.
+  // połączenie (RDP / VNC - program pulpitu zdalnego, SSH - „Nowa sesja” z tym połączeniem), plik projektu aktywnej
+  // sesji albo akcja (Nowa sesja, Pulpit, Ustawienia...). Strzałki + Enter, Esc zamyka.
   // Bez wpisanego tekstu: sesje (czekające na górze), potem zestawy.
   import { onMount, tick } from "svelte";
-  import { api } from "./api";
-  import { deck, KOLEJNOSC_STANOW, KOLORY_STANU, miejsceSesji, type SekcjaUstawien } from "./deck.svelte";
+  import { api, type Polaczenie } from "./api";
+  import { adresPolaczenia, deck, KOLEJNOSC_STANOW, KOLORY_STANU, miejsceSesji, type SekcjaUstawien } from "./deck.svelte";
   import { t } from "./i18n.svelte";
+  import { nazwaGrupy, polaczPulpit, rodzaj } from "./polaczenia";
 
-  type Pozycja = { klucz: string; grupa: string; nazwa: string; opis: string; kolor?: string; stan?: string; szukaj: string; wybierz: () => void };
+  type Pozycja = { klucz: string; grupa: string; nazwa: string; opis: string; kolor?: string; stan?: string; typ?: string; szukaj: string; wybierz: () => void };
 
   let zapytanie = $state("");
   let wybrana = $state(0);
   let pole: HTMLInputElement | undefined = $state();
   let lista: HTMLDivElement | undefined = $state();
   let pliki = $state<string[]>([]);
+  let polaczenia = $state<Polaczenie[]>([]);
 
   // pliki projektu sesji, w której się pracuje (aktywna; w widoku jednej sesji - ta sesja)
   const katalog = $derived(deck.katalogDrzewa);
@@ -21,6 +24,7 @@
   onMount(() => {
     pole?.focus();
     if (katalog) api.plikiProjektu(katalog).then((p) => (pliki = p)).catch(() => {});
+    api.polaczeniaSsh().then((l) => (polaczenia = l.zapisane)).catch(() => {});
   });
 
   function zamknij() {
@@ -67,8 +71,28 @@
       [t("Agenci"), t("Ustawienia"), ustawienia("agenci")],
       [t("Szablony"), t("Ustawienia"), ustawienia("szablony")],
       [t("Baza wiedzy"), t("Ustawienia"), ustawienia("wiedza")],
-      [t("Połączenia SSH"), t("Ustawienia"), ustawienia("ssh")],
+      [t("Połączenia"), t("Ustawienia"), ustawienia("ssh")],
     ].map(([nazwa, opis, f], i) => ({ klucz: "a" + i, grupa: t("Akcje"), nazwa: nazwa as string, opis: opis as string, szukaj: nazwa as string, wybierz: f as () => void })),
+  );
+
+  const polaczeniaPozycje = $derived(
+    polaczenia.map((p): Pozycja => {
+      const r = rodzaj(p);
+      return {
+        klucz: "c" + p.id,
+        grupa: t("Połączenia"),
+        nazwa: p.nazwa,
+        typ: r,
+        opis: [nazwaGrupy(p.grupa), adresPolaczenia(p), r === "ssh" ? t("nowa sesja w panelu") : t("program pulpitu zdalnego")].filter(Boolean).join(" · "),
+        szukaj: `${p.nazwa} ${p.host} ${nazwaGrupy(p.grupa)} ${r}`,
+        wybierz: () => {
+          if (r !== "ssh") return void polaczPulpit(p);
+          deck.profilNowej = "ssh";
+          deck.polaczenieNowej = p.id;
+          deck.oknoNowej = true;
+        },
+      };
+    }),
   );
 
   const plikiPozycje = $derived(
@@ -120,7 +144,7 @@
         .slice(0, maks)
         .map((x) => ({ ...x, o: x.o + waga }));
     // sesje najważniejsze; potem zestawy, akcje, pliki (plików najwięcej, więc mniej ich pokazujemy)
-    return [...dopasuj(sesje, 8, 300), ...dopasuj(zestawy, 4, 200), ...dopasuj(akcje, 4, 100), ...dopasuj(plikiPozycje, 8)].map((x) => x.p);
+    return [...dopasuj(sesje, 8, 300), ...dopasuj(zestawy, 4, 200), ...dopasuj(polaczeniaPozycje, 6, 150), ...dopasuj(akcje, 4, 100), ...dopasuj(plikiPozycje, 8)].map((x) => x.p);
   });
 
   $effect(() => {
@@ -172,6 +196,7 @@
         <button type="button" role="option" aria-selected={i === wybrana} class:wybrana={i === wybrana} onmousemove={() => (wybrana = i)} onclick={() => wybierz(p)}>
           {#if p.kolor}<span class="pasek" style:background={p.kolor}></span>{:else}<span class="pasek pusty"></span>{/if}
           {#if p.stan}<span class="kropka" style:background={KOLORY_STANU[p.stan as keyof typeof KOLORY_STANU]} title={t(p.stan)}></span>{/if}
+          {#if p.typ}<span class="typ {p.typ}">{p.typ.toUpperCase()}</span>{/if}
           <span class="nazwa">{p.nazwa}</span>
           <span class="opis">{p.opis}</span>
         </button>
@@ -197,6 +222,10 @@
   .pasek { width: 4px; height: 18px; border-radius: 2px; flex: none; }
   .pasek.pusty { background: transparent; }
   .kropka { width: 8px; height: 8px; border-radius: 4px; flex: none; }
+  .typ { width: 30px; flex: none; text-align: center; font-size: 9.5px; font-weight: 700; letter-spacing: 0.04em; padding: 1px 0; border-radius: 4px; }
+  .typ.ssh { background: #1d3a4f; color: #7cc8f0; }
+  .typ.rdp { background: #2d2540; color: #b9a2f0; }
+  .typ.vnc { background: #213530; color: #7fd6b4; }
   .nazwa { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
   .opis { flex: 1; min-width: 0; color: var(--szary); font-size: 11.5px; font-family: var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; }
   .pusto { padding: 16px; color: var(--szary); font-size: 12.5px; text-align: center; }
