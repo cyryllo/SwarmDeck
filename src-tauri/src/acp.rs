@@ -308,6 +308,7 @@ pub fn odswiez_logowanie(k: &Arc<Klient>) {
 /// [{sessionId, title, updatedAt}].
 pub fn lista_rozmow(k: &Klient) -> Result<Vec<Value>, Blad> {
     let cwd = k.katalog.to_string_lossy().to_string();
+    let kanoniczny = k.katalog.canonicalize().ok();
     let mut wynik: Vec<Value> = vec![];
     let mut kursor: Option<String> = None;
     for _ in 0..5 {
@@ -316,8 +317,11 @@ pub fn lista_rozmow(k: &Klient) -> Result<Vec<Value>, Blad> {
             params["cursor"] = json!(c);
         }
         let r = k.zadanie_czekaj("session/list", params, Duration::from_secs(30))?;
-        // agent może zwrócić też rozmowy z innych katalogów - zostawiamy tylko ten projekt
-        wynik.extend(r["sessions"].as_array().into_iter().flatten().filter(|s| s["cwd"].as_str().is_none_or(|c| c == cwd)).cloned());
+        // agent może zwrócić też rozmowy z innych katalogów - zostawiamy tylko ten projekt. Porównanie także po
+        // rozwinięciu dowiązań: agent może podać ścieżkę kanoniczną (macOS: /var -> /private/var; projekt
+        // otwarty przez dowiązanie), a wtedy zwykłe porównanie dałoby pustą historię
+        let ten_projekt = |c: &str| c == cwd || Path::new(c).canonicalize().is_ok_and(|c| Some(c) == kanoniczny);
+        wynik.extend(r["sessions"].as_array().into_iter().flatten().filter(|s| s["cwd"].as_str().is_none_or(ten_projekt)).cloned());
         kursor = r["nextCursor"].as_str().map(String::from);
         if kursor.is_none() {
             break;
@@ -642,9 +646,20 @@ mod testy {
     fn czat_lokalny_w_oknie() {
         let czat = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/debug").join(if cfg!(windows) { "swarmdeck-czat.exe" } else { "swarmdeck-czat" });
         assert!(czat.exists(), "najpierw: cargo build -p swarmdeck-czat");
-        let katalog = std::env::temp_dir().join(format!("swarmdeck-acp-czat-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&katalog);
-        std::fs::create_dir_all(katalog.join(".historia")).unwrap();
+        let prawdziwy = std::env::temp_dir().join(format!("swarmdeck-acp-czat-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&prawdziwy);
+        std::fs::create_dir_all(prawdziwy.join(".historia")).unwrap();
+        // projekt otwarty przez dowiązanie (jak katalogi tymczasowe na macOS: /var -> /private/var) - agent podaje
+        // ścieżkę kanoniczną, a historia rozmów i tak ma ją znaleźć
+        #[cfg(unix)]
+        let katalog = {
+            let d = prawdziwy.with_extension("link");
+            let _ = std::fs::remove_file(&d);
+            std::os::unix::fs::symlink(&prawdziwy, &d).unwrap();
+            d
+        };
+        #[cfg(not(unix))]
+        let katalog = prawdziwy.clone();
         std::fs::write(katalog.join(".dostep.json"), r#"{"pliki":true}"#).unwrap();
         let zm = |k: &str, v: String| (k.to_string(), v);
         let zmienne = vec![
@@ -712,7 +727,8 @@ mod testy {
         }
         assert!(odtworzone.contains(&"user_message_chunk".into()) && odtworzone.contains(&"tool_call".into()) && odtworzone.contains(&"agent_message_chunk".into()), "{odtworzone:?}");
         k.zakoncz();
-        let _ = std::fs::remove_dir_all(&katalog);
+        let _ = std::fs::remove_file(&katalog);
+        let _ = std::fs::remove_dir_all(&prawdziwy);
     }
 
 }
