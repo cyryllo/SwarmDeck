@@ -1,11 +1,11 @@
 # Project site on GitHub Pages: site/ (EN + pl/) with the user guide from docs/*.md (scripts/strona.sh).
-# Runs when the site, the guide or its screenshots change on main (or by hand).
+# Runs when the site, the guide, its screenshots or the version (package.json) change on main (or by hand).
 name: Pages
 
 on:
   push:
     branches: [main]
-    paths: ["site/**", "docs/**", "scripts/strona.sh", "packaging/ikona.svg", ".github/workflows/pages.yml"]
+    paths: ["site/**", "docs/**", "scripts/strona.sh", "packaging/ikona.svg", ".github/workflows/pages.yml", "package.json"]
   workflow_dispatch:
 
 permissions:

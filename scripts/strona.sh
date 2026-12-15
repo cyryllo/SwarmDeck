@@ -7,8 +7,13 @@ cd "$(dirname "$0")/.."
 OUT=build/strona
 rm -rf "$OUT"
 mkdir -p "$OUT/pl/guide" "$OUT/guide" "$OUT/img" "$OUT/fonts"
-cp site/index.html site/style.css "$OUT/"
-cp site/pl/index.html "$OUT/pl/"
+cp site/style.css "$OUT/"
+# wersja na stronie z package.json (major.minor - na main bywa wersja jeszcze niewydana); wcześniej wpisana ręcznie
+# i została na 0.5
+WERSJA="$(sed -n 's/^  "version": "\([0-9]*\.[0-9]*\)\..*/\1/p' package.json)"
+[ -n "$WERSJA" ] || { echo "brak wersji w package.json" >&2; exit 1; }
+sed "s/@WERSJA@/$WERSJA/g" site/index.html > "$OUT/index.html"
+sed "s/@WERSJA@/$WERSJA/g" site/pl/index.html > "$OUT/pl/index.html"
 cp -r docs/img/pl docs/img/en "$OUT/img/"
 cp packaging/ikona.svg "$OUT/img/logo.svg"
 cp public/fonts/Inter-Regular.ttf public/fonts/Inter-SemiBold.ttf public/fonts/Inter-Bold.ttf \
