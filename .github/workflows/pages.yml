@@ -5,7 +5,7 @@ name: Pages
 on:
   push:
     branches: [main]
-    paths: ["site/**", "docs/**", "scripts/strona.sh", "packaging/ikona.svg", ".github/workflows/pages.yml", "package.json"]
+    paths: ["site/**", "docs/**", "scripts/strona.sh", "src-tauri/icons/**", ".github/workflows/pages.yml", "package.json"]
   workflow_dispatch:
 
 permissions:

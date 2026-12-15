@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- A: pszczoła z góry - skrzydła to dwa panele SwarmDecka z paskami w kolorach sesji, czułki zakończone kropkami stanów -->
+  <rect x="32" y="32" width="960" height="960" rx="210" fill="#1b1e22"/><rect x="32" y="32" width="960" height="960" rx="210" fill="none" stroke="#353b43" stroke-width="12"/>
+  <g transform="rotate(-18 512 560)">
+    <g transform="rotate(-24 330 430)"><rect x="170" y="300" width="300" height="250" rx="46" fill="#262a30" stroke="#4a525c" stroke-width="10"/><rect x="170" y="300" width="44" height="250" rx="22" fill="#c792ea"/><rect x="246" y="360" width="150" height="24" rx="12" fill="#3a4048"/><rect x="246" y="412" width="110" height="24" rx="12" fill="#3a4048"/></g>
+    <g transform="rotate(24 694 430)"><rect x="554" y="300" width="300" height="250" rx="46" fill="#262a30" stroke="#4a525c" stroke-width="10"/><rect x="554" y="300" width="44" height="250" rx="22" fill="#4fd1c5"/><rect x="630" y="360" width="150" height="24" rx="12" fill="#3a4048"/><rect x="630" y="412" width="110" height="24" rx="12" fill="#3a4048"/></g>
+    <clipPath id="cialoA"><rect x="402" y="400" width="220" height="440" rx="110"/></clipPath>
+    <rect x="402" y="400" width="220" height="440" rx="110" fill="#f0b453"/>
+    <g clip-path="url(#cialoA)" fill="#1b1e22"><rect x="380" y="540" width="260" height="56"/><rect x="380" y="650" width="260" height="56"/><rect x="380" y="760" width="260" height="56"/></g>
+    <path d="M512 840 L488 800 L536 800 Z" fill="#f0b453"/>
+    <circle cx="512" cy="330" r="92" fill="#3a4048"/>
+    <path d="M470 250 Q430 170 380 150" fill="none" stroke="#e8eaed" stroke-width="20" stroke-linecap="round"/>
+    <path d="M554 250 Q594 170 644 150" fill="none" stroke="#e8eaed" stroke-width="20" stroke-linecap="round"/>
+    <circle cx="374" cy="146" r="30" fill="#3daee9"/><circle cx="650" cy="146" r="30" fill="#5fd38d"/>
+  </g>
+</svg>

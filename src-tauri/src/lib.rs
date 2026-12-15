@@ -537,7 +537,7 @@ fn menu_zasobnika(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry
 /// „Zakończ”; kropka na ikonie, gdy coś czeka (stan_zasobnika).
 fn utworz_zasobnik(app: &AppHandle) -> tauri::Result<()> {
     use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-    let Some(ikona) = app.default_window_icon().cloned() else { return Ok(()) };
+    let Some(ikona) = ikona_zasobnika() else { return Ok(()) };
     TrayIconBuilder::with_id("glowny")
         .icon(ikona)
         .tooltip("SwarmDeck")
@@ -561,9 +561,15 @@ fn utworz_zasobnik(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Ikona programu z bursztynową kropką w rogu (coś czeka).
-fn ikona_z_kropka(app: &AppHandle) -> Option<tauri::image::Image<'static>> {
-    let baza = app.default_window_icon()?;
+/// Mała ikona do zasobnika (pszczoła w sześciokącie, packaging/ikona-zasobnika.svg). Ikona programu to maskotka -
+/// w 16-24 px zasobnika byłaby żółtą plamką, ta ma prosty, wyraźny kształt.
+fn ikona_zasobnika() -> Option<tauri::image::Image<'static>> {
+    tauri::image::Image::from_bytes(include_bytes!("../icons/zasobnik.png")).ok().map(|i| i.to_owned())
+}
+
+/// Ikona zasobnika z bursztynową kropką w rogu (coś czeka).
+fn ikona_z_kropka() -> Option<tauri::image::Image<'static>> {
+    let baza = ikona_zasobnika()?;
     let (w, h) = (baza.width() as i64, baza.height() as i64);
     let mut px = baza.rgba().to_vec();
     let (cx, cy, r) = (w * 3 / 4, h * 3 / 4, w * 23 / 100);
@@ -605,7 +611,7 @@ fn liczniki_stanow(pracuje: u32, czeka: u32, gotowe: u32, bezczynna: u32) -> Str
 #[tauri::command]
 fn stan_zasobnika(app: AppHandle, pracuje: u32, czeka: u32, gotowe: u32, bezczynna: u32) {
     let Some(tray) = app.tray_by_id("glowny") else { return };
-    let ikona = if czeka > 0 { ikona_z_kropka(&app) } else { app.default_window_icon().cloned() };
+    let ikona = if czeka > 0 { ikona_z_kropka() } else { ikona_zasobnika() };
     let _ = tray.set_icon(ikona);
     let liczniki = liczniki_stanow(pracuje, czeka, gotowe, bezczynna);
     let _ = tray.set_tooltip(Some(format!("SwarmDeck · {liczniki}")));
@@ -2053,4 +2059,16 @@ fn windows_wybiera_cmd_z_npm_a_nie_skrypt_basha() {
     assert_eq!(szukaj("narzedzie.cmd", true), Some(d.join("narzedzie.cmd")));
     assert_eq!(szukaj("tylko-bez", true), Some(d.join("tylko-bez")));
     let _ = std::fs::remove_dir_all(&d);
+}
+
+#[cfg(test)]
+#[test]
+fn ikona_zasobnika_wczytuje_sie_i_ma_kropke() {
+    // zepsuty plik dałby po cichu brak ikony w zasobniku
+    let ikona = ikona_zasobnika().expect("icons/zasobnik.png");
+    assert_eq!((ikona.width(), ikona.height()), (64, 64));
+    let z_kropka = ikona_z_kropka().unwrap();
+    // środek kropki (3/4 szerokości i wysokości) jest bursztynowy
+    let i = ((48 * 64 + 48) * 4) as usize;
+    assert_eq!(&z_kropka.rgba()[i..i + 4], &[0xf0, 0xb4, 0x53, 0xff]);
 }

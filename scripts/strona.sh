@@ -15,7 +15,8 @@ WERSJA="$(sed -n 's/^  "version": "\([0-9]*\.[0-9]*\)\..*/\1/p' package.json)"
 sed "s/@WERSJA@/$WERSJA/g" site/index.html > "$OUT/index.html"
 sed "s/@WERSJA@/$WERSJA/g" site/pl/index.html > "$OUT/pl/index.html"
 cp -r docs/img/pl docs/img/en docs/img/ilustracje "$OUT/img/"
-cp packaging/ikona.svg "$OUT/img/logo.svg"
+cp src-tauri/icons/128x128@2x.png "$OUT/img/logo.png" # maskotka - ta sama ikona co w programie
+cp src-tauri/icons/64x64.png "$OUT/img/favicon.png"
 cp public/fonts/Inter-Regular.ttf public/fonts/Inter-SemiBold.ttf public/fonts/Inter-Bold.ttf \
    public/fonts/JetBrainsMono-Regular.ttf public/fonts/*LICENSE* "$OUT/fonts/"
 python3 site/guide.py docs/GUIDE.md "$OUT/guide/index.html" en ../img/ ../

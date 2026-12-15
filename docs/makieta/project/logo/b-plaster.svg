@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- B: trzy komórki plastra miodu = trzy panele (układ jak w obecnym logo), w każdej kropka stanu; nad nimi pszczoła w locie -->
+  <rect x="32" y="32" width="960" height="960" rx="210" fill="#1b1e22"/><rect x="32" y="32" width="960" height="960" rx="210" fill="none" stroke="#353b43" stroke-width="12"/>
+  <defs><polygon id="hex" points="0,-165 143,-82 143,82 0,165 -143,82 -143,-82"/></defs>
+  <g stroke-width="26" stroke-linejoin="round">
+    <use href="#hex" x="352" y="470" fill="#262a30" stroke="#c792ea"/>
+    <use href="#hex" x="672" y="470" fill="#262a30" stroke="#4fd1c5"/>
+    <use href="#hex" x="512" y="745" fill="#262a30" stroke="#f0b453"/>
+  </g>
+  <circle cx="352" cy="470" r="38" fill="#3daee9"/><circle cx="672" cy="470" r="38" fill="#5fd38d"/><circle cx="512" cy="745" r="38" fill="#f0b453"/>
+  <path d="M190 250 Q330 140 470 220 T700 190" fill="none" stroke="#5a636e" stroke-width="14" stroke-linecap="round" stroke-dasharray="4 34"/>
+  <g transform="translate(790 200) rotate(-15)">
+    <ellipse cx="-14" cy="-62" rx="46" ry="64" fill="#e8eaed" opacity="0.9" transform="rotate(-22 -14 -62)"/>
+    <ellipse cx="34" cy="-56" rx="36" ry="52" fill="#e8eaed" opacity="0.7" transform="rotate(22 34 -56)"/>
+    <clipPath id="cialoB"><ellipse cx="0" cy="0" rx="92" ry="58"/></clipPath>
+    <ellipse cx="0" cy="0" rx="92" ry="58" fill="#f0b453"/>
+    <g clip-path="url(#cialoB)" fill="#1b1e22"><rect x="-44" y="-70" width="26" height="140"/><rect x="2" y="-70" width="26" height="140"/></g>
+    <circle cx="100" cy="-4" r="40" fill="#3a4048"/>
+    <path d="M-92 0 L-122 -10 L-122 10 Z" fill="#f0b453"/>
+    <path d="M116 -36 Q130 -80 162 -92" fill="none" stroke="#e8eaed" stroke-width="10" stroke-linecap="round"/>
+  </g>
+</svg>

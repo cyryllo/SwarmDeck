@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/img/ilustracje/logo.png" alt="SwarmDeck - maskotka: pszczoła w okularach i słuchawkach z laptopem" width="360"></p>
+
 # SwarmDeck
 
 ![SwarmDeck - pasieka agentów AI: pszczelarz z pulpitem sterowania wśród uli, które są serwerami z agentami Claude, Gemini i Ollama](docs/img/ilustracje/pasieka.jpg)

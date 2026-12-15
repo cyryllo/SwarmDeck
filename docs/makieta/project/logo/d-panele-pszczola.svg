@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- D: obecne logo (trzy panele) z pszczołą, która przysiadła na prawym górnym panelu - ciągłość z dotychczasową ikoną -->
+  <rect x="32" y="32" width="960" height="960" rx="210" fill="#1b1e22"/>
+  <rect x="32" y="32" width="960" height="960" rx="210" fill="none" stroke="#353b43" stroke-width="12"/>
+  <rect x="150" y="190" width="330" height="644" rx="46" fill="#262a30"/>
+  <rect x="150" y="190" width="46" height="644" rx="23" fill="#c792ea"/>
+  <rect x="544" y="190" width="330" height="290" rx="46" fill="#262a30"/>
+  <rect x="544" y="190" width="46" height="290" rx="23" fill="#4fd1c5"/>
+  <rect x="544" y="544" width="330" height="290" rx="46" fill="#262a30"/>
+  <rect x="544" y="544" width="46" height="290" rx="23" fill="#f0b453"/>
+  <circle cx="420" cy="250" r="26" fill="#3daee9"/>
+  <circle cx="814" cy="250" r="26" fill="#5fd38d"/>
+  <circle cx="814" cy="604" r="26" fill="#f0b453"/>
+  <rect x="236" y="300" width="190" height="26" rx="13" fill="#3a4048"/>
+  <rect x="236" y="356" width="140" height="26" rx="13" fill="#3a4048"/>
+  <rect x="236" y="412" width="170" height="26" rx="13" fill="#3a4048"/>
+  <rect x="630" y="300" width="150" height="26" rx="13" fill="#3a4048"/>
+  <rect x="630" y="654" width="170" height="26" rx="13" fill="#3a4048"/>
+
+  <path d="M120 140 Q300 40 470 120" fill="none" stroke="#5a636e" stroke-width="12" stroke-linecap="round" stroke-dasharray="4 30"/>
+  <g transform="translate(700 150) rotate(-12)">
+    <ellipse cx="-20" cy="-70" rx="52" ry="72" fill="#e8eaed" opacity="0.92" transform="rotate(-22 -20 -70)"/>
+    <ellipse cx="36" cy="-62" rx="40" ry="58" fill="#e8eaed" opacity="0.75" transform="rotate(22 36 -62)"/>
+    <clipPath id="cialoD"><ellipse cx="0" cy="0" rx="104" ry="64"/></clipPath>
+    <ellipse cx="0" cy="0" rx="104" ry="64" fill="#f0b453" stroke="#1b1e22" stroke-width="14"/>
+    <g clip-path="url(#cialoD)" fill="#1b1e22"><rect x="-50" y="-80" width="28" height="160"/><rect x="2" y="-80" width="28" height="160"/></g>
+    <circle cx="112" cy="-4" r="44" fill="#3a4048" stroke="#1b1e22" stroke-width="14"/>
+    <path d="M-104 0 L-138 -12 L-138 12 Z" fill="#f0b453"/>
+    <path d="M128 -40 Q144 -90 180 -104" fill="none" stroke="#e8eaed" stroke-width="12" stroke-linecap="round"/>
+  </g>
+</svg>

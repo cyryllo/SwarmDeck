@@ -14,7 +14,7 @@
         "files": {
           "/usr/share/doc/swarmdeck/copyright": "../LICENSE",
           "/usr/share/icons/hicolor/256x256/apps/swarmdeck.png": "icons/128x128@2x.png",
-          "/usr/share/icons/hicolor/scalable/apps/swarmdeck.svg": "../packaging/ikona.svg"
+          "/usr/share/icons/hicolor/512x512/apps/swarmdeck.png": "icons/icon.png"
         }
       }
     }

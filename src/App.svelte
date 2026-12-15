@@ -18,6 +18,8 @@
   import Pulpit from "./lib/Pulpit.svelte";
   import WidokSesji from "./lib/WidokSesji.svelte";
   import Zestawy from "./lib/Zestawy.svelte";
+  // maskotka (ikona programu) w górnym pasku - ta sama co na pulpicie i w paczkach
+  import logo from "../src-tauri/icons/128x128@2x.png";
   import DrzewoPlikow from "./lib/DrzewoPlikow.svelte";
   import Podglad from "./lib/Podglad.svelte";
   import Podzialy from "./lib/Podzialy.svelte";
@@ -540,9 +542,7 @@
 <div class="aplikacja">
   <header>
     <div class="logo">
-      <div class="znak">
-        <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><rect x="3" y="4" width="8" height="16" rx="1.5" /><rect x="13" y="4" width="8" height="7" rx="1.5" /><rect x="13" y="13" width="8" height="7" rx="1.5" /></svg>
-      </div>
+      <img class="znak" src={logo} alt="" width="28" height="28" />
       <b>SwarmDeck</b>
     </div>
 
@@ -722,7 +722,7 @@
     background: var(--pasek);
   }
   .logo { display: flex; align-items: center; gap: 8px; width: 160px; flex: none; font-size: 14px; }
-  .znak { width: 28px; height: 28px; border-radius: 7px; background: var(--akcent-tlo); display: grid; place-items: center; color: var(--akcent-jasny); }
+  .znak { width: 28px; height: 28px; flex: none; }
   svg { fill: none; stroke: currentColor; stroke-width: 2; }
   .etykieta { color: var(--szary); font-size: 12px; white-space: nowrap; }
   .widoki { display: flex; gap: 6px; margin-right: 12px; }

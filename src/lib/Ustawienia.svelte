@@ -7,7 +7,7 @@
   import { open, save } from "@tauri-apps/plugin-dialog";
   import Agenci from "./Agenci.svelte";
   // ta sama ikona co w menu systemu i na pasku zadań
-  import logo from "../../packaging/ikona.svg";
+  import logo from "../../src-tauri/icons/128x128@2x.png";
   import PolaczeniaSsh from "./PolaczeniaSsh.svelte";
   import SzablonyUstawienia from "./SzablonyUstawienia.svelte";
   import BazaWiedzyUstawienia from "./BazaWiedzyUstawienia.svelte";

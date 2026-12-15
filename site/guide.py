@@ -188,13 +188,13 @@ def page(lang, title, body, toc, root):
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{html.escape(t["title"])}</title>
-<link rel="icon" href="{root}img/logo.svg">
+<link rel="icon" type="image/png" href="{root}img/favicon.png">
 <link rel="stylesheet" href="{root}style.css">
 </head>
 <body>
 <header class="top">
   <div class="wrap-wide">
-    <a class="brand" href="{home}"><img src="{root}img/logo.svg" alt="" width="36" height="36">SwarmDeck</a>
+    <a class="brand" href="{home}"><img src="{root}img/logo.png" alt="" width="36" height="36">SwarmDeck</a>
     <nav aria-label="Page">
       <a href="{home}">{t["home"]}</a>
       <a href="{home}#{'instalacja' if lang == 'pl' else 'install'}">{t["install"]}</a>

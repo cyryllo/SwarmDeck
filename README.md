@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/img/ilustracje/logo.png" alt="SwarmDeck - the mascot: a bee in glasses and a headset with a laptop" width="360"></p>
+
 # SwarmDeck
 
 ![SwarmDeck - an apiary of AI agents: a beekeeper with the control panel among hives that are servers with Claude, Gemini and Ollama agents](docs/img/ilustracje/pasieka.jpg)
