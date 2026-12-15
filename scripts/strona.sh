@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Składa stronę projektu (GitHub Pages) w build/strona: site/ (EN i pl/), zrzuty z docs/img, logo, czcionki
+# Składa stronę projektu (GitHub Pages) w build/strona: site/ (EN i pl/), zrzuty i ilustracje z docs/img, logo, czcionki
 # i instrukcję z docs/GUIDE.md + docs/PRZEWODNIK.md (site/guide.py -> /guide/ i /pl/guide/).
 # Podgląd: python3 -m http.server -d build/strona 8000
 set -euo pipefail
@@ -14,7 +14,7 @@ WERSJA="$(sed -n 's/^  "version": "\([0-9]*\.[0-9]*\)\..*/\1/p' package.json)"
 [ -n "$WERSJA" ] || { echo "brak wersji w package.json" >&2; exit 1; }
 sed "s/@WERSJA@/$WERSJA/g" site/index.html > "$OUT/index.html"
 sed "s/@WERSJA@/$WERSJA/g" site/pl/index.html > "$OUT/pl/index.html"
-cp -r docs/img/pl docs/img/en "$OUT/img/"
+cp -r docs/img/pl docs/img/en docs/img/ilustracje "$OUT/img/"
 cp packaging/ikona.svg "$OUT/img/logo.svg"
 cp public/fonts/Inter-Regular.ttf public/fonts/Inter-SemiBold.ttf public/fonts/Inter-Bold.ttf \
    public/fonts/JetBrainsMono-Regular.ttf public/fonts/*LICENSE* "$OUT/fonts/"

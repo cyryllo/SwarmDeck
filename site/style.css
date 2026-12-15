@@ -70,6 +70,11 @@ p { margin: 0; }
 .button.primary { background: var(--accent); border-color: var(--accent); color: #0d1a24; }
 .button:hover { filter: brightness(1.1); }
 
+/* Illustrations (beekeeper and apiary): banner above the intro, the second one before the coffee box */
+.baner { margin-top: 1.5rem; }
+.baner img, img.ilustracja { border-radius: 12px; border: 1px solid var(--line); }
+img.ilustracja { margin: 2.5rem 0 0; }
+
 /* Screenshot in a window frame */
 .shot { margin: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface); box-shadow: 0 24px 60px rgb(0 0 0 / 0.45); }
 .shot figcaption { font-size: 0.875rem; color: var(--muted); padding: 0.6rem 1rem; border-top: 1px solid var(--line); }

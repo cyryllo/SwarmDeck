@@ -1,5 +1,7 @@
 # SwarmDeck
 
+![SwarmDeck - pasieka agentów AI: pszczelarz z pulpitem sterowania wśród uli, które są serwerami z agentami Claude, Gemini i Ollama](docs/img/ilustracje/pasieka.jpg)
+
 Praca z wieloma agentami AI naraz, bez mylenia okien. SwarmDeck stawia każdą sesję agenta - Claude Code,
 OpenAI Codex CLI, Gemini CLI, lokalny model z Ollamy, sesję SSH - w panelu z własnym kolorem i od razu widać,
 która **pracuje**, która **czeka** na Ciebie, która jest **gotowa**, a która **bezczynna**.
@@ -56,6 +58,8 @@ xattr -dr com.apple.quarantine /Applications/SwarmDeck.app
 - [Zgłoszenia błędów i pomysły](../../issues)
 
 ## Wsparcie projektu
+
+![SwarmDeck - zarządzanie rojem AI: pszczelarz dyryguje rojem agentów, ule dla Claude, Gemini, OpenCode i lokalnych modeli](docs/img/ilustracje/dyrygent.jpg)
 
 Ten program jest darmowy i otwarty, i taki zostanie. Jeśli Ci się przydaje, możesz postawić mi kawę. Wpłaty
 pomagają opłacić serwery i domeny oraz kupić sprzęt do testów.

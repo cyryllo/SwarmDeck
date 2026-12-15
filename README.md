@@ -1,5 +1,7 @@
 # SwarmDeck
 
+![SwarmDeck - an apiary of AI agents: a beekeeper with the control panel among hives that are servers with Claude, Gemini and Ollama agents](docs/img/ilustracje/pasieka.jpg)
+
 Work with many AI coding agents at once, without mixing up the windows. SwarmDeck puts every agent session -
 Claude Code, OpenAI Codex CLI, Gemini CLI, a local model on Ollama, an SSH session - in a panel with its own
 color and shows at a glance which one is **working**, **waiting** for you, **done** or **idle**.
@@ -56,6 +58,8 @@ xattr -dr com.apple.quarantine /Applications/SwarmDeck.app
 - [Bug reports and ideas](../../issues)
 
 ## Support this project
+
+![SwarmDeck - AI swarm management: a beekeeper conducting a swarm of agents, hives for Claude, Gemini, OpenCode and local models](docs/img/ilustracje/dyrygent.jpg)
 
 This software is free and open source, and it will stay that way. If you find it useful, you can buy me a
 coffee. Donations help cover servers, domains and test hardware.
