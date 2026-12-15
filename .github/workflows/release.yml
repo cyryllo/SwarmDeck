@@ -177,7 +177,9 @@ jobs:
       - name: Check the app in the disk image
         run: |
           DMG="$(ls src-tauri/target/release/bundle/dmg/*.dmg)"
-          hdiutil attach -readonly -nobrowse -mountpoint /tmp/swarmdeck-dmg "$DMG"
+          # WHY yes: the .dmg carries the GPL as a license agreement - hdiutil prints it and waits for "agree"
+          yes | hdiutil attach -readonly -nobrowse -mountpoint /tmp/swarmdeck-dmg "$DMG" > /dev/null
+          test -d /tmp/swarmdeck-dmg/SwarmDeck.app
           APP=/tmp/swarmdeck-dmg/SwarmDeck.app
           file "$APP/Contents/MacOS/"*
           codesign --verify --deep --verbose=2 "$APP"
