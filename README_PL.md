@@ -30,7 +30,7 @@ która **pracuje**, która **czeka** na Ciebie, która jest **gotowa**, a która
 - **Baza wiedzy** (Linux) - `CLAUDE.md`, notatki, TODO i pamięć Claude w jednym folderze (Nextcloud, NAS), w projektach
   dowiązania: ta sama wiedza na każdym komputerze.
 - **Pliki i podgląd** - kto zmienił który plik, edytor kodu, zmiany, powłoka pod każdym agentem.
-- Kopia ustawień (eksport / import), polski i angielski; Linux i Windows; macOS (Apple Silicon) wkrótce.
+- Kopia ustawień (eksport / import), polski i angielski; Linux, Windows i macOS (Apple Silicon, wersja próbna).
 
 ## Instalacja
 
@@ -44,8 +44,8 @@ sudo apt update && sudo apt install swarmdeck
 
 **Windows**: instalator (`.exe`) ze strony [Wydania](../../releases). Jest tam też paczka `.deb`.
 
-**macOS** (Apple Silicon - M1 i nowsze; wersja próbna, Maki z procesorem Intel nie są obsługiwane) - *pierwszy
-`.dmg` pojawi się w jednym z kolejnych wydań*: plik `.dmg` ze strony [Wydania](../../releases) - przeciągnij SwarmDeck do Aplikacji. Program nie jest podpisany certyfikatem
+**macOS** (Apple Silicon - M1 i nowsze; wersja próbna, Maki z procesorem Intel nie są obsługiwane): plik `.dmg`
+ze strony [Wydania](../../releases) - przeciągnij SwarmDeck do Aplikacji. Program nie jest podpisany certyfikatem
 Apple Developer, więc macOS blokuje pierwsze uruchomienie: Ustawienia systemowe → Prywatność i ochrona → „Otwórz
 mimo to” albo raz w Terminalu:
 

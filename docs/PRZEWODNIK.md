@@ -27,7 +27,7 @@ bursztynowa kropka na zębatce i przycisk **Pobierz** w Ustawieniach → O progr
 
 ### macOS (Apple Silicon, wersja próbna)
 
-*Pierwszy `.dmg` pojawi się w jednym z kolejnych wydań.* Pobierz `SwarmDeck_..._aarch64.dmg` ze strony [Wydania](https://github.com/cyryllo/SwarmDeck/releases)
+Pobierz `SwarmDeck_..._aarch64.dmg` ze strony [Wydania](https://github.com/cyryllo/SwarmDeck/releases)
 i przeciągnij SwarmDeck do Aplikacji (M1 i nowsze; Maki z procesorem Intel nie są obsługiwane). Program nie jest
 podpisany certyfikatem Apple Developer, więc macOS blokuje pierwsze uruchomienie: Ustawienia systemowe →
 Prywatność i ochrona → **Otwórz mimo to** albo raz w Terminalu:

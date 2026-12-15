@@ -27,7 +27,7 @@ version is out: an amber dot on the gear and a **Download** button in Settings �
 
 ### macOS (Apple Silicon, experimental)
 
-*The first `.dmg` comes in one of the next releases.* Download `SwarmDeck_..._aarch64.dmg` from [Releases](https://github.com/cyryllo/SwarmDeck/releases) and drag
+Download `SwarmDeck_..._aarch64.dmg` from [Releases](https://github.com/cyryllo/SwarmDeck/releases) and drag
 SwarmDeck to Applications (M1 and newer; Intel Macs are not supported). The app is not signed with an Apple
 Developer certificate, so macOS blocks the first start: System Settings → Privacy & Security → **Open Anyway**,
 or once in Terminal:
