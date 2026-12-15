@@ -169,12 +169,17 @@ jobs:
       # WHY: nobody on the team runs macOS - the tests are the only check that the backend behaves the same there
       - name: Rust tests on macOS
         run: cd src-tauri && cargo test --workspace
-      - name: Check the app bundle
+      # WHY in the .dmg: with "--bundles dmg" Tauri deletes the intermediate SwarmDeck.app - and the .dmg is what
+      # people download
+      - name: Check the app in the disk image
         run: |
-          APP="src-tauri/target/release/bundle/macos/SwarmDeck.app"
+          DMG="$(ls src-tauri/target/release/bundle/dmg/*.dmg)"
+          hdiutil attach -readonly -nobrowse -mountpoint /tmp/swarmdeck-dmg "$DMG"
+          APP=/tmp/swarmdeck-dmg/SwarmDeck.app
           file "$APP/Contents/MacOS/"*
           codesign --verify --deep --verbose=2 "$APP"
           "$APP/Contents/MacOS/swarmdeck-czat" || [ $? -eq 2 ]   # no address = exit code 2, the program itself runs
+          hdiutil detach /tmp/swarmdeck-dmg
       - uses: actions/upload-artifact@v7
         with:
           name: macos
