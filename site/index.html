@@ -26,7 +26,7 @@
 
 <main>
   <div class="wrap intro">
-    <span class="status">Version 0.5 · free and open source (GPL-3.0) · Linux and Windows</span>
+    <span class="status">Version 0.5 · free and open source (GPL-3.0) · Linux, Windows and macOS</span>
     <h1>Many AI agents, one window</h1>
     <p class="lead">Running Claude Code in one terminal, Codex in another and a local model in a third - and
       never sure which one is waiting for you? SwarmDeck puts every agent session in a panel with its own
@@ -155,13 +155,21 @@ sudo apt update && sudo apt install swarmdeck</code></pre>
             tells you when a new version is out.</p>
         </div>
         <div class="step">
+          <h3>macOS (Apple Silicon, experimental)</h3>
+          <p>Download <code>SwarmDeck_…_aarch64.dmg</code> from the
+            <a href="https://github.com/cyryllo/SwarmDeck/releases">releases page</a> and drag SwarmDeck to
+            Applications. M1 and newer only. The app is not signed by Apple - allow the first start in
+            System Settings → Privacy &amp; Security → “Open Anyway”, or once in Terminal:</p>
+<pre><code>xattr -dr com.apple.quarantine /Applications/SwarmDeck.app</code></pre>
+        </div>
+        <div class="step">
           <h3>A downloaded .deb</h3>
           <p>For Debian 12, Ubuntu 22.04 and newer, from the
             <a href="https://github.com/cyryllo/SwarmDeck/releases">releases page</a>.</p>
 <pre><code>sudo apt install ./swarmdeck_*_amd64.deb</code></pre>
         </div>
       </div>
-      <p class="note">Linux first, Windows newer and less tested - <a href="https://github.com/cyryllo/SwarmDeck/issues">bug reports</a> are welcome.</p>
+      <p class="note">Linux first, Windows newer and less tested, macOS experimental - <a href="https://github.com/cyryllo/SwarmDeck/issues">bug reports</a> are welcome.</p>
 
 <div class="kawa-box" lang="en">
   <svg class="kawa-ikona" aria-hidden="true" width="56" height="52" viewBox="0 0 24 22" fill="none" stroke="#F2A33A" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">

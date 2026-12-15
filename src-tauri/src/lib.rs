@@ -295,6 +295,10 @@ fn sciezka() -> String {
         // globalne paczki npm na Windowsie (codex.cmd, gemini.cmd...)
         dodatkowe.extend(std::env::var_os("APPDATA").map(|a| PathBuf::from(a).join("npm")));
     }
+    if cfg!(target_os = "macos") {
+        // Homebrew (Apple Silicon: /opt/homebrew, dawniej /usr/local) - na wypadek, gdyby powłoka nie podała PATH
+        dodatkowe.extend(["/opt/homebrew/bin", "/usr/local/bin"].map(PathBuf::from));
+    }
     for k in dodatkowe {
         if k.is_dir() && !katalogi.contains(&k) {
             katalogi.push(k);
@@ -309,7 +313,7 @@ fn sciezka_startowa() -> &'static str {
     static P: OnceLock<String> = OnceLock::new();
     P.get_or_init(|| {
         let zwykla = std::env::var("PATH").unwrap_or_default();
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macos")))]
         {
             let powloka = std::env::var("SHELL").unwrap_or_else(|_| "/bin/bash".into());
             if let Ok(w) = std::process::Command::new(powloka).args(["-lc", "printf %s \"$PATH\""]).output() {
@@ -317,6 +321,23 @@ fn sciezka_startowa() -> &'static str {
                 if w.status.success() && !p.is_empty() {
                     return p;
                 }
+            }
+        }
+        // macOS: program z Findera / Docka ma tylko /usr/bin:/bin:/usr/sbin:/sbin, a domyślna powłoka to zsh;
+        // npm / nvm / Homebrew dopisują się zwykle w ~/.zshrc (tylko powłoka interaktywna - stąd -i). .zshrc może coś
+        // wypisać, więc PATH między znacznikami; stdin pusty - żadna wtyczka nie czeka na odpowiedź.
+        #[cfg(target_os = "macos")]
+        {
+            let powloka = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into());
+            let wynik = std::process::Command::new(powloka)
+                .args(["-ilc", "printf '\\n@@SWARMDECK@@%s@@SWARMDECK@@\\n' \"$PATH\""])
+                .stdin(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .output();
+            if let Ok(w) = wynik
+                && let Some(p) = String::from_utf8_lossy(&w.stdout).split("@@SWARMDECK@@").nth(1).map(str::trim).filter(|p| !p.is_empty())
+            {
+                return p.to_string();
             }
         }
         zwykla
@@ -746,11 +767,11 @@ struct WydanieProgramu {
     adres: String,
 }
 
-/// Najnowsze wydanie SwarmDecka z GitHuba - tylko na Windowsie (na Linuksie aktualizacje daje apt z deb.cyryllo.pl).
+/// Najnowsze wydanie SwarmDecka z GitHuba - tylko na Windowsie i macOS (na Linuksie aktualizacje daje apt z deb.cyryllo.pl).
 /// SWARMDECK_SPRAWDZ_WYDANIE=1 wymusza sprawdzenie (testy, zrzuty). Porównanie z bieżącą wersją robi interfejs.
 #[tauri::command]
 async fn najnowsze_wydanie() -> Option<WydanieProgramu> {
-    if !cfg!(windows) && std::env::var("SWARMDECK_SPRAWDZ_WYDANIE").is_err() {
+    if !cfg!(any(windows, target_os = "macos")) && std::env::var("SWARMDECK_SPRAWDZ_WYDANIE").is_err() {
         return None;
     }
     tauri::async_runtime::spawn_blocking(|| {
@@ -968,6 +989,9 @@ fn polacz_pulpit(app: AppHandle, id: String) -> Result<String, String> {
         return Ok("krdc".into());
     }
     let p = znajdz_polaczenie(&app, &id).ok_or(tr("nie ma takiego połączenia", "no such connection"))?;
+    if cfg!(target_os = "macos") {
+        return polacz_pulpit_mac(&p);
+    }
     let (program, argumenty) = ssh::polecenie_pulpitu(&p, cfg!(windows), znajdz_polecenie).ok_or_else(|| {
         if cfg!(windows) {
             tr("brak programu VNC - zainstaluj np. TigerVNC (vncviewer)", "no VNC program - install e.g. TigerVNC (vncviewer)").to_string()
@@ -983,6 +1007,28 @@ fn polacz_pulpit(app: AppHandle, id: String) -> Result<String, String> {
         let _ = dziecko.wait();
     });
     Ok(program.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default())
+}
+
+/// macOS: `open` z adresem vnc:// albo z plikiem .rdp (w katalogu tymczasowym). `open` kończy się od razu i zwraca
+/// błąd, gdy w systemie nie ma programu do takiego adresu / pliku - wtedy podpowiedź, co doinstalować.
+fn polacz_pulpit_mac(p: &ssh::Polaczenie) -> Result<String, String> {
+    let (mut argumenty, plik_rdp) = ssh::pulpit_mac(p).ok_or(tr("to nie jest połączenie RDP ani VNC", "not an RDP or VNC connection"))?;
+    let rdp = plik_rdp.is_some();
+    if let Some(tresc) = plik_rdp {
+        let nazwa: String = p.id.chars().map(|z| if z.is_ascii_alphanumeric() { z } else { '-' }).collect();
+        let plik = std::env::temp_dir().join(format!("swarmdeck-{nazwa}.rdp"));
+        std::fs::write(&plik, tresc).map_err(|e| format!("{}: {e}", plik.display()))?;
+        argumenty.push(plik.to_string_lossy().into_owned());
+    }
+    let wynik = std::process::Command::new("/usr/bin/open").args(&argumenty).stdin(std::process::Stdio::null()).output().map_err(|e| format!("open: {e}"))?;
+    if !wynik.status.success() {
+        return Err(if rdp {
+            tr("brak programu RDP - zainstaluj „Windows App” z App Store", "no RDP program - install \"Windows App\" from the App Store").to_string()
+        } else {
+            String::from_utf8_lossy(&wynik.stderr).trim().to_string()
+        });
+    }
+    Ok(if rdp { "windows-app" } else { "screen-sharing" }.into())
 }
 
 /// Połączenie po id: zapisane albo „config:<alias>” z ~/.ssh/config.

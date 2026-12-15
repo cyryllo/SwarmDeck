@@ -26,7 +26,7 @@ color and shows at a glance which one is **working**, **waiting** for you, **don
 - **Knowledge base** (Linux) - `CLAUDE.md`, notes, TODO and Claude memory in one folder (Nextcloud, NAS), linked into
   your projects: the same knowledge on every computer.
 - **Files and preview** - who changed which file, a code editor, diffs, a shell under every agent.
-- Settings backup (export / import) and Polish or English; Linux and Windows.
+- Settings backup (export / import) and Polish or English; Linux, Windows and macOS (Apple Silicon, experimental).
 
 ## Install
 
@@ -39,6 +39,15 @@ sudo apt update && sudo apt install swarmdeck
 ```
 
 **Windows**: the installer (`.exe`) from the [Releases](../../releases) page. The `.deb` is there too.
+
+**macOS** (Apple Silicon - M1 and newer; experimental, Intel Macs are not supported): the `.dmg` from the
+[Releases](../../releases) page - drag SwarmDeck to Applications. The app isn't signed with an Apple Developer
+certificate, so macOS blocks the first start: open System Settings → Privacy & Security → "Open Anyway", or run
+once in Terminal:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/SwarmDeck.app
+```
 
 ## Documentation
 

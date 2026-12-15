@@ -179,10 +179,10 @@
           <h3>SwarmDeck <span class="wersja">{wersja}</span></h3>
         </div>
         {#if deck.nowyProgram}
-          <!-- nowa wersja na GitHubie (Windows) - instalator nadpisuje starą wersję, sesje i ustawienia zostają -->
+          <!-- nowa wersja na GitHubie (Windows, macOS) - instalator nadpisuje starą wersję, sesje i ustawienia zostają -->
           <div class="nowa-wersja">
             <span><b>{t("Dostępna nowa wersja: {wersja}", { wersja: deck.nowyProgram.wersja })}</b>
-              <span>{t("Pobierz instalator (.exe) i uruchom go - zainstaluje się na starą wersję, ustawienia zostaną.")}</span></span>
+              <span>{t("Pobierz nową wersję (Windows: instalator .exe, macOS: .dmg) i zainstaluj ją na starą - ustawienia zostaną.")}</span></span>
             <button type="button" class="pobierz" onclick={() => deck.nowyProgram && otworz(deck.nowyProgram.adres)}>{t("Pobierz")}</button>
           </div>
         {/if}

@@ -26,7 +26,7 @@
 
 <main>
   <div class="wrap intro">
-    <span class="status">Wersja 0.5 · darmowy i otwarty (GPL-3.0) · Linux i Windows</span>
+    <span class="status">Wersja 0.5 · darmowy i otwarty (GPL-3.0) · Linux, Windows i macOS</span>
     <h1>Wielu agentów AI, jedno okno</h1>
     <p class="lead">Claude Code w jednym terminalu, Codex w drugim, lokalny model w trzecim - i nie wiadomo,
       który czeka na Ciebie? SwarmDeck stawia każdą sesję agenta w panelu z własnym kolorem i od razu widać,
@@ -155,13 +155,21 @@ sudo apt update && sudo apt install swarmdeck</code></pre>
             gdy wyjdzie nowa wersja.</p>
         </div>
         <div class="step">
+          <h3>macOS (Apple Silicon, wersja próbna)</h3>
+          <p>Pobierz <code>SwarmDeck_…_aarch64.dmg</code> ze strony
+            <a href="https://github.com/cyryllo/SwarmDeck/releases">wydań</a> i przeciągnij SwarmDeck do Aplikacji.
+            Tylko M1 i nowsze. Program nie jest podpisany przez Apple - pierwsze uruchomienie zezwól w Ustawieniach
+            systemowych → Prywatność i ochrona → „Otwórz mimo to” albo raz w Terminalu:</p>
+<pre><code>xattr -dr com.apple.quarantine /Applications/SwarmDeck.app</code></pre>
+        </div>
+        <div class="step">
           <h3>Pobrana paczka .deb</h3>
           <p>Dla Debiana 12, Ubuntu 22.04 i nowszych, ze strony
             <a href="https://github.com/cyryllo/SwarmDeck/releases">wydań</a>.</p>
 <pre><code>sudo apt install ./swarmdeck_*_amd64.deb</code></pre>
         </div>
       </div>
-      <p class="note">Najpierw Linux; wersja na Windowsa jest nowsza i mniej sprawdzona -
+      <p class="note">Najpierw Linux; wersja na Windowsa jest nowsza i mniej sprawdzona, na macOS - próbna;
         <a href="https://github.com/cyryllo/SwarmDeck/issues">zgłoszenia błędów</a> są mile widziane.</p>
 
 <div class="kawa-box" lang="pl">

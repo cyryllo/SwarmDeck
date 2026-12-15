@@ -456,7 +456,8 @@ pub fn domyslna_powloka() -> String {
     if cfg!(windows) {
         "powershell.exe".into()
     } else {
-        std::env::var("SHELL").unwrap_or_else(|_| "bash".into())
+        // macOS: domyślna powłoka to zsh (program z Findera może nie mieć SHELL)
+        std::env::var("SHELL").unwrap_or_else(|_| if cfg!(target_os = "macos") { "/bin/zsh" } else { "bash" }.into())
     }
 }
 

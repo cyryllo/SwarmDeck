@@ -112,7 +112,7 @@
     {#if r === "ssh"}
       <span class="uzycie" class:teraz={uzywa.length}>{uzywa.length ? t("sesje teraz: {n}", { n: uzywa.length }) : t("nieużywane")}</span>
     {:else}
-      <button type="button" class="polacz" title={t("Otwórz w programie pulpitu zdalnego (KRDC, Remmina, FreeRDP; Windows: mstsc)")} onclick={() => polaczPulpit(p)}>{t("Połącz")}</button>
+      <button type="button" class="polacz" title={t("Otwórz w programie pulpitu zdalnego (KRDC, Remmina, FreeRDP; Windows: mstsc; macOS: Windows App / Udostępnianie ekranu)")} onclick={() => polaczPulpit(p)}>{t("Połącz")}</button>
     {/if}
     <button type="button" class="drugi" onclick={() => (edytowane === p.id ? zamknijEdycje(p) : edytuj(p))}>{t("Edytuj")}</button>
     <button type="button" class="usun" class:pewne={usuwane === p.id} onclick={() => usun(p.id)}>{usuwane === p.id ? t("Na pewno?") : t("Usuń")}</button>
@@ -157,7 +157,7 @@
   <div class="gora">
     <div>
       <h3>{t("Połączenia")}</h3>
-      <p>{t("SSH otwierasz w panelu („Nowa sesja”, agent „SSH”); RDP i VNC - w programie pulpitu zdalnego (KRDC / Remmina, na Windowsie mstsc).")}</p>
+      <p>{t("SSH otwierasz w panelu („Nowa sesja”, agent „SSH”); RDP i VNC - w programie pulpitu zdalnego (KRDC / Remmina, na Windowsie mstsc, na Macu Windows App / Udostępnianie ekranu).")}</p>
     </div>
     <button type="button" class="drugi wysoki" title={t("Eksport CSV z Remote Desktop Managera - grupy przechodzą jak katalogi, hasła nie")} onclick={() => (importuj = true)}>{t("Importuj z CSV…")}</button>
     <button type="button" class="glowny" onclick={() => dodaj()}>{t("+ Dodaj połączenie")}</button>

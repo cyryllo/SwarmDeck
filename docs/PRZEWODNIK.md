@@ -25,6 +25,21 @@ Pobierz `SwarmDeck_..._x64-setup.exe` ze strony [Wydania](https://github.com/cyr
 i uruchom. Nowa wersja instaluje się na starą, a ustawienia i sesje zostają. O nowej wersji program powie sam:
 bursztynowa kropka na zębatce i przycisk **Pobierz** w Ustawieniach → O programie.
 
+### macOS (Apple Silicon, wersja próbna)
+
+Pobierz `SwarmDeck_..._aarch64.dmg` ze strony [Wydania](https://github.com/cyryllo/SwarmDeck/releases)
+i przeciągnij SwarmDeck do Aplikacji (M1 i nowsze; Maki z procesorem Intel nie są obsługiwane). Program nie jest
+podpisany certyfikatem Apple Developer, więc macOS blokuje pierwsze uruchomienie: Ustawienia systemowe →
+Prywatność i ochrona → **Otwórz mimo to** albo raz w Terminalu:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/SwarmDeck.app
+```
+
+Nowa wersja: pobierz nowy `.dmg` i przeciągnij program na stary (ustawienia zostają). O nowej wersji program
+powie sam, jak na Windowsie. Na macOS jeszcze nie: baza wiedzy jest niesprawdzona, czat z lokalnym modelem
+nie uruchamia poleceń (jego piaskownica, bubblewrap, jest tylko na Linuksie), a klik w powiadomienie nie otwiera sesji.
+
 ### Agenci
 
 SwarmDeck nie zawiera agentów - uruchamia te, które masz. Najprościej zainstalować je w programie:
@@ -235,7 +250,8 @@ klucz.
 - Połączenia zmienisz w Ustawienia → **Połączenia**. Możesz je układać w **grupy** (pole „Grupa”, podgrupa po
   `\`, np. `Serwery Linux\Testowe`) - lista i „Nowa sesja” pokazują je w zwijanych gałęziach.
 - Na tej samej liście trzymasz też **RDP i VNC**. Pulpitu zdalnego nie widać w panelu - **Połącz** otwiera go
-  w programie systemu (KRDC, Remmina albo FreeRDP; na Windowsie `mstsc`). Znajdziesz je też w **Ctrl+Shift+K**.
+  w programie systemu (KRDC, Remmina albo FreeRDP; na Windowsie `mstsc`; na Macu Windows App z App Store dla
+  RDP i wbudowane Udostępnianie ekranu dla VNC). Znajdziesz je też w **Ctrl+Shift+K**.
 - **Połączenia** w górnym pasku (obok „Przejdź do…”) to najszybsza droga: lista z grupami i szukaniem; klik
   w RDP / VNC otwiera program pulpitu zdalnego, klik w SSH od razu otwiera sesję w panelu (zwykła powłoka),
   a **⋯** przy SSH - „Nową sesję” z tym połączeniem (agent na serwerze, katalog).
@@ -309,7 +325,8 @@ zostawia klucze, które już masz. Pozostałe sekcje: Agenci, Szablony, Baza wie
 ![Ustawienia](img/pl/ustawienia.png)
 
 Sesje, zestawy i ustawienia wracają po ponownym uruchomieniu. Pliki ustawień: na Linuksie
-`~/.config/pl.cyryllo.swarmdeck/`, na Windowsie `%APPDATA%\pl.cyryllo.swarmdeck\`.
+`~/.config/pl.cyryllo.swarmdeck/`, na Windowsie `%APPDATA%\pl.cyryllo.swarmdeck\`,
+na macOS `~/Library/Application Support/pl.cyryllo.swarmdeck/`.
 
 ## Skróty klawiszowe
 

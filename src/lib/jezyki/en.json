@@ -287,7 +287,7 @@
   "[uruchamiam ponownie]": "[restarting]",
   "Nowa wersja SwarmDecka: {wersja}": "New SwarmDeck version: {wersja}",
   "Dostępna nowa wersja: {wersja}": "New version available: {wersja}",
-  "Pobierz instalator (.exe) i uruchom go - zainstaluje się na starą wersję, ustawienia zostaną.": "Download the installer (.exe) and run it - it installs over the old version, your settings stay.",
+  "Pobierz nową wersję (Windows: instalator .exe, macOS: .dmg) i zainstaluj ją na starą - ustawienia zostaną.": "Download the new version (Windows: the .exe installer, macOS: the .dmg) and install it over the old one - your settings stay.",
   "Pobierz": "Download",
   "katalog": "folder",
   "panel {n}": "panel {n}",
@@ -633,12 +633,12 @@
   "W pliku nie ma połączeń SSH, RDP ani VNC.": "The file has no SSH, RDP or VNC connections.",
   "Połączenia o tym samym adresie i użytkowniku są pomijane.": "Connections with the same address and user are skipped.",
   "Importuj ({n})": "Import ({n})",
-  "Otwórz w programie pulpitu zdalnego (KRDC, Remmina, FreeRDP; Windows: mstsc)": "Open in a remote desktop program (KRDC, Remmina, FreeRDP; Windows: mstsc)",
+  "Otwórz w programie pulpitu zdalnego (KRDC, Remmina, FreeRDP; Windows: mstsc; macOS: Windows App / Udostępnianie ekranu)": "Open in a remote desktop program (KRDC, Remmina, FreeRDP; Windows: mstsc; macOS: Windows App / Screen Sharing)",
   "Rodzaj": "Kind",
   "Grupa (podgrupa po „\\”)": "Group (subgroup after “\\”)",
   "bez grupy": "no group",
   "Połączenia": "Connections",
-  "SSH otwierasz w panelu („Nowa sesja”, agent „SSH”); RDP i VNC - w programie pulpitu zdalnego (KRDC / Remmina, na Windowsie mstsc).": "SSH opens in a panel (“New session”, agent “SSH”); RDP and VNC - in a remote desktop program (KRDC / Remmina, mstsc on Windows).",
+  "SSH otwierasz w panelu („Nowa sesja”, agent „SSH”); RDP i VNC - w programie pulpitu zdalnego (KRDC / Remmina, na Windowsie mstsc, na Macu Windows App / Udostępnianie ekranu).": "SSH opens in a panel (“New session”, agent “SSH”); RDP and VNC - in a remote desktop program (KRDC / Remmina, mstsc on Windows, Windows App / Screen Sharing on a Mac).",
   "Eksport CSV z Remote Desktop Managera - grupy przechodzą jak katalogi, hasła nie": "CSV export from Remote Desktop Manager - groups come over like folders, passwords do not",
   "Importuj z CSV…": "Import from CSV…",
   "Hasła SwarmDeck nie zapisuje. Logowanie kluczem albo przez agenta SSH działa samo; o hasło zapyta serwer (SSH w terminalu panelu - sesja pokaże się jako „czeka”) albo program pulpitu zdalnego.": "SwarmDeck does not store passwords. Key or SSH agent login works by itself; the server asks for a password (SSH in the panel terminal - the session shows as “waiting”) or the remote desktop program does.",
@@ -655,5 +655,6 @@
   "Klik - połącz · ⋯ - z opcjami": "Click - connect · ⋯ - with options",
   "Zarządzaj…": "Manage…",
   "Pokazuj też hosty z ~/.ssh/config (w Nowej sesji i liście „Połączenia”)": "Also show hosts from ~/.ssh/config (in New session and the “Connections” list)",
-  "Za mało paneli na sesje tego zestawu - zamknij, przenieś albo odepnij sesję, żeby wybrać ten układ": "Too few panels for the sessions of this set - close, move or unpin a session to choose this layout"
+  "Za mało paneli na sesje tego zestawu - zamknij, przenieś albo odepnij sesję, żeby wybrać ten układ": "Too few panels for the sessions of this set - close, move or unpin a session to choose this layout",
+  "Udostępnianie ekranu": "Screen Sharing"
 }

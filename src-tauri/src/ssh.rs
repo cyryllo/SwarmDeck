@@ -164,6 +164,29 @@ pub fn polecenie_pulpitu(p: &Polaczenie, windows: bool, znajdz: impl Fn(&str) ->
     kandydaci.into_iter().find_map(|(program, argumenty)| znajdz(program).map(|sciezka| (sciezka, argumenty)))
 }
 
+/// macOS: RDP / VNC przez `open` - VNC wbudowanym „Udostępnianiem ekranu” (vnc://), RDP plikiem .rdp, który system
+/// otwiera w aplikacji Microsoftu (Windows App, dawniej Microsoft Remote Desktop - z App Store). Plik .rdp zamiast
+/// adresu rdp://, bo skojarzenie plików .rdp jest pewne we wszystkich wersjach tej aplikacji.
+/// Zwraca argumenty dla `open` i treść pliku .rdp (gdy RDP - zapisuje go wołający).
+pub fn pulpit_mac(p: &Polaczenie) -> Option<(Vec<String>, Option<String>)> {
+    let (host, port, uzytkownik) = (p.host.trim(), p.port.trim(), p.uzytkownik.trim());
+    let z_portem = if port.is_empty() { host.to_string() } else { format!("{host}:{port}") };
+    match p.rodzaj() {
+        "vnc" => {
+            let kto = if uzytkownik.is_empty() { String::new() } else { format!("{uzytkownik}@") };
+            Some((vec![format!("vnc://{kto}{z_portem}")], None))
+        }
+        "rdp" => {
+            let mut plik = format!("full address:s:{z_portem}\r\n");
+            if !uzytkownik.is_empty() {
+                plik.push_str(&format!("username:s:{uzytkownik}\r\n"));
+            }
+            Some((vec![], Some(plik)))
+        }
+        _ => None,
+    }
+}
+
 /// Host z ~/.ssh/config: połączenie przez alias + adres (HostName) do pokazania.
 #[derive(Clone, Serialize, Debug, PartialEq)]
 pub struct HostConfigu {
@@ -368,6 +391,12 @@ mod testy {
         assert_eq!(polecenie_pulpitu(&vnc, false, tylko(&["vncviewer"])).unwrap().1, ["10.0.2.30::5900"]);
         assert!(polecenie_pulpitu(&vnc, true, tylko(&["mstsc"])).is_none(), "Windows bez klienta VNC");
         assert!(polecenie_pulpitu(&Polaczenie { host: "x".into(), ..Default::default() }, false, tylko(&["krdc"])).is_none(), "SSH to nie pulpit");
+        // macOS: VNC adresem (z użytkownikiem), RDP plikiem .rdp
+        assert_eq!(pulpit_mac(&vnc).unwrap(), (vec!["vnc://10.0.2.30:5900".to_string()], None));
+        let (argumenty, plik) = pulpit_mac(&rdp).unwrap();
+        assert!(argumenty.is_empty());
+        assert_eq!(plik.unwrap(), "full address:s:10.0.2.10:6784\r\nusername:s:kasia\r\n");
+        assert!(pulpit_mac(&Polaczenie { host: "x".into(), ..Default::default() }).is_none());
     }
     use crate::stan::{Rozpoznawanie, Stan, dolne};
     use std::time::Instant;

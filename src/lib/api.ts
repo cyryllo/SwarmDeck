@@ -367,7 +367,7 @@ export const api = {
   importujUstawienia: (sciezka: string) => invoke<{ czesci: string[]; interfejs: { jezyk?: string } | null }>("importuj_ustawienia", { sciezka }),
   zapiszUstawieniaProgramu: (ustawienia: UstawieniaProgramu) => invoke<void>("zapisz_ustawienia_programu", { ustawienia }),
   agenciStan: () => invoke<StanAgenta[]>("agenci_stan"),
-  /** Najnowsze wydanie SwarmDecka (tylko Windows; null = nie sprawdzano / brak sieci). */
+  /** Najnowsze wydanie SwarmDecka (tylko Windows i macOS; null = nie sprawdzano / brak sieci). */
   najnowszeWydanie: () => invoke<{ wersja: string; adres: string } | null>("najnowsze_wydanie"),
   najnowszeWersje: () => invoke<Record<string, string>>("najnowsze_wersje"),
   akcjaAgenta: (id: string, akcja: "instaluj" | "aktualizuj" | "odinstaluj", naLinie: (l: string) => void) => {

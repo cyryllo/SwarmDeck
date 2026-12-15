@@ -281,7 +281,7 @@ class Deck {
   /** Sekcja ekranu Ustawień (zębatka); Agenci są jedną z nich. */
   sekcjaUstawien = $state<SekcjaUstawien>("ogolne");
   najnowsze = $state<Record<string, string>>({});
-  /** Nowsze wydanie SwarmDecka na GitHubie (Windows) - kropka na zębatce i w „O programie”. */
+  /** Nowsze wydanie SwarmDecka na GitHubie (Windows, macOS) - kropka na zębatce i w „O programie”. */
   nowyProgram = $state<{ wersja: string; adres: string } | null>(null);
   /** Z backendu co chwilę: ostatnie linie ekranu, ostatnie polecenie, gałąź git. */
   podsumowania = $state<Record<string, Podsumowanie>>({});
@@ -1228,7 +1228,7 @@ class Deck {
     this.profile = await api.profile().catch(() => this.profile);
   }
 
-  /** Sprawdza, czy na GitHubie jest nowsze wydanie SwarmDecka niż uruchomione (tylko Windows - backend). */
+  /** Sprawdza, czy na GitHubie jest nowsze wydanie SwarmDecka niż uruchomione (tylko Windows i macOS - backend). */
   async sprawdzWydanie(biezaca: string) {
     const w = await api.najnowszeWydanie().catch(() => null);
     this.nowyProgram = w && nowszaWersja(biezaca, w.wersja) ? w : null;

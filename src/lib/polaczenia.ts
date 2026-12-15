@@ -98,7 +98,7 @@ export async function polaczPulpit(p: Polaczenie) {
   let tekst: string;
   try {
     const program = await api.polaczPulpit(p.id);
-    const nazwy: Record<string, string> = { krdc: "KRDC", remmina: "Remmina", xfreerdp: "FreeRDP", xfreerdp3: "FreeRDP", mstsc: "mstsc", vncviewer: "VNC Viewer" };
+    const nazwy: Record<string, string> = { krdc: "KRDC", remmina: "Remmina", xfreerdp: "FreeRDP", xfreerdp3: "FreeRDP", mstsc: "mstsc", vncviewer: "VNC Viewer", "windows-app": "Windows App", "screen-sharing": t("Udostępnianie ekranu") };
     tekst = t("„{nazwa}” - otwieram w {program}.", { nazwa: p.nazwa, program: nazwy[program.toLowerCase()] ?? program });
   } catch (e) {
     tekst = t("Nie udało się otworzyć „{nazwa}”: {blad}", { nazwa: p.nazwa, blad: String(e) });

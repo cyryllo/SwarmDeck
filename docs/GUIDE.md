@@ -25,6 +25,21 @@ Download `SwarmDeck_..._x64-setup.exe` from [Releases](https://github.com/cyryll
 it. A new version installs over the old one; your settings and sessions stay. SwarmDeck tells you when a new
 version is out: an amber dot on the gear and a **Download** button in Settings → About.
 
+### macOS (Apple Silicon, experimental)
+
+Download `SwarmDeck_..._aarch64.dmg` from [Releases](https://github.com/cyryllo/SwarmDeck/releases) and drag
+SwarmDeck to Applications (M1 and newer; Intel Macs are not supported). The app is not signed with an Apple
+Developer certificate, so macOS blocks the first start: System Settings → Privacy & Security → **Open Anyway**,
+or once in Terminal:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/SwarmDeck.app
+```
+
+A new version: download the new `.dmg` and drag it over the old app (settings stay). SwarmDeck tells you
+when one is out, as on Windows. Not on macOS yet: the knowledge base is untested, the chat with a local model
+can't run commands (its sandbox, bubblewrap, is Linux only), and a click on a notification doesn't open the session.
+
 ### Agents
 
 SwarmDeck does not include the agents - it runs the ones you have. The easiest way to install them is in the
@@ -241,7 +256,8 @@ from your `~/.ssh/config` show up once you turn that option on at the bottom of 
 - Edit connections in Settings → **Connections**. You can sort them into **groups** (the "Group" field, a
   subgroup after `\`, e.g. `Linux servers\Test`) - the list and "New session" show them as collapsible branches.
 - The same list holds **RDP and VNC** too. A remote desktop does not show in a panel - **Connect** opens it in
-  the system program (KRDC, Remmina or FreeRDP; `mstsc` on Windows). You also find them in **Ctrl+Shift+K**.
+  the system program (KRDC, Remmina or FreeRDP; `mstsc` on Windows; on a Mac Windows App from the App Store for
+  RDP and the built-in Screen Sharing for VNC). You also find them in **Ctrl+Shift+K**.
 - **Connections** in the top bar (next to "Go to…") is the quickest way: a list with groups and search; a click
   on RDP / VNC opens the remote desktop program, a click on SSH opens a session in a panel right away (plain
   shell), and **⋯** next to SSH opens "New session" with that connection (agent on the server, folder).
@@ -316,7 +332,8 @@ sections: Agents, Templates, Knowledge base, SSH connections, Internet, About, S
 ![Settings](img/en/ustawienia.png)
 
 Sessions, sets and settings come back after a restart. Settings files: on Linux
-`~/.config/pl.cyryllo.swarmdeck/`, on Windows `%APPDATA%\pl.cyryllo.swarmdeck\`.
+`~/.config/pl.cyryllo.swarmdeck/`, on Windows `%APPDATA%\pl.cyryllo.swarmdeck\`,
+on macOS `~/Library/Application Support/pl.cyryllo.swarmdeck/`.
 
 ## Keyboard shortcuts
 

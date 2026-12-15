@@ -97,6 +97,11 @@ impl Terminal {
         cmd.cwd(u.katalog);
         cmd.env("TERM", "xterm-256color");
         cmd.env("COLORTERM", "truecolor");
+        // macOS: program z Findera nie ma LANG (Terminal.app ustawia go sam) - bez UTF-8 polskie litery w powłoce
+        // i u agentów wychodzą jako „\303\263”
+        if cfg!(target_os = "macos") && ["LANG", "LC_ALL", "LC_CTYPE"].iter().all(|k| std::env::var_os(k).is_none()) {
+            cmd.env("LANG", "en_US.UTF-8");
+        }
         // kopia do testów obok zainstalowanego programu (SWARMDECK_OSOBNO, ustawienia w osobnych katalogach XDG_*):
         // agenci w terminalach dostają zwykłe katalogi użytkownika, nie te testowe
         if std::env::var_os("SWARMDECK_OSOBNO").is_some() {

@@ -105,7 +105,7 @@
       api.limity().then((l) => (deck.limity = l)).catch(() => {});
       api.limityCodexa().then((l) => (deck.limityCodexa = l)).catch(() => {});
       deck.odswiezAgentow(true); // w tle: wersje agentów i najnowsze z sieci (licznik aktualizacji)
-      // nowa wersja SwarmDecka (Windows - na Linuksie apt): przy starcie i co 6 godzin
+      // nowa wersja SwarmDecka (Windows, macOS - na Linuksie apt): przy starcie i co 6 godzin
       getVersion().then((v) => {
         deck.sprawdzWydanie(v);
         setInterval(() => deck.sprawdzWydanie(v), 6 * 3600 * 1000);
