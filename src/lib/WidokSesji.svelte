@@ -1,14 +1,15 @@
 <script lang="ts">
   import ZnakWiedzy from "./ZnakWiedzy.svelte";
-  // Jedna sesja na cały ekran, bez podziału (z Pulpitu albo przycisku w panelu). Pasek z innymi sesjami jest w nagłówku
-  // okna. Po lewej pliki projektu, klik w plik = podgląd jako kolumna po prawej (obok terminala, nie nad nim);
+  // Jedna sesja na cały ekran, bez podziału (z Pulpitu albo przycisku w panelu). Po lewej WSZYSTKIE sesje w stałej
+  // kolejności (zestaw po zestawie, jak w kartach) - otwarta zostaje na swoim miejscu, podświetlona, więc po kliknięciu
+  // nic się nie przesuwa (prośba użytkownika: w górnym pasku „Inne sesje” przeskakiwały). Pod nimi pliki projektu, klik w plik = podgląd jako kolumna po prawej (obok terminala, nie nad nim);
   // „Terminal” = lokalna powłoka w katalogu projektu na dole (działa dalej po schowaniu).
   import DrzewoPlikow from "./DrzewoPlikow.svelte";
   import Podglad from "./Podglad.svelte";
   import TerminalDolny from "./TerminalDolny.svelte";
   import Szukaj from "./Szukaj.svelte";
   import PanelOkienkowy from "./PanelOkienkowy.svelte";
-  import { deck, KOLORY_STANU, miejsceSesji } from "./deck.svelte";
+  import { deck, KOLORY_STANU, miejsceSesji, opisCzasu } from "./deck.svelte";
   import { wepnij } from "./terminale";
   import { t } from "./i18n.svelte";
 
@@ -17,6 +18,8 @@
   const profil = $derived(s ? deck.profilSesji(s.id) : undefined);
   let kontener: HTMLDivElement | undefined = $state();
   const dolny = $derived(!!s && !!deck.terminalDolny[s.id]);
+  // zestawy z sesjami, w kolejności kart; nazwy zestawów tylko, gdy jest ich więcej niż jeden
+  const grupy = $derived(deck.zestawy.map((z) => ({ z, sesje: deck.sesjeZestawu(z.id) })).filter((g) => g.sesje.length));
 
   $effect(() => {
     if (s && kontener) return wepnij(s.id, kontener);
@@ -26,9 +29,36 @@
 
 {#if s}
 <div class="widok">
-  {#if deck.katalogDrzewa}
-    <aside>{#key deck.katalogDrzewa}<DrzewoPlikow katalog={deck.katalogDrzewa} />{/key}</aside>
-  {/if}
+  <aside>
+    <div class="sesje">
+      {#each grupy as g (g.z.id)}
+        <div class="tytul">{grupy.length > 1 ? g.z.nazwa.toUpperCase() : t("SESJE")}</div>
+        {#each g.sesje as x (x.id)}
+          {@const st = x.zakonczona ? "zakonczona" : x.stan}
+          <button
+            type="button"
+            class="sesja {st}"
+            class:otwarta={x.id === s.id}
+            aria-current={x.id === s.id ? "true" : undefined}
+            title={`${x.nazwa} · ${opisCzasu(x, Date.now())}`}
+            onclick={() => deck.pokazSesje(x.id)}
+            oncontextmenu={(e) => deck.pokazMenuSesji(e, x.id)}
+          >
+            <span class="pasek" style:background={x.kolor}></span>
+            <span class="kropka" class:pulsuje={st === "pracuje" || st === "czeka"} style:background={KOLORY_STANU[x.stan]}></span>
+            <span class="opis">
+              <span class="nazwa">{x.nazwa}</span>
+              <span class="pod" style:color={st === "czeka" || st === "pracuje" ? KOLORY_STANU[x.stan] : undefined}>{t(st === "zakonczona" ? "zakończona" : st)}</span>
+            </span>
+          </button>
+        {/each}
+      {/each}
+    </div>
+    {#if deck.katalogDrzewa}
+      <div class="kreska"></div>
+      {#key deck.katalogDrzewa}<DrzewoPlikow katalog={deck.katalogDrzewa} />{/key}
+    {/if}
+  </aside>
   <section class:czeka={s.stan === "czeka"} aria-label={s.nazwa}>
     <div class="naglowek" style:--kolor={s.kolor}>
       <span class="kropka" class:pulsuje={s.stan === "pracuje"} style:background={KOLORY_STANU[s.stan]}></span>
@@ -86,6 +116,24 @@
 <style>
   .widok { flex: 1; min-height: 0; display: flex; }
   aside { width: 250px; flex: none; display: flex; flex-direction: column; min-height: 0; padding: 12px 10px; background: var(--pasek); border-right: 1px solid var(--ramka); }
+  /* lista sesji: najwyżej ~połowa wysokości (dalej przewijana), reszta dla drzewa plików */
+  .sesje { flex: none; max-height: 45%; overflow-y: auto; scrollbar-width: thin; display: flex; flex-direction: column; gap: 2px; }
+  .tytul { color: var(--szary); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; padding: 6px 6px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tytul:first-child { padding-top: 0; }
+  .sesja { flex: none; display: flex; align-items: center; gap: 9px; width: 100%; padding: 5px 8px; border: none; border-left: 2px solid transparent; border-radius: 6px; cursor: pointer; background: transparent; color: var(--tekst); text-align: left; }
+  .sesja:hover { background: #ffffff0a; }
+  .sesja.otwarta { background: var(--akcent-tlo); border-left-color: var(--akcent); }
+  .sesja.otwarta .nazwa { color: var(--akcent-jasny); font-weight: 600; }
+  .sesja.czeka:not(.otwarta) { background: #2a2620; }
+  .sesja.bezczynna .kropka, .sesja.zakonczona .kropka { opacity: 0.6; }
+  .sesja.bezczynna, .sesja.zakonczona { color: #a3abb5; }
+  .sesja .pasek { width: 4px; height: 26px; border-radius: 2px; flex: none; }
+  .sesja .kropka.pulsuje { animation: puls-kropki 1.6s ease-in-out infinite; box-shadow: none; }
+  @keyframes puls-kropki { 50% { opacity: 0.45; } }
+  .opis { flex: 1; min-width: 0; }
+  .opis .nazwa { display: block; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .opis .pod { display: block; color: var(--szary); font-size: 11px; }
+  .kreska { height: 1px; background: #30363d; margin: 8px 4px; flex: none; }
   section {
     position: relative;
     flex: 1;

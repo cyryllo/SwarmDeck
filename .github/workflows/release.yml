@@ -150,7 +150,10 @@ jobs:
   # macOS only on Apple Silicon (arm64; Intel Macs are not supported). No Apple Developer account: the app is
   # ad-hoc signed ("signingIdentity": "-" - arm64 code must carry a signature), not notarized - the first start
   # needs "Open Anyway" or `xattr -dr com.apple.quarantine` (README).
+  # WHY only by hand for now: GitHub's macOS arm64 runners are often out of capacity (jobs cancelled after 15 min
+  # in the queue) and the .dmg is not tested on a real Mac yet - a version tag must not wait for it.
   macos:
+    if: github.event_name == 'workflow_dispatch'
     needs: check
     runs-on: macos-15
     steps:
@@ -188,7 +191,7 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [linux, windows, macos]
+    needs: [linux, windows]
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v7

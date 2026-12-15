@@ -27,7 +27,7 @@ bursztynowa kropka na zębatce i przycisk **Pobierz** w Ustawieniach → O progr
 
 ### macOS (Apple Silicon, wersja próbna)
 
-Pobierz `SwarmDeck_..._aarch64.dmg` ze strony [Wydania](https://github.com/cyryllo/SwarmDeck/releases)
+*Pierwszy `.dmg` pojawi się w jednym z kolejnych wydań.* Pobierz `SwarmDeck_..._aarch64.dmg` ze strony [Wydania](https://github.com/cyryllo/SwarmDeck/releases)
 i przeciągnij SwarmDeck do Aplikacji (M1 i nowsze; Maki z procesorem Intel nie są obsługiwane). Program nie jest
 podpisany certyfikatem Apple Developer, więc macOS blokuje pierwsze uruchomienie: Ustawienia systemowe →
 Prywatność i ochrona → **Otwórz mimo to** albo raz w Terminalu:
@@ -145,11 +145,12 @@ w którejś sesji. Twój własny pasek stanu Claude Code działa dalej - SwarmDe
 
 **□|** (Przejdź do sesji) na kafelku Pulpitu albo w nagłówku panelu pokazuje jedną sesję na cały ekran:
 
-- po lewej - **pliki projektu**,
+- po lewej u góry - **wszystkie sesje** zestaw po zestawie, każda ze swoim stanem; otwarta jest podświetlona
+  i zostaje na swoim miejscu (kolejność się nie zmienia), czekająca ma bursztynowe tło; klik przeskakuje do sesji,
+- pod nimi - **pliki projektu**,
 - po prawej - **podgląd pliku** jako kolumna obok terminala (szerokość zmienisz, przeciągając jego lewą
   krawędź),
-- u góry - pozostałe sesje do przeskoczenia, każda ze swoim stanem (czekająca w bursztynowej ramce); **Panele**
-  wraca do zestawu tej sesji,
+- **Panele** u góry wraca do zestawu tej sesji,
 - na dole - pasek **Zezwól / Odrzuć**, gdy sesja czeka.
 
 ![Jedna sesja](img/pl/sesja.png)

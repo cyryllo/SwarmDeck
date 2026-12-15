@@ -27,7 +27,7 @@ version is out: an amber dot on the gear and a **Download** button in Settings �
 
 ### macOS (Apple Silicon, experimental)
 
-Download `SwarmDeck_..._aarch64.dmg` from [Releases](https://github.com/cyryllo/SwarmDeck/releases) and drag
+*The first `.dmg` comes in one of the next releases.* Download `SwarmDeck_..._aarch64.dmg` from [Releases](https://github.com/cyryllo/SwarmDeck/releases) and drag
 SwarmDeck to Applications (M1 and newer; Intel Macs are not supported). The app is not signed with an Apple
 Developer certificate, so macOS blocks the first start: System Settings → Privacy & Security → **Open Anyway**,
 or once in Terminal:
@@ -147,11 +147,12 @@ in any session. Your own Claude Code status line keeps working - SwarmDeck runs 
 
 **□|** (Go to session) on a dashboard tile or in a panel header shows one session full screen:
 
-- on the left - the **project files**,
+- on the left, at the top - **all sessions**, set by set, each with its state; the open one is highlighted and
+  stays in its place (the order doesn't change), a waiting one has an amber background; a click jumps to it,
+- below them - the **project files**,
 - on the right - the **file preview** as a column next to the terminal (drag its left edge to change the
   width),
-- at the top - the other sessions to jump to, each with its state (a waiting one has an amber frame); **Panels**
-  goes back to this session's set,
+- **Panels** at the top goes back to this session's set,
 - at the bottom - an **Allow / Deny** bar when the session is waiting.
 
 ![Single session](img/en/sesja.png)

@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { getVersion } from "@tauri-apps/api/app";
   import { api } from "./lib/api";
-  import { deck, KOLORY_STANU, UKLADY, czySkrotProgramu, opisCzasu, type SekcjaUstawien } from "./lib/deck.svelte";
+  import { deck, KOLORY_STANU, UKLADY, czySkrotProgramu, type SekcjaUstawien } from "./lib/deck.svelte";
   import { i18n, t, zsynchronizujJezyk } from "./lib/i18n.svelte";
   import { polaczPulpit } from "./lib/polaczenia";
   import PrzyciskPolaczen from "./lib/PrzyciskPolaczen.svelte";
@@ -557,36 +557,20 @@
       {t("Panele")}
     </button>
     </div>
-    {#if deck.widok === "sesja"}
-      <span class="etykieta">{t("Inne sesje:")}</span>
-      <div class="inne">
-        {#each deck.sesje.filter((s) => s.id !== deck.sesjaWidoku) as s (s.id)}
-          {@const st = s.zakonczona ? "zakonczona" : s.stan}
-          <!-- stan widać od razu: czekająca wyróżniona, pracująca pulsuje, bezczynna przygaszona -->
-          <button type="button" class="inna {st}" title={`${s.nazwa} · ${opisCzasu(s, Date.now())}`} onclick={() => deck.pokazSesje(s.id)}>
-            <span class="pasek-koloru" style:background={s.kolor}></span>
-            <span class="kropka" class:pulsuje={st === "pracuje" || st === "czeka"} style:background={KOLORY_STANU[s.stan]}></span>
-            {s.nazwa}
-            {#if st !== "bezczynna"}<span class="stan-krotko" style:color={st === "zakonczona" ? "var(--szary-2)" : KOLORY_STANU[s.stan]}>{t(st === "zakonczona" ? "zakończona" : st)}</span>{/if}
-          </button>
+    {#if deck.widok === "panele"}
+      <span class="etykieta">{t("Układ:")}</span>
+      <div class="uklady">
+        {#each UKLADY as u (u.k)}
+          {@const zablokowany = u.n < deck.minimumPaneli}
+          <button
+            type="button"
+            title={zablokowany ? t("Za mało paneli na sesje tego zestawu - zamknij, przenieś albo odepnij sesję, żeby wybrać ten układ") : t(u.opis)}
+            class:wybrany={u.k === deck.z.uklad}
+            disabled={zablokowany}
+            onclick={() => deck.wybierzUklad(u.k)}
+          >{u.nazwa}</button>
         {/each}
       </div>
-    {:else}
-      {#if deck.widok === "panele"}
-        <span class="etykieta">{t("Układ:")}</span>
-        <div class="uklady">
-          {#each UKLADY as u (u.k)}
-            {@const zablokowany = u.n < deck.minimumPaneli}
-            <button
-              type="button"
-              title={zablokowany ? t("Za mało paneli na sesje tego zestawu - zamknij, przenieś albo odepnij sesję, żeby wybrać ten układ") : t(u.opis)}
-              class:wybrany={u.k === deck.z.uklad}
-              disabled={zablokowany}
-              onclick={() => deck.wybierzUklad(u.k)}
-            >{u.nazwa}</button>
-          {/each}
-        </div>
-      {/if}
     {/if}
     <div class="odstep"></div>
     <PrzyciskPolaczen {katalogDomowy} />
@@ -761,30 +745,6 @@
   .uklady button { height: 26px; padding: 0 9px; border: none; border-radius: 6px; cursor: pointer; font-size: 12px; background: transparent; color: var(--tekst-2); }
   .uklady button.wybrany { background: var(--akcent-tlo); color: var(--akcent-jasny); font-weight: 600; }
   .uklady button:disabled { opacity: 0.35; cursor: default; }
-  .inne { flex: 0 1 auto; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: thin; }
-  .inna {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    height: 30px;
-    padding: 0 10px;
-    border-radius: 7px;
-    border: 1px solid #353b43;
-    background: var(--karta);
-    color: var(--tekst-2);
-    font-size: 12px;
-    cursor: pointer;
-    white-space: nowrap;
-    flex: none;
-  }
-  .pasek-koloru { width: 3px; height: 16px; border-radius: 2px; }
-  .inna:hover { border-color: var(--ramka-jasna); color: var(--tekst); }
-  .inna.czeka { border-color: #8a6a33; background: #2a2620; color: #f0d29a; }
-  .inna.bezczynna, .inna.zakonczona { color: var(--szary); }
-  .inna.bezczynna .kropka, .inna.zakonczona .kropka { opacity: 0.6; }
-  .stan-krotko { font-size: 10.5px; }
-  .inna .kropka.pulsuje { animation: puls-kropki 1.6s ease-in-out infinite; }
-  @keyframes puls-kropki { 50% { box-shadow: 0 0 0 4px transparent; opacity: 0.45; } }
   .odstep { flex: 1; }
   .przejdz { height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 10px; border-radius: 7px; border: 1px solid var(--ramka); background: #15181b; color: var(--szary); font-size: 12.5px; cursor: pointer; flex: none; }
   .przejdz:hover { border-color: var(--ramka-jasna); color: var(--tekst-2); }
