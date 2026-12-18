@@ -129,7 +129,7 @@ fn sciezka(ctx: &Kontekst, wzgledna: &str) -> Result<PathBuf, String> {
         }
     }
     // dowiązanie prowadzące poza katalog roboczy też odpada
-    if let Ok(k) = wynik.canonicalize() {
+    if let Ok(k) = dunce::canonicalize(&wynik) {
         if !k.starts_with(&ctx.katalog) {
             return Err("path outside the working folder".into());
         }
@@ -466,7 +466,7 @@ mod testy {
         std::fs::create_dir_all(d.join("src")).unwrap();
         std::fs::write(d.join("src/a.rs"), "fn main() {\n    println!(\"Witaj\");\n}\n").unwrap();
         std::fs::write(d.join("README.md"), "# Projekt\nwitaj świecie\n").unwrap();
-        (Kontekst { katalog: d.canonicalize().unwrap(), zapis_bez_pytania: true }, d)
+        (Kontekst { katalog: dunce::canonicalize(&d).unwrap(), zapis_bez_pytania: true }, d)
     }
 
     #[test]

@@ -32,6 +32,26 @@ pub struct Reguly {
     /// Ile dolnych (niepustych) wierszy ekranu sprawdzać wzorcami - pytania agentów są na dole,
     /// a wyżej może stać zwykły tekst z tymi samymi słowami.
     pub dolne_wiersze: usize,
+    /// Powłoka (terminal, SSH bez agenta): znak zachęty w ostatnim wierszu = polecenie skończone. Sama cisza tu
+    /// nie wystarcza - apt / dpkg potrafią milczeć kilkanaście sekund w środku aktualizacji (initramfs, triggery).
+    pub monit: Option<Regex>,
+}
+
+/// Cisza, po której powłoka bez rozpoznanego znaku zachęty i tak daje „gotowe” (nietypowy znak zachęty).
+const DLUGA_CISZA: Duration = Duration::from_secs(60);
+
+/// Znak zachęty powłoki na końcu ostatniego wiersza: bash „user@host:~$”, root „…#”, starship „❯”, zsh „~ %”,
+/// fish „~>”, oh-my-zsh „➜  katalog”. „45%” (postęp dpkg) i „<plik>” to nie znak zachęty.
+const MONIT: &str = r"(?:[$#❯»]\s*\z)|(?:(?:^|[~/\])])\s*[%>]\s*\z)|(?:^➜)";
+
+/// Pytania programów uruchomionych w powłoce (apt „[Y/n]”, dpkg „[default=N] ?”, sudo) - czekają na człowieka.
+pub fn pytania_powloki() -> Vec<String> {
+    vec![
+        r"\[[Yy]/[Nn]\]\s*\z".into(),
+        r"\([Yy](?:es)?/[Nn]o?\)\s*\??\s*\z".into(),
+        r"\[default=[^\]\n]*\]\s*\?\s*\z".into(),
+        r"(?i)\[sudo\][^\n]*:\s*\z".into(),
+    ]
 }
 
 impl Reguly {
@@ -39,7 +59,19 @@ impl Reguly {
         let kompiluj = |w: &[String]| -> Result<Vec<Regex>, String> {
             w.iter().map(|s| Regex::new(s).map_err(|e| format!("zły wzorzec „{s}”: {e}"))).collect()
         };
-        Ok(Self { czeka: kompiluj(czeka)?, pracuje: kompiluj(pracuje)?, cisza: Duration::from_millis(cisza_ms), dolne_wiersze })
+        Ok(Self { czeka: kompiluj(czeka)?, pracuje: kompiluj(pracuje)?, cisza: Duration::from_millis(cisza_ms), dolne_wiersze, monit: None })
+    }
+
+    /// Reguły powłoki: koniec pracy dopiero przy znaku zachęty (albo po długiej ciszy).
+    pub fn z_monitem(mut self) -> Self {
+        self.monit = Some(Regex::new(MONIT).expect("wzorzec znaku zachęty"));
+        self
+    }
+
+    /// Czy w powłoce widać koniec polecenia (dla agentów zawsze - u nich koniec = cisza albo hook).
+    fn koniec_polecenia(&self, dol_ekranu: &str, cisza: Duration) -> bool {
+        let Some(m) = &self.monit else { return true };
+        m.is_match(dol_ekranu.lines().last().unwrap_or("").trim_end()) || cisza >= DLUGA_CISZA
     }
 }
 
@@ -170,6 +202,9 @@ impl Rozpoznawanie {
         } else if pasuje(&self.reguly.pracuje) || (self.uzbrojona && swiezy_ruch) {
             self.pracowala = true;
             Stan::Pracuje
+        } else if self.pracowala && !self.reguly.koniec_polecenia(dol_ekranu, self.ostatnie_wyjscie.map_or(Duration::MAX, |t| teraz.duration_since(t))) {
+            // powłoka: program milczy, ale znaku zachęty jeszcze nie ma (np. apt konfiguruje pakiety) - dalej praca
+            Stan::Pracuje
         } else if self.pracowala {
             self.pracowala = false;
             self.uzbrojona = false;
@@ -278,5 +313,47 @@ mod testy {
         assert_eq!(dolne(ekran, 3), "d\ne\nf");
         let mut r = Rozpoznawanie::nowe(reguly());
         assert_eq!(r.ocen(&dolne(ekran, 5), Instant::now()), None, "stare pytanie wysoko na ekranie się nie liczy");
+    }
+    #[test]
+    fn powloka_gotowa_dopiero_przy_znaku_zachety() {
+        let mut czeka = pytania_powloki();
+        czeka.push(r"(?i)password\s*:\s*\z".into());
+        let mut r = Rozpoznawanie::nowe(Reguly::z_wzorcow(&czeka, &[], 1200, 10).unwrap().z_monitem());
+        let t = Instant::now();
+        let s = |n: u64| t + Duration::from_secs(n);
+        r.wejscie(b"\r"); // sudo apt full-upgrade
+        r.wyjscie(t);
+        assert_eq!(r.ocen("Reading package lists... Done", t), Some(Stan::Pracuje));
+        // pytanie apt = czeka
+        assert_eq!(r.ocen("Do you want to continue? [Y/n]", s(3)), Some(Stan::Czeka));
+        r.wejscie(b"\r");
+        r.wyjscie(s(4));
+        assert_eq!(r.ocen("Setting up linux-image (6.12) ...", s(4)), Some(Stan::Pracuje));
+        // apt milczy (initramfs) - dawniej po 1,2 s „gotowe”, teraz dalej praca
+        assert_eq!(r.ocen("update-initramfs: Generating /boot/initrd.img\nProcessing triggers for man-db ... done.", s(20)), None);
+        assert_eq!(r.ocen("(Reading database ... 45%", s(25)), None, "postęp dpkg to nie znak zachęty");
+        // wrócił znak zachęty - koniec
+        r.wyjscie(s(30));
+        assert_eq!(r.ocen("done.\nadmin@serwer:~$", s(32)), Some(Stan::Gotowe));
+        // pytania dpkg o plik konfiguracyjny i sudo
+        for pytanie in ["*** sshd_config (Y/I/N/O/D/Z) [default=N] ?", "[sudo] password for admin:", "Continue? (y/n)"] {
+            let mut r = Rozpoznawanie::nowe(Reguly::z_wzorcow(&czeka, &[], 1200, 10).unwrap().z_monitem());
+            assert_eq!(r.ocen(pytanie, t), Some(Stan::Czeka), "{pytanie}");
+        }
+        // inne znaki zachęty
+        let m = Regex::new(MONIT).unwrap();
+        for z in ["root@serwer:/etc#", "~/projekt ❯", "user@host ~ %", "user@host ~>", "➜  SwarmDeck git:(main) ✗", "$"] {
+            assert!(m.is_match(z), "{z}");
+        }
+        for nie in ["Progress: [ 45%] [#####.....]", "(Reading database ... 45%", "Get:1 http://deb.debian.org bookworm/main"] {
+            assert!(!m.is_match(nie), "{nie}");
+        }
+        // nietypowy znak zachęty - po minucie ciszy i tak „gotowe”
+        let mut r = Rozpoznawanie::nowe(Reguly::z_wzorcow(&czeka, &[], 1200, 10).unwrap().z_monitem());
+        r.wejscie(b"\r");
+        r.wyjscie(t);
+        assert_eq!(r.ocen("wynik", t), Some(Stan::Pracuje));
+        assert_eq!(r.ocen("[moj-prompt]", s(30)), None);
+        assert_eq!(r.ocen("[moj-prompt]", s(61)), Some(Stan::Gotowe));
     }
 }

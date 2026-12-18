@@ -9,7 +9,7 @@
   import { openUrl } from "@tauri-apps/plugin-opener";
   import Pytania from "./Pytania.svelte";
   import { zarejestrujRozmowe } from "./szukajOkno";
-  import { sciezkaWLinii } from "./terminale";
+  import { plikZLinku, sciezkaWLinii } from "./sciezki";
   import { writeText } from "@tauri-apps/plugin-clipboard-manager";
   import { open } from "@tauri-apps/plugin-dialog";
   import type { OpcjaAcp } from "./api";
@@ -46,6 +46,7 @@
     execute: "M4 5h16v14H4zM8 10l3 2-3 2M13 15h3",
     fetch: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18",
     think: "M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3z",
+    switch_mode: "M9 5h10M9 12h10M9 19h10M4 5h1M4 12h1M4 19h1",
     other: "M12 8v8M8 12h8",
   };
   const STATUS: Record<string, [string, string]> = {
@@ -227,8 +228,8 @@
     const href = a.getAttribute("href") ?? "";
     if (/^(https?|mailto):/i.test(href)) openUrl(href).catch(() => {});
     else if (href && !href.startsWith("#")) {
-      const sciezka = decodeURIComponent(href.replace(/^file:\/\/[^/]*/i, ""));
-      deck.otworzPlik(/^([a-z]:)?[\\/]/i.test(sciezka) ? sciezka : `${s.katalog.replace(/[\\/]+$/, "")}/${sciezka}`);
+      const { sciezka, linia } = plikZLinku(href);
+      if (sciezka) deck.otworzPlikZTerminala(s.id, sciezka, linia);
     }
   }
 
@@ -380,7 +381,7 @@
           <button type="button" class="krok" class:nieaktywny={!krokOtwieralny(e)} aria-disabled={!krokOtwieralny(e)} title={krokOtwieralny(e) ? t("Klik - pokaż / schowaj szczegóły") : ""} onclick={() => krokOtwieralny(e) && (e.otwarty = !e.otwarty)}>
             <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d={IKONY[e.rodzaj] ?? IKONY.other} /></svg>
             <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-            <span class="tytul">{#if cz}{cz[0]}<span class="link-pliku" title={t("Otwórz plik w podglądzie")} onclick={(ev) => otworzZKroku(ev, e.sciezka, e.linia)}>{cz[1]}</span>{cz[2]}{:else}{e.tytul}{/if}</span>
+            <span class="tytul">{#if cz}{cz[0]}<span class="link-pliku" title={t("Otwórz plik w podglądzie")} onclick={(ev) => otworzZKroku(ev, e.sciezka, e.linia)}>{cz[1]}</span>{cz[2]}{:else if e.rodzaj === "switch_mode" && e.tytul === "Approve Plan"}{t("Plan do zatwierdzenia")}{:else}{e.tytul}{/if}</span>
             {#if e.sciezka && !cz}
               <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
               <span class="sciezka link-pliku" title={t("Otwórz plik w podglądzie")} onclick={(ev) => otworzZKroku(ev, e.sciezka, e.linia)}>{krotko(e.sciezka)}</span>
@@ -401,7 +402,9 @@
                 </div>
               </div>
             {/each}
-            {#if e.tekst}<pre class="wynik">{e.tekst}</pre>{/if}
+            <!-- plan do zatwierdzenia to Markdown (nagłówki, listy) - sformatowany; wynik polecenia zostaje tekstem -->
+            {#if e.tekst && e.rodzaj === "switch_mode"}<div class="tekst md plan-md">{@html md(e.tekst)}</div>
+            {:else if e.tekst}<pre class="wynik">{e.tekst}</pre>{/if}
           {/if}
         </div>
       {:else if e.typ === "plan"}
@@ -639,6 +642,7 @@
   .pulsuje { animation: puls 1.2s ease-in-out infinite; }
   @keyframes puls { 50% { opacity: 0.35; } }
   .strzalka { flex: none; width: 10px; color: var(--szary-2); font-size: 10px; }
+  .plan-md { margin: 0 10px 10px; padding: 4px 12px; border-radius: 6px; background: #1f2328; max-height: 60vh; overflow: auto; user-select: text; }
   .wynik { margin: 0 10px 10px; padding: 8px 10px; border-radius: 6px; background: #0f1114; font-family: var(--mono); font-size: 11.5px; line-height: 1.6; color: #c9cfd6; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 260px; overflow: auto; user-select: text; }
   .diff { margin: 0 10px 10px; border-radius: 6px; border: 1px solid #2c3138; overflow: hidden; }
   .diff-gora { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 6px 0 10px; border-bottom: 1px solid #2c3138; }

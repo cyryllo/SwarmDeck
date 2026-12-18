@@ -656,5 +656,6 @@
   "Zarządzaj…": "Manage…",
   "Pokazuj też hosty z ~/.ssh/config (w Nowej sesji i liście „Połączenia”)": "Also show hosts from ~/.ssh/config (in New session and the “Connections” list)",
   "Za mało paneli na sesje tego zestawu - zamknij, przenieś albo odepnij sesję, żeby wybrać ten układ": "Too few panels for the sessions of this set - close, move or unpin a session to choose this layout",
-  "Udostępnianie ekranu": "Screen Sharing"
+  "Udostępnianie ekranu": "Screen Sharing",
+  "Plan do zatwierdzenia": "Plan to approve"
 }

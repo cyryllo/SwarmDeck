@@ -4,6 +4,7 @@ import { api, type LimityClaude, type LimityCodexa, type StanAgenta, type Przela
 import { t } from "./i18n.svelte";
 import { KOLUMNY_STARTOWE, WIERSZE_STARTOWE, koniecSzukania, terminal, usunTerminal, utworzTerminal } from "./terminale";
 import { nowaRozmowa, rozmowa, usunRozmowe } from "./rozmowa.svelte";
+import { wKatalogu } from "./sciezki";
 
 export interface Sesja {
   id: string;
@@ -292,6 +293,8 @@ class Deck {
   private uzycie: Record<string, number> = {};
   /** Sesje wznowione przy starcie: id -> chwila startu (wznowienie nieudane = szybki koniec procesu). */
   private wznowione = new Map<string, number>();
+  /** kiedy wystartował proces sesji - powłoka, która padła zaraz po starcie, nie zamyka się sama (widać błąd) */
+  private startProcesu = new Map<string, number>();
   private tik = 0;
 
   constructor() {
@@ -612,6 +615,7 @@ class Deck {
     s.zakonczona = false;
     const w = this.terminalSesji(id);
     if (o.wznow) this.wznowione.set(id, Date.now());
+    this.startProcesu.set(id, Date.now());
     try {
       await api.uruchom({
         id, profil: s.profil, argumenty: o.argumenty ?? [], katalog: s.katalog,
@@ -764,8 +768,7 @@ class Deck {
     // „src/a.rs:42” albo „src/a.rs:42:7” (kompilatory, agenci) - plik w tej linii
     const zLinia = sciezka.match(/^(.*?):(\d+)(?::\d+)?$/);
     if (zLinia && !linia) [sciezka, linia] = [zLinia[1], Number(zLinia[2])];
-    const katalog = s.katalog.replace(/[\\/]+$/, "");
-    const pelna = /^([a-z]:)?[\\/]/i.test(sciezka) ? sciezka : `${katalog}/${sciezka.replace(/^\.[\\/]/, "")}`;
+    const pelna = wKatalogu(s.katalog, sciezka);
     // tylko istniejący plik - katalog (np. „src/lib”) albo słowo, które tylko wygląda na plik, nic nie robi
     if (await api.czyPlik(pelna).catch(() => false)) this.otworzPlik(pelna, linia);
   }
@@ -974,6 +977,15 @@ class Deck {
     if (wznowiona && Date.now() - wznowiona < 8000 && kod !== 0) {
       terminal(id)?.term.write(`\r\n\x1b[90m${t("[nie udało się wznowić rozmowy - nowa rozmowa]")}\x1b[0m\r\n`);
       this.uruchom(id, { klucz: "", wznow: false });
+      return;
+    }
+    // powłoka (lokalna albo na serwerze przez SSH): „exit” / Ctrl+D = koniec pracy - sesja zamyka się razem z nią.
+    // Zostaje z komunikatem: zerwane połączenie / błąd ssh (kod 255), proces zabity (brak kodu) i koniec zaraz po
+    // starcie (np. zła powłoka) - żeby było widać, co się stało.
+    const powloka = s.profil === "powloka" || (s.profil === "ssh" && !s.ssh?.agent && !s.ssh?.polecenie);
+    const dzialala = Date.now() - (this.startProcesu.get(id) ?? Date.now()) > 5000;
+    if (powloka && dzialala && kod !== null && !(s.profil === "ssh" && kod === 255)) {
+      this.usun(id);
       return;
     }
     s.zakonczona = true;

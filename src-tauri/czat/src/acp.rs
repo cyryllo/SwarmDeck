@@ -168,7 +168,7 @@ fn obsluz(l: &Lacze, rozmowa: &mut Option<Rozmowa>, adres: &str, klucz: &str, me
         }
         "session/new" | "session/load" => {
             let katalog = PathBuf::from(p["cwd"].as_str().unwrap_or("."));
-            let katalog = katalog.canonicalize().unwrap_or(katalog);
+            let katalog = dunce::canonicalize(&katalog).unwrap_or(katalog);
             let mut r = Rozmowa {
                 id: format!("czat-{}-{}", crate::teraz_ms(), std::process::id()),
                 ctx: Kontekst { katalog, zapis_bez_pytania: false },
@@ -199,7 +199,7 @@ fn obsluz(l: &Lacze, rozmowa: &mut Option<Rozmowa>, adres: &str, klucz: &str, me
         }
         "session/list" => {
             let cwd = PathBuf::from(p["cwd"].as_str().unwrap_or("."));
-            Ok(json!({ "sessions": lista_rozmow(&cwd.canonicalize().unwrap_or(cwd)) }))
+            Ok(json!({ "sessions": lista_rozmow(&dunce::canonicalize(&cwd).unwrap_or(cwd)) }))
         }
         "session/set_config_option" => {
             let r = rozmowa.as_mut().ok_or((-32602, "no session".to_string()))?;

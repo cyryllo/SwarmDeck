@@ -9,6 +9,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
 import "@xterm/xterm/css/xterm.css";
 import { koniecSzukaniaOkna, maRozmowe, szukajWOknie } from "./szukajOkno";
+import { sciezkaWLinii } from "./sciezki";
 
 export interface WpisTerminala {
   term: Terminal;
@@ -190,22 +191,6 @@ export function sciezkaPodMysza(term: Terminal, e: MouseEvent): string | null {
   if (kol < 0 || wiersz < 0 || kol >= term.cols || wiersz >= term.rows) return null;
   const linia = term.buffer.active.getLine(term.buffer.active.viewportY + wiersz)?.translateToString(false) ?? "";
   return sciezkaWLinii(linia, kol);
-}
-
-/** Słowo-ścieżka obejmujące kolumnę `kol` (czysta funkcja - testowalna bez terminala). */
-export function sciezkaWLinii(linia: string, kol: number): string | null {
-  const dozwolone = /[\w.\/~+@:-]/;
-  if (!dozwolone.test(linia[kol] ?? "")) return null;
-  let a = kol, b = kol;
-  while (a > 0 && dozwolone.test(linia[a - 1])) a--;
-  while (b < linia.length - 1 && dozwolone.test(linia[b + 1])) b++;
-  let slowo = linia.slice(a, b + 1).replace(/[.:,;]+$/, "");
-  if (/^[a-z]+:\/\//i.test(slowo)) return null; // http://, https://, file:// - nie nasze
-  // „plik:12” / „plik:12:5” - numer linii odcinamy (podgląd otwiera plik)
-  slowo = slowo.replace(/(:\d+)+$/, "");
-  const wygladaNaPlik = /\//.test(slowo) || /\.[a-z0-9]{1,8}$/i.test(slowo);
-  if (!wygladaNaPlik || /^[.\/]+$/.test(slowo) || /^\d/.test(slowo)) return null;
-  return slowo;
 }
 
 export function maZaznaczenie(id: string) {

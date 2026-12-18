@@ -214,6 +214,16 @@
           setTimeout(() => deck.wznowRozmowe(id, "stara-rozmowa"), 3000);
         }, 2500);
       }
+      // „exit” w powłoce zamyka sesję (zrzut: sesji „terminal” już nie ma, „terminal 2” z błędnym kodem... zostaje)
+      if (start.widok_pokazowy === "powloka-exit" && start.katalog_pokazowy) {
+        const katalog = start.katalog_pokazowy;
+        setTimeout(async () => {
+          const a = await deck.nowa({ nazwa: "terminal exit", profil: "powloka", katalog, kolor: "#4fd1c5" });
+          const b = await deck.nowa({ nazwa: "terminal szybki", profil: "powloka", katalog, kolor: "#f0b453" });
+          setTimeout(() => api.pisz(b, "exit 3\r"), 1000); // zaraz po starcie - zostaje z komunikatem
+          setTimeout(() => api.pisz(a, "exit\r"), 6500);
+        }, 1000);
+      }
       if (start.widok_pokazowy === "okno-samo" && start.katalog_pokazowy) {
         const katalog = start.katalog_pokazowy;
         setTimeout(async () => {
@@ -407,6 +417,16 @@
             const plik = `${katalog}/README.md`;
             rozmowa(id)?.zdarzenie({ typ: "update", update: { sessionUpdate: "tool_call", toolCallId: "czytaj-readme", title: `Read ${plik}`, kind: "read", status: "completed", locations: [{ path: plik, line: 40 }] } });
             setTimeout(() => [...document.querySelectorAll<HTMLElement>(".link-pliku")].at(-1)?.click(), 800);
+          }, 4000);
+          // plan do zatwierdzenia (jak ExitPlanMode z nakładki Claude) - Markdown sformatowany, karta od razu otwarta
+          if (start.widok_pokazowy === "okno-plan") setTimeout(() => {
+            const plan = p(
+              "## Plan: kody rabatowe w koszyku\n\n### Zmiany\n1. **`src/koszyk.ts`** - pole na kod i przeliczenie sumy\n2. **`RABAT.md`** - lista kodów\n3. Testy w `test/koszyk.test.ts`\n\n### Sprawdzenie\n- `npm test`\n- ręcznie: kod `LATO10` daje 10%",
+              "## Plan: discount codes in the cart\n\n### Changes\n1. **`src/cart.ts`** - a code field and the new total\n2. **`RABAT.md`** - the list of codes\n3. Tests in `test/cart.test.ts`\n\n### Checks\n- `npm test`\n- by hand: the code `SUMMER10` gives 10%",
+            );
+            rozmowa(id)?.zdarzenie({ typ: "update", update: { sessionUpdate: "tool_call", toolCallId: "plan", title: "Approve Plan", kind: "switch_mode", status: "pending",
+              content: [{ type: "content", content: { type: "text", text: plan } }] } });
+            setTimeout(() => document.querySelector(".plan-md")?.closest(".rozmowa")?.scrollTo({ top: 1e6 }), 300);
           }, 4000);
           // /compact po turze: karta „Rozmowa skompaktowana” z rozwiniętym streszczeniem (nie dymek „od Ciebie”)
           if (start.widok_pokazowy === "okno-kompakt") setTimeout(() => {

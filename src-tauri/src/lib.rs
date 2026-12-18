@@ -346,7 +346,7 @@ fn sciezka_startowa() -> &'static str {
 
 /// Odsiewa programy-zaślepki o nazwie agenta, np. `copilot` z VS Code (dowiązanie do code/bin/copilot-shim).
 fn prawdziwy_program(p: &Path) -> bool {
-    let cel = p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
+    let cel = dunce::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
     !cel.to_string_lossy().contains("copilot-shim")
 }
 
@@ -1261,7 +1261,7 @@ fn obsluz_zdarzenie(app: &AppHandle, id: &str, t: &Terminal, z: &serde_json::Val
             // plik zmieniony przez agenta - pewne przypisanie do tej sesji (lepsze niż zgadywanie po czasie)
             if matches!(z["tool_name"].as_str(), Some("Write" | "Edit" | "MultiEdit" | "NotebookEdit")) {
                 let plik = wejscie["file_path"].as_str().or(wejscie["notebook_path"].as_str()).unwrap_or("");
-                if let Ok(p) = Path::new(plik).canonicalize() {
+                if let Ok(p) = dunce::canonicalize(plik) {
                     let stan = app.state::<KtoZmienil>();
                     let mut pamiec = stan.0.lock().unwrap();
                     let wpis = pamiec.entry(p).or_default();
@@ -1611,7 +1611,7 @@ fn lista_plikow(app: AppHandle, katalog: String) -> Result<Vec<pliki::Wpis>, Str
     // baza wiedzy: dowiązania do bazy oznaczone; pliki wiedzy są zwykle w .gitignore (lista ich nie pokazuje) -
     // dokładamy je, żeby dało się je otworzyć z drzewa
     if let Some(baza) = wiedza::baza(&wczytaj_wiedze(&app), &miejsca_wiedzy(&app)) {
-        let kat = Path::new(&katalog).canonicalize().unwrap_or_else(|_| PathBuf::from(&katalog));
+        let kat = dunce::canonicalize(&katalog).unwrap_or_else(|_| PathBuf::from(&katalog));
         for w in lista.iter_mut() {
             w.baza = wiedza::w_bazie(Path::new(&w.sciezka), &baza);
         }

@@ -296,15 +296,15 @@ fn lokalna(m: &Miejsca, korzen: &Path, katalog: &Path, plik: &str) -> PathBuf {
 }
 
 fn dowiazanie_do(lok: &Path, cel: &Path) -> bool {
-    std::fs::read_link(lok).is_ok_and(|t| t == cel || (t.canonicalize().ok().is_some() && t.canonicalize().ok() == cel.canonicalize().ok()))
+    std::fs::read_link(lok).is_ok_and(|t| t == cel || (dunce::canonicalize(&t).is_ok() && dunce::canonicalize(&t).ok() == dunce::canonicalize(cel).ok()))
 }
 
 /// Plik (albo katalog) jest dowiązaniem do czegoś w bazie.
 pub fn w_bazie(sciezka: &Path, baza: &Path) -> bool {
     let Ok(t) = std::fs::read_link(sciezka) else { return false };
     let t = if t.is_absolute() { t } else { sciezka.parent().unwrap_or(Path::new("/")).join(t) };
-    let b = baza.canonicalize().unwrap_or_else(|_| baza.to_path_buf());
-    t.starts_with(baza) || t.canonicalize().is_ok_and(|c| c.starts_with(&b))
+    let b = dunce::canonicalize(baza).unwrap_or_else(|_| baza.to_path_buf());
+    t.starts_with(baza) || dunce::canonicalize(t).is_ok_and(|c| c.starts_with(&b))
 }
 
 #[cfg(unix)]

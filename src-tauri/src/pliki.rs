@@ -23,8 +23,9 @@ pub struct Wpis {
 
 /// Jeden poziom katalogu: najpierw katalogi, potem pliki, alfabetycznie. Bez .git i plików z .gitignore.
 pub fn lista(katalog: &Path) -> Result<Vec<Wpis>, String> {
-    // ścieżki kanoniczne - takie same jak z gita (porównywane przy kropkach „kto zmienił”)
-    let katalog = katalog.canonicalize().map_err(|e| e.to_string())?;
+    // ścieżki kanoniczne - takie same jak z gita (porównywane przy kropkach „kto zmienił”); dunce: na Windowsie
+    // zwykłe C:\…, nie „\\?\C:\…” (tej formy nie rozumie reszta programu: łączenie z „/”, podgląd, linki z rozmowy)
+    let katalog = dunce::canonicalize(katalog).map_err(|e| e.to_string())?;
     let mut wynik: Vec<Wpis> = ignore::WalkBuilder::new(&katalog)
         .max_depth(Some(1))
         .hidden(false) // .github, .env.example itp. są ważne w projektach
@@ -108,7 +109,11 @@ fn git(katalog: &Path, argumenty: &[&str]) -> Option<std::process::Output> {
 pub fn korzen_repo(sciezka: &Path) -> Option<PathBuf> {
     let k = if sciezka.is_dir() { sciezka } else { sciezka.parent()? };
     let w = git(k, &["rev-parse", "--show-toplevel"])?;
-    w.status.success().then(|| PathBuf::from(String::from_utf8_lossy(&w.stdout).trim()))
+    // git na Windowsie podaje „C:/Users/…” - kanonicznie, żeby pasowało do ścieżek z drzewa plików
+    w.status.success().then(|| {
+        let p = PathBuf::from(String::from_utf8_lossy(&w.stdout).trim());
+        dunce::canonicalize(&p).unwrap_or(p)
+    })
 }
 
 /// Zmiany pliku względem ostatniego commita (unified diff). Nowy plik (nieśledzony) = cały jako dodany.
@@ -146,7 +151,8 @@ pub fn zmienione_w_repo(korzen: &Path) -> Vec<PathBuf> {
         if stan.contains('D') {
             continue;
         }
-        wynik.push(korzen.join(sciezka));
+        // po składnikach - na Windowsie „src/a.rs” z gita staje się „src\a.rs”
+        wynik.push(korzen.join(Path::new(sciezka).components().collect::<PathBuf>()));
     }
     wynik
 }
@@ -263,6 +269,12 @@ mod testy {
         let mut z: Vec<String> = zmienione_w_repo(&korzen).iter().map(|p| p.file_name().unwrap().to_string_lossy().into_owned()).collect();
         z.sort();
         assert_eq!(z, ["a.txt", "nowy.txt"]);
+        // ścieżki z gita = ścieżki z drzewa plików (kropki „kto zmienił”); na Windowsie bez „\\?\” (zgłoszenie #3)
+        let drzewo: Vec<String> = lista(&d).unwrap().into_iter().map(|w| w.sciezka).collect();
+        assert!(drzewo.iter().all(|s| !s.starts_with(r"\\?\")), "{drzewo:?}");
+        for p in zmienione_w_repo(&korzen) {
+            assert!(drzewo.contains(&p.to_string_lossy().into_owned()), "{p:?} nie ma w {drzewo:?}");
+        }
         let _ = std::fs::remove_dir_all(&d);
     }
 

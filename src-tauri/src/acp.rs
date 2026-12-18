@@ -308,7 +308,7 @@ pub fn odswiez_logowanie(k: &Arc<Klient>) {
 /// [{sessionId, title, updatedAt}].
 pub fn lista_rozmow(k: &Klient) -> Result<Vec<Value>, Blad> {
     let cwd = k.katalog.to_string_lossy().to_string();
-    let kanoniczny = k.katalog.canonicalize().ok();
+    let kanoniczny = dunce::canonicalize(&k.katalog).ok();
     let mut wynik: Vec<Value> = vec![];
     let mut kursor: Option<String> = None;
     for _ in 0..5 {
@@ -320,7 +320,7 @@ pub fn lista_rozmow(k: &Klient) -> Result<Vec<Value>, Blad> {
         // agent może zwrócić też rozmowy z innych katalogów - zostawiamy tylko ten projekt. Porównanie także po
         // rozwinięciu dowiązań: agent może podać ścieżkę kanoniczną (macOS: /var -> /private/var; projekt
         // otwarty przez dowiązanie), a wtedy zwykłe porównanie dałoby pustą historię
-        let ten_projekt = |c: &str| c == cwd || Path::new(c).canonicalize().is_ok_and(|c| Some(c) == kanoniczny);
+        let ten_projekt = |c: &str| c == cwd || dunce::canonicalize(c).is_ok_and(|c| Some(c) == kanoniczny);
         wynik.extend(r["sessions"].as_array().into_iter().flatten().filter(|s| s["cwd"].as_str().is_none_or(ten_projekt)).cloned());
         kursor = r["nextCursor"].as_str().map(String::from);
         if kursor.is_none() {

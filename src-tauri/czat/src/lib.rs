@@ -187,7 +187,7 @@ pub fn uruchom() -> i32 {
         let p = przerwij.clone();
         let _ = ctrlc::set_handler(move || p.store(true, Ordering::SeqCst));
     }
-    let katalog = std::env::current_dir().and_then(|k| k.canonicalize()).unwrap_or_default();
+    let katalog = std::env::current_dir().and_then(dunce::canonicalize).unwrap_or_default();
     let mut ctx = Kontekst { katalog, zapis_bez_pytania: false };
     let terminal_dziala = piaskownica::niedostepna().is_none();
     let nazwa = if rodzaj == "litellm" { "LiteLLM" } else { "Ollama" };

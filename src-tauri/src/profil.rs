@@ -220,7 +220,14 @@ impl Profil {
     }
 
     pub fn reguly(&self) -> Result<Reguly, String> {
-        Reguly::z_wzorcow(&self.wzorce_czeka, &self.wzorce_pracuje, self.cisza_ms, self.dolne_wiersze)
+        // powłoka i SSH bez agenta na serwerze (z agentem sesja ma id i wzorce tego agenta - ssh::profil_zdalny)
+        let powloka = matches!(self.id.as_str(), "powloka" | "ssh");
+        let mut czeka = self.wzorce_czeka.clone();
+        if powloka {
+            czeka.extend(crate::stan::pytania_powloki());
+        }
+        let r = Reguly::z_wzorcow(&czeka, &self.wzorce_pracuje, self.cisza_ms, self.dolne_wiersze)?;
+        Ok(if powloka { r.z_monitem() } else { r })
     }
 }
 

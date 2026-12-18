@@ -8,6 +8,7 @@
   import { adresPolaczenia, deck, KOLEJNOSC_STANOW, KOLORY_STANU, miejsceSesji, type SekcjaUstawien } from "./deck.svelte";
   import { t } from "./i18n.svelte";
   import { nazwaGrupy, polaczPulpit, rodzaj } from "./polaczenia";
+  import { wKatalogu } from "./sciezki";
 
   type Pozycja = { klucz: string; grupa: string; nazwa: string; opis: string; kolor?: string; stan?: string; typ?: string; szukaj: string; wybierz: () => void };
 
@@ -104,7 +105,7 @@
       szukaj: p,
       wybierz: () => {
         deck.widok = deck.widok === "sesja" ? "sesja" : "panele";
-        deck.otworzPlik(`${katalog!.replace(/[\\/]+$/, "")}/${p}`);
+        deck.otworzPlik(wKatalogu(katalog!, p));
       },
     })),
   );

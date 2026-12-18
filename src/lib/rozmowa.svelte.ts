@@ -387,6 +387,8 @@ export class Rozmowa {
       if (k.diffy.length && !k.sciezka) k.sciezka = k.diffy[0].sciezka;
       // zmiany pliku widać od razu (to o nie agent zwykle pyta); wynik polecenia - po kliknięciu
       if (k.diffy.length) k.otwarty = true;
+      // plan do zatwierdzenia (Claude Code: ExitPlanMode, „Approve Plan”) - użytkownik czyta go przed „Zezwól”
+      if (k.rodzaj === "switch_mode" && k.tekst) k.otwarty = true;
     }
   }
 
