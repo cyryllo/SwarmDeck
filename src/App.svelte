@@ -550,6 +550,15 @@
     e.preventDefault();
   }
 
+  // Przeciąganie kart i paneli to HTML5 drag & drop - na Windowsie działa tylko bez obsługi upuszczania plików przez
+  // Tauri (dragDropEnabled: false). Wtedy plik upuszczony z menedżera plików otworzyłby się ZAMIAST programu
+  // (przeładowanie = przerwane sesje) - plików z zewnątrz nie przyjmujemy nigdzie.
+  function plikZZewnatrz(e: DragEvent) {
+    if (!e.dataTransfer?.types.includes("Files")) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "none";
+  }
+
   function opisSesji(id: string, stan: string) {
     const z = deck.zestaw(deck.sesja(id)?.zestaw ?? "");
     if (z?.przypiete.includes(id) && deck.naPanelu(id)) return `${t(stan)} · ${t("przypięta")}`;
@@ -557,7 +566,7 @@
   }
 </script>
 
-<svelte:window onkeydowncapture={klawisze} oncontextmenu={menuPrzegladarki} />
+<svelte:window onkeydowncapture={klawisze} oncontextmenu={menuPrzegladarki} ondragover={plikZZewnatrz} ondrop={plikZZewnatrz} />
 
 <div class="aplikacja">
   <header>
