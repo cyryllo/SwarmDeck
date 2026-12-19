@@ -30,7 +30,7 @@ która **pracuje**, która **czeka** na Ciebie, która jest **gotowa**, a która
 - **Baza wiedzy** (Linux) - `CLAUDE.md`, notatki, TODO i pamięć Claude w jednym folderze (Nextcloud, NAS), w projektach
   dowiązania: ta sama wiedza na każdym komputerze.
 - **Pliki i podgląd** - kto zmienił który plik, edytor kodu, zmiany, powłoka pod każdym agentem.
-- Kopia ustawień (eksport / import), polski i angielski; Linux, Windows i macOS (Apple Silicon, wersja próbna).
+- Kopia ustawień (eksport / import), polski i angielski; Linux (także ARM64), Windows i macOS (Apple Silicon, wersja próbna).
 
 ## Instalacja
 
@@ -41,6 +41,9 @@ curl -fsSLo /tmp/cyryllo-archive-keyring.deb https://deb.cyryllo.pl/cyryllo-arch
 sudo apt install /tmp/cyryllo-archive-keyring.deb
 sudo apt update && sudo apt install swarmdeck
 ```
+
+**Linux na ARM** (64-bit - Raspberry Pi 4/5, serwery i laptopy ARM): paczka `swarmdeck_…_arm64.deb` ze strony
+[Wydania](../../releases) - `sudo apt install ./swarmdeck_*_arm64.deb` (repozytorium APT jest tylko dla amd64).
 
 **Windows**: instalator (`.exe`) ze strony [Wydania](../../releases). Jest tam też paczka `.deb`.
 

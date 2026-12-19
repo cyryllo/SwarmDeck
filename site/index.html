@@ -168,8 +168,10 @@ sudo apt update && sudo apt install swarmdeck</code></pre>
         <div class="step">
           <h3>A downloaded .deb</h3>
           <p>For Debian 12, Ubuntu 22.04 and newer, from the
-            <a href="https://github.com/cyryllo/SwarmDeck/releases">releases page</a>.</p>
-<pre><code>sudo apt install ./swarmdeck_*_amd64.deb</code></pre>
+            <a href="https://github.com/cyryllo/SwarmDeck/releases">releases page</a>. On ARM (64-bit -
+            Raspberry Pi 4/5, ARM servers and laptops) take the <code>arm64</code> package - the APT repository
+            is amd64 only.</p>
+<pre><code>sudo apt install ./swarmdeck_*_amd64.deb   # ARM: ./swarmdeck_*_arm64.deb</code></pre>
         </div>
       </div>
       <p class="note">Linux first, Windows newer and less tested, macOS experimental - <a href="https://github.com/cyryllo/SwarmDeck/issues">bug reports</a> are welcome.</p>

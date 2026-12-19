@@ -30,7 +30,7 @@ color and shows at a glance which one is **working**, **waiting** for you, **don
 - **Knowledge base** (Linux) - `CLAUDE.md`, notes, TODO and Claude memory in one folder (Nextcloud, NAS), linked into
   your projects: the same knowledge on every computer.
 - **Files and preview** - who changed which file, a code editor, diffs, a shell under every agent.
-- Settings backup (export / import) and Polish or English; Linux, Windows and macOS (Apple Silicon, experimental).
+- Settings backup (export / import) and Polish or English; Linux (also ARM64), Windows and macOS (Apple Silicon, experimental).
 
 ## Install
 
@@ -41,6 +41,9 @@ curl -fsSLo /tmp/cyryllo-archive-keyring.deb https://deb.cyryllo.pl/cyryllo-arch
 sudo apt install /tmp/cyryllo-archive-keyring.deb
 sudo apt update && sudo apt install swarmdeck
 ```
+
+**Linux on ARM** (64-bit - Raspberry Pi 4/5, ARM servers and laptops): the `swarmdeck_…_arm64.deb` from the
+[Releases](../../releases) page - `sudo apt install ./swarmdeck_*_arm64.deb` (the APT repository is amd64 only).
 
 **Windows**: the installer (`.exe`) from the [Releases](../../releases) page. The `.deb` is there too.
 

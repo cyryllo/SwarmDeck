@@ -1,7 +1,7 @@
 # =============================================================================
 #  SwarmDeck release - runs when a version tag (v1.2.3) is pushed, or by hand (test build, no release).
 #
-#  WHAT: checks (types, translations, Rust tests), builds the .deb on Ubuntu 22.04, the Windows
+#  WHAT: checks (types, translations, Rust tests), builds the .deb (amd64 and arm64) on Ubuntu 22.04, the Windows
 #        installer (.exe, NSIS) and the macOS disk image (.dmg, Apple Silicon), tests the .deb in clean
 #        Debian 12 / 13 and Ubuntu 22.04, and for a tag creates the GitHub release with
 #        packaging/release-notes/<version>.md as the description.
@@ -75,8 +75,17 @@ jobs:
 
   linux:
     needs: check
-    # WHY: oldest supported system (glibc 2.35) - the .deb then works on Debian 12, Ubuntu 22.04 and newer
-    runs-on: ubuntu-22.04
+    # WHY: oldest supported system (glibc 2.35) - the .deb then works on Debian 12, Ubuntu 22.04 and newer.
+    #      arm64 (Raspberry Pi 4/5, ARM servers and laptops) is built natively on GitHub's ARM runner; it goes to
+    #      the GitHub release only - deb.cyryllo.pl takes amd64 only (build-repo.sh skips the arm64 package).
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-22.04
+          - arch: arm64
+            runner: ubuntu-22.04-arm
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -101,6 +110,7 @@ jobs:
         run: |
           DEB="$(ls src-tauri/target/release/bundle/deb/*.deb)"
           dpkg-deb -I "$DEB"
+          test "$(dpkg-deb -f "$DEB" Architecture)" = "${{ matrix.arch }}"
           for obraz in debian:12 debian:13 ubuntu:22.04; do
             echo "::group::$obraz"
             docker run --rm -v "$PWD/$(dirname "$DEB")":/d:ro "$obraz" bash -ec '
@@ -121,7 +131,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: deb
+          name: deb-${{ matrix.arch }}
           path: src-tauri/target/release/bundle/deb/*.deb
           if-no-files-found: error
 

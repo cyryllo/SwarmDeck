@@ -19,6 +19,14 @@ sudo apt update && sudo apt install swarmdeck
 Kolejne wersje przychodzą ze zwykłą aktualizacją systemu. Paczkę `.deb` (Debian 12, Ubuntu 22.04 i nowsze)
 możesz też pobrać ze strony [Wydania](https://github.com/cyryllo/SwarmDeck/releases).
 
+### Linux na ARM (64-bit)
+
+Dla Raspberry Pi 4/5 (system 64-bitowy), serwerów i laptopów ARM: pobierz `swarmdeck_…_arm64.deb` ze strony
+[Wydania](https://github.com/cyryllo/SwarmDeck/releases) i zainstaluj przez
+`sudo apt install ./swarmdeck_*_arm64.deb`. Repozytorium APT ma tylko paczki amd64, więc nowe wersje nie
+przychodzą z aktualizacją systemu - nową paczkę pobierz tak samo. Na Raspberry Pi terminale mogą działać wolniej
+niż na PC.
+
 ### Windows
 
 Pobierz `SwarmDeck_..._x64-setup.exe` ze strony [Wydania](https://github.com/cyryllo/SwarmDeck/releases)
