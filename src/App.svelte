@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
+  import { szukajWOknie } from "./lib/szukajOkno";
   import { getVersion } from "@tauri-apps/api/app";
   import { api } from "./lib/api";
   import { deck, KOLORY_STANU, UKLADY, czySkrotProgramu, type SekcjaUstawien } from "./lib/deck.svelte";
@@ -212,6 +213,51 @@
           const id = await deck.nowa({ nazwa: "serwer · wczytana", profil: "udawany", katalog, kolor: "#4fd1c5", okno: true });
           deck.pokazPulpit();
           setTimeout(() => deck.wznowRozmowe(id, "stara-rozmowa"), 3000);
+        }, 2500);
+      }
+      // pomiar: przełączanie zestawów, gdy w jednym są panele okienkowe z długimi rozmowami (czas do narysowania)
+      if (start.widok_pokazowy?.startsWith("pomiar-zestawow") && start.katalog_pokazowy) {
+        const katalog = start.katalog_pokazowy;
+        const ile = Number(start.widok_pokazowy.split(":")[1] ?? 150);
+        const klatka = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        setTimeout(async () => {
+          const sklep = deck.zestawId;
+          const pomiar = deck.dodajZestaw("Pomiar");
+          const okna = [
+            await deck.nowa({ nazwa: "okno 1", profil: "udawany", katalog, kolor: "#4fd1c5", okno: true }),
+            await deck.nowa({ nazwa: "okno 2", profil: "udawany", katalog, kolor: "#f6a35b", okno: true }),
+          ];
+          await new Promise((r) => setTimeout(r, 4000));
+          const tekst = "### Zmiany w koszyku\n\nDodałem **kody rabatowe** w `src/koszyk.ts:42` i testy:\n\n- `LATO10` daje 10%\n- `ZIMA20` daje 20%\n- zły kod - komunikat\n\n```ts\nexport function rabat(kod: string, suma: number) {\n  const p = KODY[kod];\n  return p ? suma * (1 - p / 100) : suma;\n}\n```\n\n| kod | rabat |\n|---|---|\n| LATO10 | 10% |\n| ZIMA20 | 20% |\n";
+          for (const id of okna) {
+            const r = rozmowa(id);
+            r?.zdarzenie({ typ: "update", update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Pierwsza wiadomość: SZUKANE-NA-POCZATKU" } } });
+            r?.zdarzenie({ typ: "update", update: { sessionUpdate: "tool_call", toolCallId: "k-1", title: "Read README.md", kind: "read", status: "completed" } });
+            for (let i = 0; i < ile; i++) {
+              r?.zdarzenie({ typ: "update", update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: tekst } } });
+              r?.zdarzenie({ typ: "update", update: { sessionUpdate: "tool_call", toolCallId: `k${i}`, title: `Read ${katalog}/README.md`, kind: "read", status: "completed" } });
+            }
+          }
+          await new Promise((r) => setTimeout(r, 3000));
+          const czasy: Record<string, number[]> = { pomiar: [], sklep: [] };
+          for (let i = 0; i < 6; i++) {
+            for (const [nazwa, z] of [["sklep", sklep], ["pomiar", pomiar]] as const) {
+              const t0 = performance.now();
+              deck.wybierzZestaw(z);
+              await tick();
+              await klatka();
+              czasy[nazwa].push(Math.round(performance.now() - t0));
+              await new Promise((r) => setTimeout(r, 400));
+            }
+          }
+          const [l1, l2] = [...document.querySelectorAll<HTMLElement>(".rozmowa")];
+          const ile1 = () => l1.querySelectorAll(".wiadomosc").length;
+          const przed = ile1();
+          l1.scrollTop = 0;
+          await new Promise((r) => setTimeout(r, 500));
+          const po = ile1();
+          const znalazl = szukajWOknie(okna[1], "SZUKANE-NA-POCZATKU");
+          deck.komunikat = `POMIAR (${ile}×2 el.) -> Pomiar: ${czasy.pomiar.join(", ")} ms | -> Sklep: ${czasy.sklep.join(", ")} ms | przewinięcie: ${przed} -> ${po} wiad., top ${Math.round(l1.scrollTop)} | szukanie: ${znalazl}, wiad. w oknie 2: ${l2.querySelectorAll(".wiadomosc").length}`;
         }, 2500);
       }
       // „exit” w powłoce zamyka sesję (zrzut: sesji „terminal” już nie ma, „terminal 2” z błędnym kodem... zostaje)

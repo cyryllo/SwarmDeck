@@ -2,7 +2,7 @@
   // Panel okienkowy: rozmowa z agentem przez ACP zamiast terminala (makieta: PanelOkienkowy.dc.html). Dymki, kroki
   // agenta jako karty (klik rozwija wynik), plan, zmiany plików, prośby o zgodę; na dole pole wiadomości z „@” (pliki
   // projektu) i „/” (polecenia agenta), tryb agenta, zajęty kontekst, Przerwij.
-  import { tick } from "svelte";
+  import { flushSync, tick } from "svelte";
   import HistoriaRozmow from "./HistoriaRozmow.svelte";
   import DOMPurify from "dompurify";
   import { marked } from "marked";
@@ -16,7 +16,7 @@
   import { api } from "./api";
   import { deck, type Sesja } from "./deck.svelte";
   import { rozmowa, roznice, tytulKompaktu, type Element } from "./rozmowa.svelte";
-  import { t } from "./i18n.svelte";
+  import { i18n, t } from "./i18n.svelte";
 
   let { s }: { s: Sesja } = $props();
   let historiaOtwarta = $state(false);
@@ -71,7 +71,10 @@
   });
 
   function przewinieto() {
-    if (lista) wDole = lista.scrollHeight - lista.scrollTop - lista.clientHeight < 40;
+    if (!lista) return;
+    wDole = lista.scrollHeight - lista.scrollTop - lista.clientHeight < 40;
+    if (!wDole && od === null) od = start;
+    if (lista.scrollTop < 300 && start > 0) pokazStarsze();
   }
 
   const dopasowane = $derived.by(() => {
@@ -160,17 +163,49 @@
     return { allow_once: t("Zezwól"), allow_always: t("Zawsze w tej sesji"), reject_once: t("Odrzuć"), reject_always: t("Nigdy") }[o.rodzaj] ?? o.nazwa;
   }
 
-  // pasek szukania (lupa, Ctrl+Shift+F) szuka w tej rozmowie
+  // Rysujemy tylko koniec rozmowy: po zmianie zestawu / widoku panel powstaje od nowa, a długa rozmowa (setki
+  // wiadomości z markdownem) rysowana w całości blokowała przełączanie (pomiar: 2 okna × 300 elementów ~360 ms).
+  // Starsze dochodzą porcjami przy przewinięciu do góry. `od` = null - okno przesuwa się z nowymi elementami
+  // (użytkownik na dole); po przewinięciu w górę początek stoi w miejscu, żeby treść nie skakała.
+  const NA_START = 40;
+  const PORCJA = 60;
+  let od = $state<number | null>(null);
+  const wszystkie = $derived(r?.elementy ?? []);
+  const start = $derived(Math.min(od ?? Math.max(0, wszystkie.length - NA_START), wszystkie.length));
+  const widoczne = $derived(wszystkie.slice(start));
+
+  /** Dorysuj starsze elementy nad obecnymi, bez przesunięcia tego, co widać. */
+  function pokazStarsze(ile = PORCJA) {
+    if (!lista || start === 0) return;
+    const wysokosc = lista.scrollHeight;
+    od = Math.max(0, start - ile);
+    flushSync();
+    lista.scrollTop += lista.scrollHeight - wysokosc;
+  }
+
+  // pasek szukania (lupa, Ctrl+Shift+F) szuka w tej rozmowie - w całej, więc najpierw dorysowuje resztę
   let warstwa: HTMLDivElement | undefined = $state();
   $effect(() => {
-    if (lista && warstwa) return zarejestrujRozmowe(s.id, lista, warstwa);
+    if (lista && warstwa) return zarejestrujRozmowe(s.id, lista, warstwa, () => pokazStarsze(Infinity));
   });
 
   // pytania agenta czekające na odpowiedź - okno przyklejone nad polem wiadomości
   const pytania = $derived(r?.elementy.find((e) => e.typ === "pytania"));
 
+  // Gotowy HTML przy elemencie rozmowy - po ponownym narysowaniu panelu bez ponownego markdownu (WeakMap: znika
+  // razem z elementem; przy strumieniu tekst się zmienia, więc liczy się od nowa).
+  const gotowe = new WeakMap<object, { z: string; html: string }>();
+  function md(tekst: string, el?: object) {
+    const z = i18n.jezyk + "\0" + tekst;
+    const byl = el && gotowe.get(el);
+    if (byl && byl.z === z) return byl.html;
+    const html = mdBezPamieci(tekst);
+    if (el) gotowe.set(el, { z, html });
+    return html;
+  }
+
   /** Markdown odpowiedzi agenta: sformatowany i oczyszczony (tekst modelu nie może sterować programem). */
-  function md(tekst: string) {
+  function mdBezPamieci(tekst: string) {
     const html = DOMPurify.sanitize(marked.parse(tekst, { async: false, breaks: true, gfm: true }) as string);
     // `ścieżka/do/pliku` w kodzie - wygląda na plik: klikalna (otwiera podgląd, jeśli plik istnieje)
     return html
@@ -341,7 +376,10 @@
     {#if r?.startuje}
       <div class="info">{r.wczytuje ? t("Wczytuję rozmowę…") : t("Uruchamiam agenta…")}</div>
     {/if}
-    {#each r?.elementy ?? [] as e, i (i)}
+    {#if start > 0}
+      <button type="button" class="starsze" onclick={() => pokazStarsze()}>{t("Pokaż wcześniejsze ({n})", { n: start })}</button>
+    {/if}
+    {#each widoczne as e, i (start + i)}
       {#if e.typ === "ty"}
         <div class="ty">
           {#if e.tekst}
@@ -366,7 +404,7 @@
           {#if e.mysl}<div class="tekst mysl">{e.tekst.trim()}</div>
           {:else}
             <div class="wiadomosc">
-              <div class="tekst md">{@html md(e.tekst.trim())}</div>
+              <div class="tekst md">{@html md(e.tekst.trim(), e)}</div>
               <button type="button" class="kopiuj-wiad" title={t("Kopiuj całą odpowiedź (Markdown)")} aria-label={t("Kopiuj całą odpowiedź (Markdown)")} onclick={(ev) => kopiuj(e.tekst.trim(), ev.currentTarget)}>
                 <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></svg>
               </button>
@@ -403,7 +441,7 @@
               </div>
             {/each}
             <!-- plan do zatwierdzenia to Markdown (nagłówki, listy) - sformatowany; wynik polecenia zostaje tekstem -->
-            {#if e.tekst && e.rodzaj === "switch_mode"}<div class="tekst md plan-md">{@html md(e.tekst)}</div>
+            {#if e.tekst && e.rodzaj === "switch_mode"}<div class="tekst md plan-md">{@html md(e.tekst, e)}</div>
             {:else if e.tekst}<pre class="wynik">{e.tekst}</pre>{/if}
           {/if}
         </div>
@@ -439,7 +477,7 @@
             {#if da}<span class="strzalka">{e.otwarty ? "▾" : "▸"}</span>{/if}
           </button>
           {#if e.otwarty && e.streszczenie.trim()}
-            <div class="streszczenie tekst md">{@html md(e.streszczenie.trim())}</div>
+            <div class="streszczenie tekst md">{@html md(e.streszczenie.trim(), e)}</div>
           {/if}
         </div>
       {:else if e.typ === "komunikat"}
@@ -675,6 +713,8 @@
   .komunikat b { font-weight: 600; }
   .opis-kom { display: block; margin-top: 2px; color: inherit; opacity: 0.85; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
   .ikona-kom { flex: none; width: 14px; text-align: center; }
+  .starsze { align-self: center; flex: none; border: 1px solid var(--ramka); background: transparent; color: var(--szary); border-radius: 6px; padding: 3px 10px; font-size: 11.5px; cursor: pointer; }
+  .starsze:hover { color: var(--tekst-2); border-color: var(--ramka-jasna); }
   .info { font-size: 12px; color: var(--szary); white-space: pre-wrap; overflow-wrap: anywhere; }
   .info.ok { color: var(--zielony); }
   .info.nie, .info.blad { color: #f47c84; }

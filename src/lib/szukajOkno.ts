@@ -2,12 +2,13 @@
 // sami jako półprzezroczyste prostokąty w osobnej warstwie (bez zmieniania DOM-u, którym rządzi Svelte); bieżące -
 // mocniej i przewinięte na środek. (CSS Custom Highlight API w WebKitGTK podświetlał całe akapity.)
 
-const kontenery = new Map<string, { el: HTMLElement; warstwa: HTMLElement }>();
+const kontenery = new Map<string, { el: HTMLElement; warstwa: HTMLElement; rozwin: () => void }>();
 let stan: { id: string; tekst: string; trafienia: Range[]; i: number } | null = null;
 
-/** Panel okienkowy zgłasza element z rozmową; zwraca funkcję wyrejestrowania. */
-export function zarejestrujRozmowe(id: string, el: HTMLElement, warstwa: HTMLElement) {
-  const wpis = { el, warstwa };
+/** Panel okienkowy zgłasza element z rozmową; `rozwin` dorysowuje od razu całą rozmowę (panel pokazuje tylko jej
+ *  koniec, a szukamy we wszystkim). Zwraca funkcję wyrejestrowania. */
+export function zarejestrujRozmowe(id: string, el: HTMLElement, warstwa: HTMLElement, rozwin: () => void) {
+  const wpis = { el, warstwa, rozwin };
   kontenery.set(id, wpis);
   return () => {
     if (kontenery.get(id) === wpis) kontenery.delete(id);
@@ -57,6 +58,7 @@ export function szukajWOknie(id: string, tekst: string, wstecz = false) {
     return false;
   }
   // rozmowa mogła urosnąć - trafienia zawsze od nowa, pozycja zostaje
+  k.rozwin();
   const trafienia = znajdz(k.el, tekst);
   const i = stan && stan.id === id && stan.tekst === tekst ? stan.i : -1;
   if (!trafienia.length) {
