@@ -2,7 +2,7 @@
 // tylko po kliknięciu użytkownika (inaczej znowu myliłby okna).
 import { api, type LimityClaude, type LimityCodexa, type StanAgenta, type Przelaczniki, type ZmienionyPlik, type Podsumowanie, type Polaczenie, type ProfilAgenta, type SesjaSsh, type StanSesji, type UstawieniaCzatu } from "./api";
 import { t } from "./i18n.svelte";
-import { KOLUMNY_STARTOWE, WIERSZE_STARTOWE, koniecSzukania, terminal, usunTerminal, utworzTerminal } from "./terminale";
+import { KOLUMNY_STARTOWE, WIERSZE_STARTOWE, koniecSzukania, liczniki, terminal, usunTerminal, utworzTerminal } from "./terminale";
 import { nowaRozmowa, rozmowa, usunRozmowe } from "./rozmowa.svelte";
 import { wKatalogu } from "./sciezki";
 
@@ -252,6 +252,8 @@ class Deck {
   limityCodexa = $state<LimityCodexa | null>(null);
   /** tryb pokazowy (SWARMDECK_DEMO) - np. przykładowe limity Claude bez sesji Claude */
   pokazowy = $state(false);
+  /** SWARMDECK_POMIAR=1 - czasy przełączania zestawów na dolnym pasku. */
+  pomiar = false;
   /** Terminal z otwartym paskiem szukania (Ctrl+Shift+F) - id sesji albo jej dolnego terminala. */
   szukanie = $state<string | null>(null);
   /** Wysokość dolnego terminala (część wysokości panelu / widoku sesji) - przeciągana, zapamiętana w oknie. */
@@ -315,9 +317,26 @@ class Deck {
     return this.sesje.some((s) => s.zestaw === id && s.stan === "czeka");
   }
   wybierzZestaw(id: string) {
+    const [t0, r0] = [performance.now(), liczniki.rozmiary];
     this.zestawId = id;
     this.widok = "panele";
     this.komunikat = "";
+    if (this.pomiar) this.zmierzPrzelaczenie(id, t0, r0);
+  }
+
+  /** SWARMDECK_POMIAR: czas do narysowania zestawu + co w nim było (terminale ze zmianą rozmiaru, elementy rozmów). */
+  private async zmierzPrzelaczenie(id: string, t0: number, r0: number) {
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const ms = Math.round(performance.now() - t0);
+    const terminale = this.widoczne.filter((x) => x && !this.sesja(x)?.okno).length;
+    await new Promise((r) => setTimeout(r, 700));
+    const okna = document.querySelectorAll(".rozmowa").length;
+    const elementy = document.querySelectorAll(".rozmowa > :not(.warstwa)").length;
+    const linieZmian = document.querySelectorAll(".rozmowa .linia").length;
+    // każde okno: pokazane / wszystkie elementy rozmowy i ile razy dorysowało starsze (z jakiego powodu)
+    const szczegoly = [...document.querySelectorAll<HTMLElement>(".rozmowa[data-wszystkie]")].map((x) => `${x.dataset.pokazane}/${x.dataset.wszystkie} [${x.dataset.doladowania || "-"}]`).join(", ");
+    this.komunikat = `POMIAR „${this.zestaw(id)?.nazwa}”: ${ms} ms · terminale: ${terminale} (zmiana rozmiaru: ${liczniki.rozmiary - r0}) · okna: ${okna}, elementów: ${elementy}, linii zmian: ${linieZmian}`;
+    api.pomiarZapisz(`${new Date().toLocaleTimeString()} ${this.komunikat} · okna (pokazane/wszystkie [dorysowania]): ${szczegoly}`).catch(() => {});
   }
   dodajZestaw(nazwa?: string) {
     const zajete = new Set(this.zestawy.map((x) => x.kolor));

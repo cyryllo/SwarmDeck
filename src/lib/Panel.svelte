@@ -171,7 +171,8 @@
       >{potwierdz ? t("Zakończyć?") : "✕"}</button>
     </div>
     {#if s.okno}
-      <PanelOkienkowy {s} />
+      <!-- key: inna sesja = nowy panel; inaczej szkic wiadomości i przewinięcie przechodziły do okna innego agenta -->
+      {#key s.id}<PanelOkienkowy {s} />{/key}
     {:else}
       <div class="terminal" bind:this={kontener}></div>
     {/if}

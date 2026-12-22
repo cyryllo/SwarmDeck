@@ -848,6 +848,8 @@ struct Start {
     katalog_pokazowy: Option<String>,
     /// Tryb pokazowy: język interfejsu na zrzuty (pl / en) - bez zapisywania wyboru użytkownika.
     jezyk_pokazowy: Option<String>,
+    /// SWARMDECK_POMIAR=1: po każdym przełączeniu zestawu czas i szczegóły na dolnym pasku (diagnoza wolnego przełączania).
+    pomiar: bool,
 }
 
 #[tauri::command]
@@ -857,6 +859,17 @@ fn start(app: AppHandle) -> Start {
         widok_pokazowy: std::env::var("SWARMDECK_DEMO_WIDOK").ok().filter(|_| tryb_pokazowy() || std::env::var_os("SWARMDECK_OSOBNO").is_some()),
         katalog_pokazowy: std::env::var("SWARMDECK_DEMO_KATALOG").ok().filter(|_| tryb_pokazowy()),
         jezyk_pokazowy: std::env::var("SWARMDECK_DEMO_JEZYK").ok().filter(|_| tryb_pokazowy() || std::env::var_os("SWARMDECK_OSOBNO").is_some()),
+        pomiar: std::env::var_os("SWARMDECK_POMIAR").is_some(),
+    }
+}
+
+/// SWARMDECK_POMIAR=<plik>: linia pomiaru dopisana do pliku (diagnoza bez zrzutów ekranu).
+#[tauri::command]
+fn pomiar_zapisz(tekst: String) {
+    use std::io::Write;
+    let Some(plik) = std::env::var_os("SWARMDECK_POMIAR").filter(|p| Path::new(p).is_absolute()) else { return };
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(plik) {
+        let _ = writeln!(f, "{tekst}");
     }
 }
 
@@ -1997,7 +2010,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![zakoncz_program, ustawienia_programu, zapisz_ustawienia_programu, agenci_stan, najnowsze_wersje, najnowsze_wydanie, akcja_agenta, ustawienia_agentow, zapisz_ustawienia_agentow, stan_zasobnika, powiadom, zmien_nazwe_pliku, plik_do_kosza, ustaw_dostep, piaskownica, ustawienia_internetu, zapisz_ustawienia_internetu, sprawdz_wyszukiwarke, lista_plikow, wiedza_ustawienia, wiedza_zapisz, wiedza_stan, wiedza_plan, wiedza_polacz, wiedza_odlacz, wiedza_pomin, wiedza_projekty, wiedza_konflikty, wiedza_rozwiaz, wiedza_synchronizuj, czytaj_plik, zapisz_plik, czas_pliku, czy_plik, czy_katalog, acp_start, acp_wyslij, acp_przerwij, acp_zgoda, acp_pytania, acp_tryb, acp_opcja, acp_rozmowy, acp_logowanie, limity_codexa, obraz_base64, pliki_projektu, limity, eksportuj_ustawienia, importuj_ustawienia, zmiany_pliku, zmienione_pliki, ustaw_jezyk, wczytaj_stan, zapisz_stan, wczytaj_szablony, zapisz_szablony, profile, start, zrodla, modele, ostatnie_katalogi, polaczenia_ssh, zapisz_polaczenia_ssh, import_polaczen_csv, polacz_pulpit, podsumowanie, uruchom_sesje, pisz, zmien_rozmiar, zamknij_sesje, oznacz_widziana])
+        .invoke_handler(tauri::generate_handler![zakoncz_program, ustawienia_programu, zapisz_ustawienia_programu, agenci_stan, najnowsze_wersje, najnowsze_wydanie, akcja_agenta, ustawienia_agentow, zapisz_ustawienia_agentow, stan_zasobnika, powiadom, zmien_nazwe_pliku, plik_do_kosza, ustaw_dostep, piaskownica, ustawienia_internetu, zapisz_ustawienia_internetu, sprawdz_wyszukiwarke, lista_plikow, wiedza_ustawienia, wiedza_zapisz, wiedza_stan, wiedza_plan, wiedza_polacz, wiedza_odlacz, wiedza_pomin, wiedza_projekty, wiedza_konflikty, wiedza_rozwiaz, wiedza_synchronizuj, czytaj_plik, zapisz_plik, czas_pliku, czy_plik, czy_katalog, acp_start, acp_wyslij, acp_przerwij, acp_zgoda, acp_pytania, acp_tryb, acp_opcja, acp_rozmowy, acp_logowanie, limity_codexa, obraz_base64, pliki_projektu, limity, eksportuj_ustawienia, importuj_ustawienia, zmiany_pliku, zmienione_pliki, ustaw_jezyk, wczytaj_stan, zapisz_stan, wczytaj_szablony, zapisz_szablony, profile, start, zrodla, modele, ostatnie_katalogi, polaczenia_ssh, zapisz_polaczenia_ssh, import_polaczen_csv, polacz_pulpit, podsumowanie, uruchom_sesje, pisz, zmien_rozmiar, zamknij_sesje, oznacz_widziana, pomiar_zapisz])
         .on_window_event(|okno, zdarzenie| {
             // ✕ chowa okno do zasobnika (jeśli włączone i zasobnik jest) - agenci pracują dalej
             if let tauri::WindowEvent::CloseRequested { api, .. } = zdarzenie {

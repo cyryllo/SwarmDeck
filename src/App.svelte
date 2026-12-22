@@ -114,6 +114,7 @@
         setInterval(() => deck.sprawdzWydanie(v), 6 * 3600 * 1000);
       }).catch(() => {});
       deck.pokazowy = start.tryb_pokazowy;
+      deck.pomiar = start.pomiar;
       if (start.tryb_pokazowy) await pokaz(start.katalog_pokazowy ?? start.katalog_domowy);
       else {
         const zapis = await api.wczytajStan().catch(() => null);
@@ -218,7 +219,7 @@
       // pomiar: przełączanie zestawów, gdy w jednym są panele okienkowe z długimi rozmowami (czas do narysowania)
       if (start.widok_pokazowy?.startsWith("pomiar-zestawow") && start.katalog_pokazowy) {
         const katalog = start.katalog_pokazowy;
-        const ile = Number(start.widok_pokazowy.split(":")[1] ?? 150);
+        const ile = Number(start.widok_pokazowy.split(":")[1] || 150);
         const klatka = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
         setTimeout(async () => {
           const sklep = deck.zestawId;
@@ -228,6 +229,8 @@
             await deck.nowa({ nazwa: "okno 2", profil: "udawany", katalog, kolor: "#f6a35b", okno: true }),
           ];
           await new Promise((r) => setTimeout(r, 4000));
+          // wariant „tlo”: rozmowy przychodzą, gdy zestaw NIE jest widoczny (jak wczytanie rozmów po starcie programu)
+          if (start.widok_pokazowy!.includes(":tlo")) deck.wybierzZestaw(sklep);
           const tekst = "### Zmiany w koszyku\n\nDodałem **kody rabatowe** w `src/koszyk.ts:42` i testy:\n\n- `LATO10` daje 10%\n- `ZIMA20` daje 20%\n- zły kod - komunikat\n\n```ts\nexport function rabat(kod: string, suma: number) {\n  const p = KODY[kod];\n  return p ? suma * (1 - p / 100) : suma;\n}\n```\n\n| kod | rabat |\n|---|---|\n| LATO10 | 10% |\n| ZIMA20 | 20% |\n";
           for (const id of okna) {
             const r = rozmowa(id);
@@ -236,9 +239,38 @@
             for (let i = 0; i < ile; i++) {
               r?.zdarzenie({ typ: "update", update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: tekst } } });
               r?.zdarzenie({ typ: "update", update: { sessionUpdate: "tool_call", toolCallId: `k${i}`, title: `Read ${katalog}/README.md`, kind: "read", status: "completed" } });
+              // jak w prawdziwej rozmowie: edycje (fragment pliku) i zapisy nowych plików - karty z rozwiniętymi zmianami
+              const linie = (n: number, z: string) => Array.from({ length: n }, (_, k) => `  const pole${k} = licz(${k}, "${k % 7 === 0 ? z : "x"}");`).join("\n");
+              if (i % 3 === 0) r?.zdarzenie({ typ: "update", update: { sessionUpdate: "tool_call", toolCallId: `e${i}`, title: `Edit ${katalog}/src/koszyk.ts`, kind: "edit", status: "completed",
+                content: [{ type: "diff", path: `${katalog}/src/koszyk.ts`, oldText: linie(60, "a"), newText: linie(60, "b") }] } });
+              if (i % 5 === 0) r?.zdarzenie({ typ: "update", update: { sessionUpdate: "tool_call", toolCallId: `w${i}`, title: `Write ${katalog}/src/nowy${i}.ts`, kind: "edit", status: "completed",
+                content: [{ type: "diff", path: `${katalog}/src/nowy${i}.ts`, oldText: null, newText: linie(300, "c") }] } });
             }
           }
           await new Promise((r) => setTimeout(r, 3000));
+          if (start.widok_pokazowy!.includes(":tlo")) {
+            deck.wybierzZestaw(pomiar);
+            await new Promise((r) => setTimeout(r, 1500));
+            const l = [...document.querySelectorAll<HTMLElement>(".rozmowa")];
+            deck.komunikat = `TLO: elementów po pierwszym pokazaniu: ${l.map((x) => x.children.length).join(", ")}, scrollTop: ${l.map((x) => Math.round(x.scrollTop)).join(", ")}`;
+            return;
+          }
+          // wariant „stan”: rozwinięta rozmowa i szkic wiadomości jednej sesji nie mogą przejść do okna drugiej
+          if (start.widok_pokazowy!.includes(":stan")) {
+            const czekaj = () => new Promise((r) => setTimeout(r, 700));
+            const opis = () => `${document.querySelector<HTMLElement>(".rozmowa")?.dataset.pokazane} el., szkic „${document.querySelector<HTMLTextAreaElement>(".okno textarea")?.value}”`;
+            deck.pokazSesje(okna[0]);
+            await czekaj();
+            szukajWOknie(okna[0], "SZUKANE-NA-POCZATKU");
+            const pole = document.querySelector<HTMLTextAreaElement>(".okno textarea")!;
+            pole.value = "szkic do okna 1";
+            pole.dispatchEvent(new Event("input", { bubbles: true }));
+            await czekaj();
+            const wyniki = [opis()];
+            for (const id of [okna[1], okna[0]]) (deck.pokazSesje(id), await czekaj(), wyniki.push(opis()));
+            api.pomiarZapisz(`STAN okno 1: ${wyniki[0]} | okno 2: ${wyniki[1]} | znów okno 1: ${wyniki[2]}`);
+            return;
+          }
           const czasy: Record<string, number[]> = { pomiar: [], sklep: [] };
           for (let i = 0; i < 6; i++) {
             for (const [nazwa, z] of [["sklep", sklep], ["pomiar", pomiar]] as const) {

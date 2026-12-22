@@ -39,6 +39,9 @@ const motyw = {
   brightBlue: "#7cc8f0", brightMagenta: "#dcb5f5", brightCyan: "#7ee3d9", brightWhite: "#e8eaed",
 };
 
+/** Do pomiaru przełączania (SWARMDECK_POMIAR): ile razy terminale zmieniły rozmiar - agent rysuje wtedy ekran od nowa. */
+export const liczniki = { rozmiary: 0 };
+
 export function utworzTerminal(
   id: string,
   zdarzenia: {
@@ -79,7 +82,7 @@ export function utworzTerminal(
   term.loadAddon(new WebLinksAddon((_e, uri) => otworzLink(uri)));
   term.options.linkHandler = { activate: (_e, uri) => otworzLink(uri), allowNonHttpProtocols: true };
   term.onData(zdarzenia.naDane);
-  term.onResize(({ cols, rows }) => zdarzenia.naRozmiar(cols, rows));
+  term.onResize(({ cols, rows }) => (liczniki.rozmiary++, zdarzenia.naRozmiar(cols, rows)));
   // Skróty programu (Ctrl+Tab itd.) nie idą do agenta. Ctrl+Shift+C / Ctrl+Shift+V - kopiuj / wklej jak w zwykłym
   // terminalu (bez tego xterm wysłałby agentowi Ctrl+C, czyli przerwanie).
   term.attachCustomKeyEventHandler((e) => {

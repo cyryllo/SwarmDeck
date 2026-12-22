@@ -323,10 +323,12 @@ export interface Start {
   widok_pokazowy: string | null;
   katalog_pokazowy: string | null;
   jezyk_pokazowy: string | null;
+  pomiar: boolean;
 }
 
 export const api = {
   start: () => invoke<Start>("start"),
+  pomiarZapisz: (tekst: string) => invoke<void>("pomiar_zapisz", { tekst }),
   profile: () => invoke<ProfilAgenta[]>("profile"),
   zrodla: () => invoke<Zrodlo[]>("zrodla"),
   polaczeniaSsh: () => invoke<{ zapisane: Polaczenie[]; z_configu: HostConfigu[] }>("polaczenia_ssh"),

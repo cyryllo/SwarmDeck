@@ -1,8 +1,17 @@
+<script module lang="ts">
+  // Wspólne dla wszystkich okien - panel powstaje od nowa przy każdej zmianie sesji, a to ma przetrwać.
+  // Gotowy HTML markdownu i policzone zmiany plików (WeakMap: znikają razem z elementem rozmowy).
+  const gotowe = new WeakMap<object, { z: string; html: string }>();
+  const policzone = new WeakMap<object, [string, string][]>();
+  // Niewysłana wiadomość każdej sesji (id sesji -> tekst i załączniki).
+  const szkice = new Map<string, { tekst: string; zalaczniki: string[]; obrazy: { typ: string; dane: string }[] }>();
+</script>
+
 <script lang="ts">
   // Panel okienkowy: rozmowa z agentem przez ACP zamiast terminala (makieta: PanelOkienkowy.dc.html). Dymki, kroki
   // agenta jako karty (klik rozwija wynik), plan, zmiany plików, prośby o zgodę; na dole pole wiadomości z „@” (pliki
   // projektu) i „/” (polecenia agenta), tryb agenta, zajęty kontekst, Przerwij.
-  import { flushSync, tick } from "svelte";
+  import { flushSync, onDestroy, tick, untrack } from "svelte";
   import HistoriaRozmow from "./HistoriaRozmow.svelte";
   import DOMPurify from "dompurify";
   import { marked } from "marked";
@@ -22,10 +31,17 @@
   let historiaOtwarta = $state(false);
   const r = $derived(rozmowa(s.id));
 
-  let tekst = $state("");
-  let zalaczniki = $state<string[]>([]);
+  // panel jest w {#key s.id} - jedna sesja przez całe jego życie
+  const idSesji = untrack(() => s.id);
+  const szkic = szkice.get(idSesji);
+  let tekst = $state(szkic?.tekst ?? "");
+  let zalaczniki = $state<string[]>(szkic?.zalaczniki ?? []);
   // obrazy do wiadomości (wklejone Ctrl+V albo wybrane z dysku), jeśli agent je przyjmuje
-  let obrazy = $state<{ typ: string; dane: string }[]>([]);
+  let obrazy = $state<{ typ: string; dane: string }[]>(szkic?.obrazy ?? []);
+  onDestroy(() => {
+    if (tekst || zalaczniki.length || obrazy.length) szkice.set(idSesji, { tekst, zalaczniki: $state.snapshot(zalaczniki), obrazy: $state.snapshot(obrazy) });
+    else szkice.delete(idSesji);
+  });
   let wiecej = $state(false);
   let lista: HTMLDivElement | undefined = $state();
   let pole: HTMLTextAreaElement | undefined = $state();
@@ -74,7 +90,7 @@
     if (!lista) return;
     wDole = lista.scrollHeight - lista.scrollTop - lista.clientHeight < 40;
     if (!wDole && od === null) od = start;
-    if (lista.scrollTop < 300 && start > 0) pokazStarsze();
+    if (lista.scrollTop < 300 && start > 0) pokazStarsze(PORCJA, "przewiniecie");
   }
 
   const dopasowane = $derived.by(() => {
@@ -174,9 +190,21 @@
   const start = $derived(Math.min(od ?? Math.max(0, wszystkie.length - NA_START), wszystkie.length));
   const widoczne = $derived(wszystkie.slice(start));
 
+  // Zmiany plików w kartach kroków: porównanie liczone raz na diff (WeakMap - nowy diff od agenta = nowy obiekt),
+  // a długie (np. zapis nowego pliku = każda linia) rysowane do MAKS_LINII_DIFFU, reszta na kliknięcie.
+  const MAKS_LINII_DIFFU = 60;
+  let pelneDiffy = $state<Record<string, boolean>>({});
+  function linieDiffu(d: { stary: string | null; nowy: string }) {
+    let w = policzone.get(d);
+    if (!w) policzone.set(d, (w = roznice(d.stary, d.nowy)));
+    return w;
+  }
+
   /** Dorysuj starsze elementy nad obecnymi, bez przesunięcia tego, co widać. */
-  function pokazStarsze(ile = PORCJA) {
+  let doladowania = $state("");
+  function pokazStarsze(ile = PORCJA, powod = "przycisk") {
     if (!lista || start === 0) return;
+    if (deck.pomiar) doladowania += `${powod}@${Math.round(lista.scrollTop)}/${lista.scrollHeight}/${lista.clientHeight} `;
     const wysokosc = lista.scrollHeight;
     od = Math.max(0, start - ile);
     flushSync();
@@ -186,15 +214,12 @@
   // pasek szukania (lupa, Ctrl+Shift+F) szuka w tej rozmowie - w całej, więc najpierw dorysowuje resztę
   let warstwa: HTMLDivElement | undefined = $state();
   $effect(() => {
-    if (lista && warstwa) return zarejestrujRozmowe(s.id, lista, warstwa, () => pokazStarsze(Infinity));
+    if (lista && warstwa) return zarejestrujRozmowe(s.id, lista, warstwa, () => pokazStarsze(Infinity, "szukanie"));
   });
 
   // pytania agenta czekające na odpowiedź - okno przyklejone nad polem wiadomości
   const pytania = $derived(r?.elementy.find((e) => e.typ === "pytania"));
 
-  // Gotowy HTML przy elemencie rozmowy - po ponownym narysowaniu panelu bez ponownego markdownu (WeakMap: znika
-  // razem z elementem; przy strumieniu tekst się zmienia, więc liczy się od nowa).
-  const gotowe = new WeakMap<object, { z: string; html: string }>();
   function md(tekst: string, el?: object) {
     const z = i18n.jezyk + "\0" + tekst;
     const byl = el && gotowe.get(el);
@@ -370,7 +395,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="okno" onpointerdown={() => deck.aktywuj(s.id)}>
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-  <div class="rozmowa" bind:this={lista} onscroll={przewinieto} onclick={klikLinku}>
+  <div class="rozmowa" data-pokazane={widoczne.length} data-wszystkie={wszystkie.length} data-doladowania={doladowania} bind:this={lista} onscroll={przewinieto} onclick={klikLinku}>
     <!-- podświetlenia szukania (rysuje je szukajOkno.ts) -->
     <div class="warstwa" bind:this={warstwa} aria-hidden="true"></div>
     {#if r?.startuje}
@@ -429,6 +454,8 @@
           </button>
           {#if e.otwarty}
             {#each e.diffy as d, j (j)}
+              {@const linie = linieDiffu(d)}
+              {@const klucz = `${e.id}:${j}`}
               <div class="diff">
                 <div class="diff-gora">
                   <span class="sciezka">{krotko(d.sciezka)}</span>
@@ -436,8 +463,11 @@
                   <button type="button" class="maly" title={t("Otwórz plik w podglądzie")} onclick={() => deck.otworzPlik(d.sciezka)}>{t("Podgląd")}</button>
                 </div>
                 <div class="linie">
-                  {#each roznice(d.stary, d.nowy) as [znak, l], k (k)}<div class="linia" class:plus={znak === "+"} class:minus={znak === "-"}>{znak} {l}</div>{/each}
+                  {#each pelneDiffy[klucz] ? linie : linie.slice(0, MAKS_LINII_DIFFU) as [znak, l], k (k)}<div class="linia" class:plus={znak === "+"} class:minus={znak === "-"}>{znak} {l}</div>{/each}
                 </div>
+                {#if linie.length > MAKS_LINII_DIFFU && !pelneDiffy[klucz]}
+                  <button type="button" class="reszta-diffu" onclick={() => (pelneDiffy[klucz] = true)}>{t("Pokaż jeszcze {n} linii", { n: linie.length - MAKS_LINII_DIFFU })}</button>
+                {/if}
               </div>
             {/each}
             <!-- plan do zatwierdzenia to Markdown (nagłówki, listy) - sformatowany; wynik polecenia zostaje tekstem -->
@@ -713,6 +743,8 @@
   .komunikat b { font-weight: 600; }
   .opis-kom { display: block; margin-top: 2px; color: inherit; opacity: 0.85; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
   .ikona-kom { flex: none; width: 14px; text-align: center; }
+  .reszta-diffu { display: block; width: 100%; border: none; border-top: 1px solid var(--ramka); background: transparent; color: var(--szary); padding: 3px 10px; font-size: 11.5px; text-align: left; cursor: pointer; }
+  .reszta-diffu:hover { color: var(--tekst-2); background: #ffffff08; }
   .starsze { align-self: center; flex: none; border: 1px solid var(--ramka); background: transparent; color: var(--szary); border-radius: 6px; padding: 3px 10px; font-size: 11.5px; cursor: pointer; }
   .starsze:hover { color: var(--tekst-2); border-color: var(--ramka-jasna); }
   .info { font-size: 12px; color: var(--szary); white-space: pre-wrap; overflow-wrap: anywhere; }

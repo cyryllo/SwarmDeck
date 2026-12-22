@@ -660,5 +660,6 @@
   "Plan do zatwierdzenia": "Plan to approve",
   "Sesja": "Session",
   "Jedna sesja na cały ekran, pozostałe na liście z lewej": "One session full screen, the others in the list on the left",
-  "Pokaż wcześniejsze ({n})": "Show earlier ({n})"
+  "Pokaż wcześniejsze ({n})": "Show earlier ({n})",
+  "Pokaż jeszcze {n} linii": "Show {n} more lines"
 }

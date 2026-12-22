@@ -92,7 +92,8 @@
       <span class="stan" style:color={KOLORY_STANU[s.stan]} style:border-color={KOLORY_STANU[s.stan] + "55"}>{t(s.zakonczona ? "zakończona" : s.stan)}</span>
     </div>
     {#if s.okno}
-      <PanelOkienkowy {s} />
+      <!-- key: inna sesja = nowy panel; inaczej szkic wiadomości i przewinięcie przechodziły do okna innego agenta -->
+      {#key s.id}<PanelOkienkowy {s} />{/key}
     {:else}
       <div class="terminal" bind:this={kontener}></div>
     {/if}
