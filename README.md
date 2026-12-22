@@ -17,9 +17,11 @@ color and shows at a glance which one is **working**, **waiting** for you, **don
 - **A color and a state for every session**, also in the background; `Ctrl+Tab` jumps to the next waiting one.
 - **Panels that never change on their own** - 1-4 columns, 2×2, 1+2, resizable, pinnable; sets as tabs and
   set templates (also the whole workspace at once).
-- **Window panel** - a conversation instead of a terminal (ACP): steps as cards, diffs, Allow / Deny buttons,
-  conversation history; also for local models.
-- **Dashboard** of all sessions with **Allow / Deny** right from the tile and your Claude plan limits; desktop
+- **Window panel** - a conversation instead of a terminal (ACP): steps as cards, diffs, a formatted plan to approve,
+  Allow / Deny buttons, conversation history; also for local models. Long conversations open right away, and an unsent
+  message waits with its session.
+- **Three views at hand**: the **Dashboard** (every session, **Allow / Deny** right from the tile, your Claude and
+  Codex plan limits), **Session** (one full screen, the rest in a list on the left) and **Panels**; plus desktop
   notifications and a tray icon.
 - **Any agent** - install and update agents from the app, without a terminal or sudo.
 - **Local models** (Ollama, LiteLLM) with a built-in chat - in a window or a terminal - that can use files, a sandboxed
@@ -55,6 +57,24 @@ once in Terminal:
 ```bash
 xattr -dr com.apple.quarantine /Applications/SwarmDeck.app
 ```
+
+The `.dmg` is built separately, so it may come later than the rest of a release or be missing from some versions.
+
+## What's new
+
+The main changes in 0.9:
+
+- **0.9.14** - an unsent message stays with its session, long file changes are shortened to 60 lines.
+- **0.9.13** - fast switching between sets with long conversations.
+- **0.9.12** - the **Session** button in the top bar, the bee in the tray.
+- **0.9.11** - a `.deb` for Linux on ARM (64-bit).
+- **0.9.10** - dragging tabs and panels works on Windows.
+- **0.9.9** - a formatted plan to approve, "done" in a shell or SSH only when the prompt comes back, `exit` closes
+  the session, file preview fixes on Windows.
+- **0.9.8** - a new icon and the first `.dmg` for macOS (Apple Silicon).
+- **0.9.1-0.9.3** - connections in groups, RDP / VNC, import from Remote Desktop Manager, the **Connections** button.
+
+The full list: [Releases](../../releases).
 
 ## Documentation
 

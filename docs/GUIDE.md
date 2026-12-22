@@ -44,7 +44,8 @@ or once in Terminal:
 xattr -dr com.apple.quarantine /Applications/SwarmDeck.app
 ```
 
-A new version: download the new `.dmg` and drag it over the old app (settings stay). SwarmDeck tells you
+A new version: download the new `.dmg` and drag it over the old app (settings stay). The `.dmg` is built separately,
+so it may come later than the rest of a release or be missing from some versions. SwarmDeck tells you
 when one is out, as on Windows. Not on macOS yet: the knowledge base is untested, the chat with a local model
 can't run commands (its sandbox, bubblewrap, is Linux only), and a click on a notification doesn't open the session.
 
@@ -69,6 +70,14 @@ Click **+ New session** (top right, or `Ctrl+Shift+N`).
 
 Click **Start** - the session opens in a panel.
 
+## Three views
+
+The buttons at the top left switch the view:
+
+- **Dashboard** - tiles of every session from every set ([more](#dashboard)),
+- **Session** - one session full screen, the others in a list on the left ([more](#single-session-view)),
+- **Panels** - several sessions side by side, in sets (below).
+
 ## Panels
 
 ![Panels](img/en/panele.png)
@@ -79,7 +88,7 @@ Every panel is a real terminal running an agent. The panel header shows:
 - the name, the git branch (or the folder), and for SSH sessions the server address,
 - the **state**: **working** (blue), **waiting** (amber - the agent asks for permission or waits for an
   answer), **done** (green - it finished and you have not looked yet), **idle** (grey),
-- buttons: **terminal** (a shell at the bottom of the panel), **□|** (this session alone, full screen),
+- buttons: **magnifier** (search), **terminal** (a shell at the bottom of the panel), **□|** (this session alone, full screen),
   **pin** (a pinned panel is never replaced), **✕** (end the session - click again to confirm).
 
 **Right-click** a session (in the list, the panel header or a dashboard tile) for a menu: **Edit session…**
@@ -87,13 +96,17 @@ Every panel is a real terminal running an agent. The panel header shows:
 right**. You can also swap panels by dragging one header onto another.
 
 Choose the **layout** at the top: 1, 2, 3, 4 columns, 2×2 or 1+2. Drag the gaps between panels to resize them
-(double-click = equal). Layouts too small for the pinned panels are disabled.
+(double-click = equal). A set has as many panels as sessions (up
+to 4): a new session grows the layout by itself, and layouts too small for the set's sessions are disabled.
 
-**Panels never change on their own.** Sessions you can't see keep working in the background. Clicking a
+**Panels never change on their own.** With more sessions than panels, the ones you can't see keep working in the background. Clicking a
 session in the list on the left puts it into the least recently used panel (never a pinned one).
 
 When a session ends (agent closed, SSH connection dropped), a **↻** appears in its header - it restarts the
 session with the same settings. Claude Code resumes its conversation.
+
+**A plain shell and SSH:** `exit` (or Ctrl+D) closes the session together with its panel. A dropped connection or an SSH
+error stays on screen, so you can see what happened.
 
 ### Terminal at the bottom and search
 
@@ -112,7 +125,11 @@ Shift+Enter - previous, Esc closes.
 The tabs above the panels are **sets** - e.g. one per project. Each has its own layout, panels and sessions.
 `Ctrl+1…9` switches sets; a dot on a tab means a session in that set is waiting. Reorder the tabs by dragging them
 or from their menu (right-click). Double-click a tab to
-rename it; right-click for a menu (rename, save as template, delete an empty set).
+rename it; right-click for a menu (rename, save as template, close the set). A new set takes its name from the project of its first
+session until you name it yourself.
+
+**✕** on a tab closes the set. An empty one goes away at once; for a set with sessions SwarmDeck first lists them with
+their states and asks - after you confirm, it ends their agents too.
 
 ### Set templates
 
@@ -148,12 +165,15 @@ right from the tile.
 At the top of the dashboard, next to the counters, a small **Claude** tile shows the use of the Pro / Max plan's
 5-hour and weekly limits (amber from 80%); when they reset is in its tooltip. The data comes from the Claude Code status line after each Claude reply
 in any session. Your own Claude Code status line keeps working - SwarmDeck runs it.
+A similar **Codex** tile shows the limits of your ChatGPT plan (data from Codex sessions in a window). A tile is shown
+only while you have a session of that agent open.
 
 `Ctrl+Tab` jumps to the next waiting session - from any view.
 
 ## Single session view
 
-**□|** (Go to session) on a dashboard tile or in a panel header shows one session full screen:
+The **Session** button in the top bar shows one session full screen: the one you last viewed this way, or the active one
+if there is none. To open a particular session use **□|** (Go to session) on a dashboard tile or in a panel header.
 
 - on the left, at the top - **all sessions**, set by set, each with its state; the open one is highlighted and
   stays in its place (the order doesn't change), a waiting one has an amber background; a click jumps to it,
@@ -173,11 +193,18 @@ It works with agents that speak ACP (Agent Client Protocol): Claude Code, Codex,
 - Your message is a blue bubble on the right. **@** attaches a project file, **/** suggests the agent's commands.
   Enter sends, Shift+Enter adds a line.
 - The agent's steps (reading, searching, running, changing) are cards; click one for its output. File changes show
-  right away as a diff, **Preview** opens the file.
+  right away as a diff (long ones - the first 60 lines, the rest after **Show … more lines**), **Preview** opens the file.
+- **A plan to approve** (Claude Code's plan mode) is expanded and formatted right away: headings, lists, code.
 - A permission request is an amber card: **Allow**, **Always in this session** or **Deny** - the same buttons are on
   the dashboard.
 - The agent's questions (e.g. Claude's, before it starts) appear **one by one** in an amber box above the message
   field: answers as buttons (digits pick too), "Other answer", Back / Next / Send, Skip.
+- **An unsent message** with its attachments stays with its session - go elsewhere and come back (until you close the
+  program).
+- **A long conversation** shows its end first, which keeps switching fast. Older messages come in as you scroll up, or with
+  **Show earlier** at the very top.
+- After the conversation is shortened (`/compact` or on its own) there is a **Conversation compacted** card; click it for
+  the summary.
 - Paste a screenshot with **Ctrl+V**, add an image file with **+ image**.
 - At the bottom: **Model**, **Thinking**, **Mode** (when the agent asks for permission), the rest of the agent's
   settings under "⋯"; on the right **how much context is left** (tokens and estimated cost in the tooltip); **Stop**
@@ -194,7 +221,7 @@ It works with agents that speak ACP (Agent Client Protocol): Claude Code, Codex,
   not signed in, a bar with **Sign in** appears above the message field - it opens the terminal under the panel with
   the sign-in command (e.g. `claude /login`); the account is in the tooltip on the agent name in the header.
 - A session without a name you typed takes its name from the conversation title the agent gives ("project · title").
-- The **magnifier** searches the conversation. Right-click a session → **Same conversation in a terminal** moves
+- The **magnifier** searches the whole conversation, also the part not shown yet. Right-click a session → **Same conversation in a terminal** moves
   the conversation into a normal terminal - and back into the window.
 
 A new session starts in a window by default (if the agent has the window add-on); pick a terminal under "View".
@@ -259,6 +286,10 @@ from your `~/.ssh/config` show up once you turn that option on at the bottom of 
 
 - **After connecting**: a plain shell, an agent on the server (e.g. Claude Code - with state detection) or
   your own command; optionally in a folder on the server.
+- **State**: a long command (e.g. `apt upgrade`) is **done** only when the prompt comes back, and questions such as
+  `[Y/n]` or the `sudo` password show as **waiting**. If SwarmDeck doesn't recognize your prompt, it takes the command as
+  finished after a minute of silence on the screen. A plain shell works the same way.
+- `exit` closes the session (see [Panels](#panels)).
 - **SwarmDeck never saves passwords.** When the server asks for one, you type it in the terminal (e.g. from
   your password manager) - the session shows as **waiting** meanwhile. Logging in with a key or an SSH agent
   just works.
@@ -320,9 +351,13 @@ settings stay untouched. The other agents are recognized from the screen.
 ## Notifications and tray
 
 When a session starts waiting or finishes and you are not looking at it, you get a **notification**: what
-happened, what it is about, the set and the agent. On Linux, clicking it opens that session.
+happened, what it is about, the set and the agent. On Linux and Windows, clicking it brings the window to the front and opens that session full
+screen.
 
-The **tray icon** gets a dot when something waits. Its menu shows how many sessions are waiting, working, done and
+Claude Code can go back to work by itself when something it ran in the background ends. Such turns notify only when the
+agent wrote something to you, and at most once every 3 minutes.
+
+The **tray icon** (the same bee as the app icon) gets an amber dot when something waits. Its menu shows how many sessions are waiting, working, done and
 idle (colored circles as on the Dashboard) - clicking a state opens the Dashboard with only those sessions; **Show
 SwarmDeck** brings the window to the front (on Windows the numbers are also in the tooltip on hover). Closing the window (✕) hides SwarmDeck in the tray - the
 agents keep working (turn it off in Settings → General). Quit with **Quit** in the tray icon menu; if agents
@@ -333,10 +368,10 @@ are working, SwarmDeck asks first.
 ## Settings
 
 The gear at the top right. **General**: language (Polish / English), minimizing to the tray and the
-**settings backup** - Export… / Import… keeps templates, SSH connections, agents, Ollama / LiteLLM addresses and the
+**settings backup** - Export… / Import… keeps templates, connections, agents, Ollama / LiteLLM addresses and the
 rest of the settings in one file. API keys go into the backup only with "Include API keys" checked; importing a
 backup without keys keeps the keys you already have. Other
-sections: Agents, Templates, Knowledge base, SSH connections, Internet, About, Support.
+sections: Agents, Templates, Knowledge base, Connections, Internet, About, Support.
 
 ![Settings](img/en/ustawienia.png)
 
@@ -367,5 +402,10 @@ on macOS `~/Library/Application Support/pl.cyryllo.swarmdeck/`.
   [report](https://github.com/cyryllo/SwarmDeck/issues) what the agent shows on screen.
 - **Blank or flickering terminals on Linux with an NVIDIA card** - start SwarmDeck with
   `WEBKIT_DISABLE_DMABUF_RENDERER=1`.
+- **Switching between sets is slow** - start SwarmDeck with `SWARMDECK_POMIAR=/tmp/swarmdeck-pomiar.log`. After each
+  switch the bottom bar and that file show the time and the number of drawn elements - attach it to your report (the file
+  has the names of your sets, but no conversation content).
+- **The warning `libayatana-appindicator is deprecated`** when started from a terminal is harmless - it is about the
+  system library behind the tray icon.
 - **Anything else** - [report it on GitHub](https://github.com/cyryllo/SwarmDeck/issues), ideally with a
   screenshot.

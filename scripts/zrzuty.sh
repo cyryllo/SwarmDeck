@@ -33,9 +33,8 @@ declare -A WIDOKI=(
 NAZWY=("$@")
 [ ${#NAZWY[@]} -eq 0 ] && NAZWY=("${!WIDOKI[@]}")
 
-for jezyk in pl en; do
-  mkdir -p "docs/img/$jezyk"
-  for nazwa in "${NAZWY[@]}"; do
+zrzut() {
+    local jezyk="$1" nazwa="$2" widok plik
     widok="${WIDOKI[$nazwa]}"
     # szukanie: słowo z danych pokazowych w danym języku
     [ "$nazwa" = szukaj ] && [ "$jezyk" = en ] && widok="szukaj:discount"
@@ -43,5 +42,16 @@ for jezyk in pl en; do
     SWARMDECK_DEMO=1 SWARMDECK_DEMO_JEZYK="$jezyk" SWARMDECK_DEMO_KATALOG="$PWD" SWARMDECK_DEMO_WIDOK="$widok" GDK_BACKEND=x11 \
       xvfb-run -a -s "-screen 0 1600x900x24" bash -c "\"$PROGRAM\" & sleep 12; import -window root \"$plik\"; kill %1" >/dev/null 2>&1
     echo "$plik"
+}
+
+# po kilka naraz (każdy zrzut to ~12 s czekania); start co 1 s, żeby xvfb-run nie wybrały tego samego ekranu
+NARAZ="${NARAZ:-4}"
+for jezyk in pl en; do
+  mkdir -p "docs/img/$jezyk"
+  for nazwa in "${NAZWY[@]}"; do
+    while [ "$(jobs -rp | wc -l)" -ge "$NARAZ" ]; do wait -n || true; done
+    zrzut "$jezyk" "$nazwa" &
+    sleep 1
   done
 done
+wait

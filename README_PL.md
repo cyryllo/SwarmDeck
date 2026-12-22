@@ -17,10 +17,12 @@ która **pracuje**, która **czeka** na Ciebie, która jest **gotowa**, a która
 - **Kolor i stan każdej sesji**, także w tle; `Ctrl+Tab` skacze do następnej czekającej.
 - **Panele, które nigdy nie zmieniają się same** - 1-4 kolumny, 2×2, 1+2, z regulowanym rozmiarem
   i pinezką; zestawy jako karty i szablony zestawów (także cały obszar pracy naraz).
-- **Panel okienkowy** - rozmowa zamiast terminala (ACP): kroki jako karty, różnice, przyciski Zezwól / Odrzuć,
-  historia rozmów; także dla lokalnych modeli.
-- **Pulpit** wszystkich sesji z **Zezwól / Odrzuć** prosto z kafelka i limitami planu Claude; powiadomienia
-  i ikona w zasobniku.
+- **Panel okienkowy** - rozmowa zamiast terminala (ACP): kroki jako karty, różnice, sformatowany plan do
+  zatwierdzenia, przyciski Zezwól / Odrzuć, historia rozmów; także dla lokalnych modeli. Długie rozmowy otwierają się
+  od razu, a niewysłany tekst czeka przy swojej sesji.
+- **Trzy widoki pod ręką**: **Pulpit** (wszystkie sesje, **Zezwól / Odrzuć** prosto z kafelka, limity planów Claude
+  i Codexa), **Sesja** (jedna na cały ekran, reszta na liście z lewej) i **Panele**; do tego powiadomienia i ikona
+  w zasobniku.
 - **Dowolny agent** - instalacja i aktualizacje z programu, bez terminala i bez sudo.
 - **Lokalne modele** (Ollama, LiteLLM) z wbudowanym czatem - w oknie albo w terminalu - który korzysta z plików,
   terminala w piaskownicy i internetu.
@@ -55,6 +57,24 @@ mimo to” albo raz w Terminalu:
 ```bash
 xattr -dr com.apple.quarantine /Applications/SwarmDeck.app
 ```
+
+Plik `.dmg` jest budowany osobno, więc może pojawić się później niż reszta wydania albo nie być w każdej wersji.
+
+## Co nowego
+
+Najważniejsze zmiany z wersji 0.9:
+
+- **0.9.14** - niewysłana wiadomość zostaje przy swojej sesji, długie zmiany plików są skrócone do 60 linii.
+- **0.9.13** - szybkie przełączanie zestawów z długimi rozmowami.
+- **0.9.12** - przycisk **Sesja** w górnym pasku, pszczoła w zasobniku.
+- **0.9.11** - paczka `.deb` dla Linuksa na ARM (64-bit).
+- **0.9.10** - przeciąganie kart i paneli działa na Windowsie.
+- **0.9.9** - sformatowany plan do zatwierdzenia, „gotowe” w powłoce i SSH dopiero po powrocie znaku zachęty,
+  `exit` zamyka sesję, poprawki podglądu plików na Windowsie.
+- **0.9.8** - nowa ikona i pierwszy `.dmg` dla macOS (Apple Silicon).
+- **0.9.1-0.9.3** - połączenia w grupach, RDP / VNC, import z Remote Desktop Managera, przycisk **Połączenia**.
+
+Pełna lista zmian: [Wydania](../../releases).
 
 ## Dokumentacja
 

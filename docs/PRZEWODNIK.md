@@ -45,7 +45,8 @@ xattr -dr com.apple.quarantine /Applications/SwarmDeck.app
 ```
 
 Nowa wersja: pobierz nowy `.dmg` i przeciągnij program na stary (ustawienia zostają). O nowej wersji program
-powie sam, jak na Windowsie. Na macOS jeszcze nie: baza wiedzy jest niesprawdzona, czat z lokalnym modelem
+powie sam, jak na Windowsie, ale plik `.dmg` jest budowany osobno: może pojawić się później albo nie być w każdej
+wersji. Na macOS jeszcze nie: baza wiedzy jest niesprawdzona, czat z lokalnym modelem
 nie uruchamia poleceń (jego piaskownica, bubblewrap, jest tylko na Linuksie), a klik w powiadomienie nie otwiera sesji.
 
 ### Agenci
@@ -68,6 +69,14 @@ Kliknij **+ Nowa sesja** (u góry z prawej, albo `Ctrl+Shift+N`).
 
 Kliknij **Uruchom** - sesja otworzy się w panelu.
 
+## Trzy widoki
+
+Przyciski u góry z lewej przełączają widok:
+
+- **Pulpit** - kafelki wszystkich sesji ze wszystkich zestawów ([więcej](#pulpit)),
+- **Sesja** - jedna sesja na cały ekran, pozostałe na liście z lewej ([więcej](#jedna-sesja)),
+- **Panele** - kilka sesji obok siebie, w zestawach (niżej).
+
 ## Panele
 
 ![Panele](img/pl/panele.png)
@@ -78,7 +87,7 @@ Każdy panel to prawdziwy terminal z agentem. W nagłówku panelu:
 - nazwa, gałąź git (albo katalog), a dla sesji SSH - adres serwera,
 - **stan**: **pracuje** (niebieski), **czeka** (bursztynowy - agent pyta o zgodę albo czeka na
   odpowiedź), **gotowe** (zielony - skończył, a Ty jeszcze tego nie widziałeś), **bezczynna** (szary),
-- przyciski: **terminal** (powłoka na dole panelu), **□|** (ta sesja sama na cały ekran), **pinezka**
+- przyciski: **lupa** (szukanie), **terminal** (powłoka na dole panelu), **□|** (ta sesja sama na cały ekran), **pinezka**
   (panel przypięty nigdy nie zostanie wymieniony), **✕** (zakończ sesję - drugi klik potwierdza).
 
 **Prawy klik** na sesji (na liście, w nagłówku panelu albo na kafelku Pulpitu) otwiera menu: **Edytuj sesję…**
@@ -86,13 +95,17 @@ Każdy panel to prawdziwy terminal z agentem. W nagłówku panelu:
 w prawo**. Panele zamienisz też miejscami, przeciągając nagłówek jednego na drugi.
 
 **Układ** wybierasz u góry: 1, 2, 3, 4 kolumny, 2×2 albo 1+2. Granice między panelami da się przeciągać
-(podwójny klik = równe). Układy, w których nie zmieściłyby się przypięte panele, są wyłączone.
+(podwójny klik = równe). Zestaw ma tyle paneli, ile
+sesji (do 4): nowa sesja sama powiększa układ, a układy za małe na sesje zestawu są wyłączone.
 
-**Panele nigdy nie zmieniają się same.** Sesje, których nie widać, pracują dalej w tle. Kliknięcie sesji
+**Panele nigdy nie zmieniają się same.** Gdy sesji jest więcej niż paneli, te, których nie widać, pracują dalej w tle. Kliknięcie sesji
 na liście po lewej wstawia ją w panel używany najdawniej (ale nigdy w przypięty).
 
 Gdy sesja się zakończy (agent zamknięty, zerwane połączenie SSH), w nagłówku pojawia się **↻** - uruchamia
 ją ponownie z tymi samymi ustawieniami. Claude Code wraca wtedy do swojej rozmowy.
+
+**Zwykła powłoka i SSH:** `exit` (albo Ctrl+D) zamyka sesję razem z panelem. Zerwane połączenie i błąd SSH zostają na
+ekranie, żeby było widać, co się stało.
 
 ### Terminal na dole i szukanie
 
@@ -112,7 +125,11 @@ następne, Shift+Enter - poprzednie, Esc zamyka.
 Karty nad panelami to **zestawy** - np. jeden na projekt. Każdy ma własny układ, panele i sesje. `Ctrl+1…9`
 przełącza zestawy; kropka na karcie oznacza, że któraś sesja w zestawie czeka. Kolejność kart zmienisz, przeciągając
 kartę albo przez jej menu (prawy klik). Podwójny klik na karcie
-zmienia nazwę, prawy klik otwiera menu (zmień nazwę, zapisz jako szablon, usuń pusty zestaw).
+zmienia nazwę, prawy klik otwiera menu (zmień nazwę, zapisz jako szablon, zamknij zestaw). Nowy zestaw bierze nazwę od projektu
+pierwszej sesji, dopóki nie nazwiesz go sam.
+
+**✕** na karcie zamyka zestaw. Pusty znika od razu, a przy zestawie z sesjami program najpierw pokaże ich listę ze stanami
+i zapyta - po potwierdzeniu kończy też ich agentów.
 
 ### Szablony zestawów
 
@@ -146,12 +163,15 @@ stanów u góry filtrują kafelki. Gdy agent pyta o zgodę, odpowiesz **Zezwól 
 U góry Pulpitu, obok liczników, mały kafel **Claude** pokazuje zużycie limitu 5-godzinnego i tygodniowego planu
 Pro / Max (od 80% na bursztynowo); kiedy się odnowią - w dymku. Dane przychodzą z paska stanu Claude Code po każdej odpowiedzi Claude
 w którejś sesji. Twój własny pasek stanu Claude Code działa dalej - SwarmDeck go wywołuje.
+Obok pokazuje się taki sam kafel **Codex** z limitami planu ChatGPT (dane z sesji Codexa w oknie). Kafel widać tylko
+wtedy, gdy masz otwartą sesję tego agenta.
 
 `Ctrl+Tab` skacze do następnej czekającej sesji - z każdego widoku.
 
 ## Jedna sesja
 
-**□|** (Przejdź do sesji) na kafelku Pulpitu albo w nagłówku panelu pokazuje jedną sesję na cały ekran:
+Przycisk **Sesja** w górnym pasku pokazuje jedną sesję na cały ekran: tę, którą ostatnio tak oglądałeś, a jeśli takiej
+nie ma - aktywną. Konkretną sesję otwiera **□|** (Przejdź do sesji) na kafelku Pulpitu albo w nagłówku panelu.
 
 - po lewej u góry - **wszystkie sesje** zestaw po zestawie, każda ze swoim stanem; otwarta jest podświetlona
   i zostaje na swoim miejscu (kolejność się nie zmienia), czekająca ma bursztynowe tło; klik przeskakuje do sesji,
@@ -171,11 +191,18 @@ z agentami mówiącymi ACP (Agent Client Protocol): Claude Code, Codex, Gemini C
 - Twoja wiadomość to niebieski dymek z prawej. **@** dołącza plik z projektu, **/** podpowiada polecenia agenta.
   Enter wysyła, Shift+Enter robi nową linię.
 - Kroki agenta (czyta, szuka, uruchamia, zmienia) to karty; klik pokazuje wynik. Zmiany pliku widać od razu
-  jako różnice, **Podgląd** otwiera plik.
+  jako różnice (długie - pierwsze 60 linii, reszta po **Pokaż jeszcze … linii**), **Podgląd** otwiera plik.
+- **Plan do zatwierdzenia** (tryb planowania Claude Code) jest od razu rozwinięty i sformatowany: nagłówki, listy, kod.
 - Prośba o zgodę to bursztynowa karta: **Zezwól**, **Zawsze w tej sesji** albo **Odrzuć** - te same przyciski są
   na Pulpicie.
 - Pytania agenta (np. Claude, zanim zacznie pracę) pokazują się **po kolei** w bursztynowym oknie nad polem
   wiadomości: odpowiedzi jako przyciski (cyfry też wybierają), „Inna odpowiedź”, Wstecz / Dalej / Wyślij, Pomiń.
+- **Niewysłana wiadomość** z załącznikami zostaje przy swojej sesji - możesz przejść gdzie indziej i wrócić (do
+  zamknięcia programu).
+- **Długa rozmowa** pokazuje najpierw swój koniec, dzięki czemu przełączanie jest szybkie. Starsze wiadomości dochodzą
+  przy przewijaniu w górę albo po **Pokaż wcześniejsze** na samej górze.
+- Po skróceniu rozmowy (`/compact` albo samoczynnie) jest w niej karta **Rozmowa skompaktowana**; klik pokazuje
+  streszczenie.
 - Zrzut ekranu wklejasz **Ctrl+V**, plik obrazu dodaje **+ obraz**.
 - Na dole: **Model**, **Myślenie**, **Tryb** (kiedy agent pyta o zgodę), pod „⋯” reszta ustawień agenta; po prawej
   **ile zostało kontekstu** rozmowy (w dymku tokeny i szacowany koszt); **Przerwij** (albo Esc).
@@ -190,7 +217,7 @@ z agentami mówiącymi ACP (Agent Client Protocol): Claude Code, Codex, Gemini C
   polem wiadomości pojawia się pasek z **Zaloguj** - otwiera terminal pod panelem z poleceniem logowania
   (np. `claude /login`); konto widać w dymku nad nazwą agenta w nagłówku.
 - Sesja bez wpisanej nazwy dostaje nazwę od tytułu rozmowy, który nadaje agent („projekt · tytuł”).
-- **Lupa** szuka w rozmowie. Prawy klik na sesji → **Ta sama rozmowa w terminalu** przenosi
+- **Lupa** szuka w całej rozmowie, także w części, której jeszcze nie widać. Prawy klik na sesji → **Ta sama rozmowa w terminalu** przenosi
   rozmowę do zwykłego terminala - i z powrotem do okna.
 
 Nowa sesja domyślnie startuje w oknie (jeśli agent ma nakładkę okienkową); terminal wybierasz w „Widok”. Widok
@@ -254,6 +281,10 @@ klucz.
 
 - **Po połączeniu**: zwykła powłoka, agent na serwerze (np. Claude Code - z rozpoznawaniem stanu) albo
   własne polecenie; opcjonalnie w katalogu na serwerze.
+- **Stan**: długie polecenie (np. `apt upgrade`) jest **gotowe** dopiero, gdy wróci znak zachęty, a pytania takie jak
+  `[Y/n]` i hasło `sudo` pokazują się jako **czeka**. Gdy program nie rozpozna Twojego znaku zachęty, uzna polecenie za
+  skończone po minucie ciszy na ekranie. Tak samo działa zwykła powłoka.
+- `exit` zamyka sesję (patrz [Panele](#panele)).
 - **Hasła SwarmDeck nie zapisuje.** Gdy serwer o nie zapyta, wpisujesz je w terminalu (np. z menedżera
   haseł) - sesja pokazuje się wtedy jako **czeka**. Logowanie kluczem albo przez agenta SSH działa samo.
 - Połączenia zmienisz w Ustawienia → **Połączenia**. Możesz je układać w **grupy** (pole „Grupa”, podgrupa po
@@ -314,9 +345,12 @@ zostają nietknięte. Pozostałych agentów program rozpoznaje po ekranie.
 ## Powiadomienia i zasobnik
 
 Gdy sesja zaczyna czekać albo kończy pracę, a Ty na nią nie patrzysz, przychodzi **powiadomienie**: co się
-stało, czego dotyczy, zestaw i agent. Na Linuksie kliknięcie otwiera tę sesję.
+stało, czego dotyczy, zestaw i agent. Na Linuksie i Windowsie kliknięcie wyciąga okno na wierzch i otwiera tę sesję na cały ekran.
 
-**Ikona w zasobniku** ma kropkę, gdy coś czeka. Jej menu pokazuje, ile sesji czeka, pracuje, skończyło i jest
+Claude Code potrafi sam wrócić do pracy, gdy skończy się coś, co działało w tle. Takie tury powiadamiają tylko wtedy,
+gdy agent coś do Ciebie napisał, i najwyżej raz na 3 minuty.
+
+**Ikona w zasobniku** (pszczoła, ta sama co ikona programu) ma bursztynową kropkę, gdy coś czeka. Jej menu pokazuje, ile sesji czeka, pracuje, skończyło i jest
 bezczynnych (kolorowe kółka jak na Pulpicie) - klik w stan otwiera Pulpit z samymi sesjami w tym stanie; **Pokaż
 SwarmDeck** wyciąga okno na wierzch (na Windowsie liczby także w dymku po najechaniu). Zamknięcie okna (✕) chowa SwarmDeck do zasobnika - agenci
 pracują dalej (można to wyłączyć w Ustawienia → Ogólne). Program zamykasz przez **Zakończ** w menu ikony;
@@ -327,9 +361,9 @@ jeśli agenci pracują, zapyta, czy na pewno.
 ## Ustawienia
 
 Zębatka u góry z prawej. **Ogólne**: język (polski / angielski), minimalizowanie do zasobnika i
-**kopia ustawień** - Eksportuj… / Importuj… zapisuje w jednym pliku szablony, połączenia SSH, agentów, adresy Ollama /
+**kopia ustawień** - Eksportuj… / Importuj… zapisuje w jednym pliku szablony, połączenia, agentów, adresy Ollama /
 LiteLLM i resztę ustawień. Klucze API trafiają do kopii tylko po zaznaczeniu „Z kluczami API”; import kopii bez kluczy
-zostawia klucze, które już masz. Pozostałe sekcje: Agenci, Szablony, Baza wiedzy, Połączenia SSH, Internet, O programie, Wesprzyj.
+zostawia klucze, które już masz. Pozostałe sekcje: Agenci, Szablony, Baza wiedzy, Połączenia, Internet, O programie, Wesprzyj.
 
 ![Ustawienia](img/pl/ustawienia.png)
 
@@ -360,5 +394,10 @@ na macOS `~/Library/Application Support/pl.cyryllo.swarmdeck/`.
   [zgłosić](https://github.com/cyryllo/SwarmDeck/issues), co agent pokazuje na ekranie.
 - **Puste albo migające terminale na Linuksie z kartą NVIDIA** - uruchom program z
   `WEBKIT_DISABLE_DMABUF_RENDERER=1`.
+- **Przełączanie zestawów trwa długo** - uruchom program z `SWARMDECK_POMIAR=/tmp/swarmdeck-pomiar.log`. Po każdym
+  przełączeniu na dolnym pasku i w tym pliku pojawi się czas oraz liczba narysowanych elementów - dołącz to do
+  zgłoszenia (w pliku są nazwy zestawów, ale nie ma treści rozmów).
+- **Ostrzeżenie `libayatana-appindicator is deprecated`** przy starcie z terminala jest nieszkodliwe - dotyczy
+  systemowej biblioteki ikony w zasobniku.
 - **Inny problem** - [zgłoś go na GitHubie](https://github.com/cyryllo/SwarmDeck/issues), najlepiej ze
   zrzutem ekranu.

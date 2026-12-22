@@ -47,6 +47,16 @@ desktop notifications are sent. `SWARMDECK_DEMO_WIDOK` opens a given screen (see
 `scripts/zrzuty.sh` takes every screenshot of the guide in both languages (`docs/img/<lang>/`) in a virtual
 screen (`xvfb-run`, ImageMagick).
 
+`SWARMDECK_POMIAR=/path/file.log` (also outside the demo) measures every switch between sets: time, terminals that changed
+size, drawn conversation elements - in the bottom bar and in the file. The demo view `pomiar-zestawow[:N][:tlo|:stan]` does it
+on long fake conversations.
+
+## Releases
+
+A `vX.Y.Z` tag runs `.github/workflows/release.yml`: tests, `.deb` (amd64 and arm64), the Windows installer and a release with
+notes from `packaging/release-notes/X.Y.Z.md`. The macOS `.dmg` is built only when the workflow is started by hand (on a branch,
+not a tag) and is added to the release separately.
+
 ## Project site
 
 `scripts/strona.sh` builds the site in `build/strona`: `site/` (English home page, `pl/` Polish), the

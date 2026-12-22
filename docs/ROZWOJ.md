@@ -47,6 +47,16 @@ i bez powiadomień na pulpicie. `SWARMDECK_DEMO_WIDOK` otwiera wybrany ekran (pa
 `scripts/zrzuty.sh` robi wszystkie zrzuty instrukcji w obu językach (`docs/img/<język>/`) w wirtualnym ekranie
 (`xvfb-run`, ImageMagick).
 
+`SWARMDECK_POMIAR=/ścieżka/plik.log` (także poza pokazem) mierzy każde przełączenie zestawu: czas, terminale ze zmianą
+rozmiaru, narysowane elementy rozmów - na dolnym pasku i w pliku. Widok pokazowy `pomiar-zestawow[:N][:tlo|:stan]` robi to
+na długich udawanych rozmowach.
+
+## Wydania
+
+Tag `vX.Y.Z` uruchamia `.github/workflows/release.yml`: testy, `.deb` (amd64 i arm64), instalator Windows i wydanie z opisem
+z `packaging/release-notes/X.Y.Z.md`. Obraz `.dmg` dla macOS powstaje tylko przy ręcznym uruchomieniu workflow (na gałęzi, nie
+na tagu) i jest dokładany do wydania osobno.
+
 ## Strona projektu
 
 `scripts/strona.sh` składa stronę w `build/strona`: `site/` (strona główna po angielsku, `pl/` po polsku),
