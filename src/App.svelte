@@ -359,6 +359,8 @@
       }
       if (start.widok_pokazowy === "pulpit") setTimeout(() => deck.pokazPulpit(), 4000);
       if (start.widok_pokazowy === "sesja") setTimeout(() => deck.pokazSesje(deck.sesje[1].id), 4000);
+      // przycisk „Sesja” w górnym pasku (jak klik) - otwiera aktywną sesję
+      if (start.widok_pokazowy === "przycisk-sesja") setTimeout(() => (deck.aktywuj(deck.sesje[2].id), deck.pokazJednaSesje()), 4000);
       // zakończona sesja (Ctrl+D) -> przycisk „Uruchom ponownie”; „restart-po” od razu go klika
       if (start.widok_pokazowy?.startsWith("restart")) {
         setTimeout(() => api.pisz(deck.sesje[2].id, "\x04"), 3000);
@@ -580,6 +582,10 @@
         <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg>
         {t("Pulpit")}
         {#if czekajace.length}<span class="licznik-czeka">{czekajace.length}</span>{/if}
+      </button>
+      <button type="button" class:wybrany={deck.widok === "sesja"} title={t("Jedna sesja na cały ekran, pozostałe na liście z lewej")} onclick={() => deck.pokazJednaSesje()}>
+        <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1" /></svg>
+        {t("Sesja")}
       </button>
       <button type="button" class:wybrany={deck.widok === "panele"} title={deck.widok === "sesja" ? t("Wróć do układu z podziałem na panele") : t("Sesje w panelach (Ctrl+Shift+D)")} onclick={() => (deck.widok === "sesja" && deck.sesjaWidoku ? deck.otworz(deck.sesjaWidoku) : (deck.widok = "panele"))}>
       <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="3" y="4" width="8" height="16" rx="1" /><rect x="13" y="4" width="8" height="16" rx="1" /></svg>

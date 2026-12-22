@@ -518,6 +518,13 @@ class Deck {
     requestAnimationFrame(() => terminal(id)?.term.focus());
   }
 
+  /** Przycisk „Sesja” w górnym pasku: ostatnio oglądana w tym widoku, inaczej aktywna, inaczej pierwsza. */
+  pokazJednaSesje() {
+    const id = [this.sesjaWidoku, this.aktywna, this.sesje[0]?.id].find((x) => x && this.sesja(x));
+    if (id) this.pokazSesje(id);
+    else this.komunikat = t("Brak sesji. Kliknij „+ Nowa sesja”.");
+  }
+
   /** Klik w powiadomienie: sesja sama na cały ekran (jak z Pulpitu) - panele zestawu zostają nietknięte,
    *  „Pokaż w panelach” wraca do zestawu. */
   poKlikuPowiadomienia(id: string) {

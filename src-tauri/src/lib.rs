@@ -561,8 +561,8 @@ fn utworz_zasobnik(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Mała ikona do zasobnika (pszczoła w sześciokącie, packaging/ikona-zasobnika.svg). Ikona programu to maskotka -
-/// w 16-24 px zasobnika byłaby żółtą plamką, ta ma prosty, wyraźny kształt.
+/// Ikona do zasobnika: maskotka z ikony programu (packaging/ikona.png zmniejszona do 64 px; prośba użytkownika -
+/// wcześniejsza pszczoła w sześciokącie nie pasowała do reszty).
 fn ikona_zasobnika() -> Option<tauri::image::Image<'static>> {
     tauri::image::Image::from_bytes(include_bytes!("../icons/zasobnik.png")).ok().map(|i| i.to_owned())
 }
@@ -576,10 +576,10 @@ fn ikona_z_kropka() -> Option<tauri::image::Image<'static>> {
     for y in 0..h {
         for x in 0..w {
             let d2 = (x - cx).pow(2) + (y - cy).pow(2);
-            let kolor: Option<[u8; 4]> = if d2 <= (r - w / 32).pow(2) {
+            let kolor: Option<[u8; 4]> = if d2 <= (r - w / 16).pow(2) {
                 Some([0xf0, 0xb4, 0x53, 0xff]) // bursztyn „czeka”
             } else if d2 <= r.pow(2) {
-                Some([0x1b, 0x1e, 0x22, 0xff]) // obwódka w kolorze tła
+                Some([0x1b, 0x1e, 0x22, 0xff]) // gruba ciemna obwódka - bez niej bursztyn ginie na pomarańczowej ikonie
             } else {
                 None
             };
